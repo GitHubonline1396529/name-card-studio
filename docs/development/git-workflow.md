@@ -352,61 +352,26 @@ git config commit.template .gitmessage
 
 ## 实施计划
 
-### 阶段 0：决策与准备
+### 剩余事项：决策与准备
 
-- [ ] 确认代码归属，决定提交使用个人邮箱还是公司邮箱。
-- [x] 在仓库内设置 `user.name` 与 `user.email`。
-- [x] 记录当前 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict` 结果，作为基线。
+- [ ] 确认代码归属，决定提交使用个人邮箱还是公司邮箱；当前仓库使用全局身份。
 - [ ] 备份 `data/` 与 `input/`；初始化本身不删除数据，但备份能避免误操作。
-- [x] 确认本轮只初始化本地仓库，暂不添加许可证、CI 与 fork 流程。
 
-验收标准：归属与提交身份明确；基线检查结果有记录；敏感数据有备份。
+两项都不阻塞本地开发，托管与公开前必须完成。提交身份已经设置，基线检查结果见下表。
 
-### 阶段 1：文档与版本收口
+### 已完成：本地基线（2026-11-18）
 
-- [x] 新增本页，并在 `mkdocs.yml` 导航、`AGENTS.md`、`about-docs.md`、`docs-workflow.md` 登记。
-- [x] 更新 `coding-conventions.md` 的提交规范段落，改为摘要加本页链接。
-- [x] 在 `pyproject.toml` 把版本改为 `0.1.0a1`。
-- [x] 新增 `src/version.py`，读取 `pyproject.toml` 的版本。
-- [x] `src/web/app.py` 改用 `get_version()`，删除硬编码版本。
-- [x] 新增 `tests/test_version.py`，断言版本一致。
-- [x] 新增根目录 `CHANGELOG.md` 与 `docs/changelog.md`。
-- [x] `mkdocs.yml` 启用 `pymdownx.snippets`，导航增加“更新日志”。
-- [x] 更新 README 的项目状态、适用与不适用、当前限制、版本与更新、许可与贡献，并把“完整可用”改为“在作者的工作流中完整可用”。
-- [x] 更新 `todo.md`，把 Git 条目链接到本页。
-- [x] 运行四项检查并修复。
-
-验收标准：版本只有一个来源；`CHANGELOG.md` 能在文档站渲染；README 不把自用工具说成通用企业系统；四项检查通过。
-
-### 阶段 2：仓库基线
-
-- [x] 从 GitHub `github/gitignore` 拉取 Python、Node/WebUI、Windows、macOS、Linux、VS Code 与 JetBrains 模板。
-- [x] 按“合并 GitHub 标准模板”的顺序合并 `.gitignore`，项目条目放最后。
-- [x] 把 `.env*` 调整为 `.env`、`.env.*`、`!.env.example`。
-- [x] 添加 `.gitattributes`，固定 LF 与二进制文件。
-- [x] 把 12 个 CRLF 源码文件统一为 LF。
-- [x] 初始化空仓库：`git init -b main`。
-- [x] 执行 `git add .`，逐项检查 `git status --short` 与 `git ls-files`。
-- [x] 用 `git check-ignore -v` 验证 `data/`、`input/*`、`config/providers.yaml`、`output/`、`models/`、`site/` 被忽略。
-- [x] 用 `git check-ignore -v` 验证 `config/providers.example.yaml` 与 `config/app.default.yaml` 未被忽略。
-- [x] 确认 `input/` 中的真实名片照片没有出现在 `git ls-files`。
-- [x] 用 `git ls-files --eol` 确认待提交文本文件使用 LF。
-- [x] 首次提交：`chore: initial import`。
-- [x] 打 annotated tag：`v0.1.0a1`。
-- [x] 记录 `git count-objects -vH`，确认仓库体积正常。
-
-验收标准：首次提交只包含应入库的文件；敏感路径全部被忽略；文本文件为 LF；标签存在；仓库体积没有异常增长。
-
-### 阶段 3：可选本地工具
-
-- [x] 在 `requirements-dev.txt` 增加 `commitizen` 与 `pre-commit`，标注为可选开发工具。
-- [x] 在 `pyproject.toml` 增加 `[tool.commitizen]`，使用 `version_provider = "pep621"`。
-- [x] 新增 `.pre-commit-config.yaml`，挂 `commitizen`、`ruff`、`ruff-format`、行尾空白、文件末尾换行、大文件检查与私钥检测。
-- [x] 新增 `.gitmessage` 模板，并在文档说明如何启用。
-- [x] 用 `cz check` 验证首次提交。
-- [x] 确认不安装 hook 的贡献者仍可正常提交。
-
-验收标准：可选工具能跑通；未安装工具不影响本地提交；文档明确 hook 不是准入条件。
+| 项目 | 结果 |
+|---|---|
+| 版本 | `pyproject.toml` 为 `0.1.0a1`；`src/version.py` 读取；WebUI 与 OpenAPI 用同一版本；`tests/test_version.py` 断言一致 |
+| 更新日志 | 根目录 `CHANGELOG.md` 是正文源，`docs/changelog.md` 通过 snippet 渲染并进入导航 |
+| README | 增加项目状态、适用与不适用、当前限制、版本与更新、许可与贡献 |
+| `.gitignore` | GitHub Python、Node/WebUI、Windows、macOS、Linux、VS Code 与 JetBrains 模板，再叠加项目条目；省略 `Icon?` |
+| `.gitattributes` | 文本统一 LF，图片、Excel 与 GGUF 标记为二进制；12 个 CRLF 源码文件已归一化 |
+| 首次提交 | `chore: initial import`，129 个文件；`git check-ignore` 与 `git ls-files` 审计通过 |
+| 标签 | annotated tag `v0.1.0a1` 指向首次提交 |
+| 体积 | `git count-objects -vH` 约 318 KiB，无大文件 |
+| 可选工具 | `commitizen`、`pre-commit`、`.pre-commit-config.yaml`、`.gitmessage`；`cz check` 与 `pre-commit run --all-files` 通过 |
 
 ### 阶段 4：托管后启用
 

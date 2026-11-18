@@ -120,14 +120,107 @@ conventions, changelog, line-ending rules and a single version source.
 No unrelated behavior changes are intended.
 ```
 
-## 分支、合并与 fork
+## 分支与合并
 
-### 现在
+### 判定原则
 
-- 本地只保留 `main`，并保持可运行。
-- 非平凡改动使用短分支，例如 `feat/upload-retry`、`fix/ocr-lock`，完成后合回 `main`。
+默认开分支。只有同时满足以下四条，才允许直接提交到 `main`：
+
+1. 只涉及一个提交，且能用一个 `git revert` 完整撤销。
+2. 不改变运行时行为、数据格式、导出列、配置语义或隐私边界。
+3. 提交前 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict` 全部通过。
+4. 改动范围一目了然，不需要中途暂停或反复试错。
+
+任何一条不满足就开分支。「不确定算不算」按开分支处理。
+
+本地现状：
+
+- `main` 始终可运行，任何时候检出它都能启动 WebUI 并跑通测试。
+- 只在 `main` 上打标签，标签只标记已经通过检查的提交。
+- 使用短分支，用完即删；不设长期 `develop`、`release` 之类的分支。
+- 本地合并使用 `--ff-only` 或 `--squash`，不产生 merge commit，保持线性历史。
 - 本地不启用 fork 与分支保护；没有远程仓库时它们没有意义。
-- 首次提交完成后再打标签，避免把半成品当成基线。
+
+### 可以直接提交到 `main`
+
+| 范围 | 例子 | 附加要求 |
+|---|---|---|
+| 纯文档 | 措辞、链接、错别字、`docs/` 页面 | `mkdocs build --strict` 通过 |
+| 导航与索引 | `mkdocs.yml` 的 `nav`、`AGENTS.md` 索引、目录表 | 同上 |
+| 注释与 docstring | 只改说明，不改签名与逻辑 | `ruff check` 通过 |
+| 更新日志 | `CHANGELOG.md` 的 `Unreleased` 条目 | 与对应改动同批提交 |
+| 纯格式化 | `ruff format` 产生的空白与换行 | 单独一个提交，不夹带逻辑改动 |
+| 回滚 | `git revert` 撤销一次已进入 `main` 的提交 | 回滚本身就是恢复到已知状态 |
+| 发版 | 版本号递增、`CHANGELOG` 收口、打标签 | 四项检查全绿后执行 |
+| 仓库基础设施 | `.gitignore`、`.gitattributes` | 必须附 `git check-ignore` 与 `git ls-files` 的检查结果 |
+
+这张表是白名单，不在表里的改动一律走分支。新增类别前先确认它确实不改变运行时行为。
+
+### 必须先开分支
+
+| 范围 | 原因 |
+|---|---|
+| `src/` 下的行为变更 | `feat`、`fix`、`perf`、`refactor` 都可能破坏主流程 |
+| 数据格式 | `meta.json` 字段、`schema_version`、卡片目录结构 |
+| Excel 导出 | 列顺序、样式、重复检测，用户直接可见且难回退 |
+| OCR、二维码、预处理 | 结果随图片变化，需要样张验证 |
+| LLM 与提示词 | `config/prompts/`、Provider 选择、缓存键，改变输出质量 |
+| 配置语义 | `src/config.py` 的默认值、`config/*.default.yaml` 的字段含义 |
+| 依赖与 Python 版本 | 可能连带运行时与打包行为 |
+| 前端交互 | `web/` 下的上传、复核、数据视图，需要手动点一遍 |
+| 会修改用户数据的脚本 | `scripts/` 中的迁移、批量、评估工具，需要先 `--dry-run` |
+| 需要多个提交的改动 | `main` 上不允许 WIP 提交 |
+| 尚未想清楚的改动 | 分支就是用来试错的 |
+
+### 任何情况下都不允许
+
+- 在 `main` 上提交 `.env`、`data/`、真实名片照片或 Provider 密钥。
+- 用 `git add -f` 绕过 `.gitignore` 加入敏感文件。
+- 在 `main` 上留 WIP 提交，或提交明知检查不过的改动。
+- 改写已经推送过的 `main` 历史，或对它执行 `push --force`。
+- 在非 `main` 分支上打发布标签。
+
+### 操作方式
+
+```powershell
+git switch -c fix/ocr-lock        # 未提交的改动会一起带过去
+# ... 修改、提交、跑检查 ...
+git switch main
+git merge --ff-only fix/ocr-lock  # 线性历史
+git branch -d fix/ocr-lock
+```
+
+分支名用 `<type>/<短横线短语>`，`type` 与提交类型一致：`feat/upload-retry`、`fix/ocr-lock`、`docs/readme-status`。
+
+分支上有多个 WIP 提交时，先压成一个再合并：
+
+```powershell
+git switch main
+git merge --squash feat/upload-retry
+git commit
+```
+
+已经在 `main` 上提交了才发现应该开分支，只要还没推送，可以这样纠正：
+
+```powershell
+git branch feat/upload-retry       # 先给当前提交留个名字
+git reset --hard HEAD~3            # 把 main 退回三个提交之前
+git switch feat/upload-retry
+```
+
+`HEAD~3` 要按实际提交数替换。推送过的提交不要这样处理，改用 `git revert`。
+
+### Git 与平台各自能强制什么
+
+| 规则 | Git 本身 | 托管平台 |
+|---|---|---|
+| 禁止直接向 `main` 提交 | 只能靠 `pre-commit`、`pre-push` 钩子，`--no-verify` 可绕过 | 分支保护可强制 |
+| 要求 PR 与审查 | 无法表达 | 平台功能 |
+| 只允许 squash 合并 | 无法表达 | 平台功能 |
+| 保护 `v*` 标签 | `pre-push` 只能拦截，可绕过 | 标签保护规则 |
+| fork 工作流 | 不是 Git 的概念 | 平台权限模型 |
+
+本地阶段的分支策略靠约定与自查；托管后同一张判定表变成 PR 的合并规则：白名单里的改动允许维护者自合并，其余必须走 PR 并通过检查。
 
 ### 托管后
 
@@ -146,11 +239,7 @@ No unrelated behavior changes are intended.
 - 维护者可以在合并前直接编辑 PR 标题。
 - 本地 hook 只防手滑，不是准入条件。
 
-### fork 无法由 Git 强制
-
-fork 是托管平台的概念，不是 Git 的功能。真正起作用的是仓库权限、分支保护、标签保护与 CI。Git 侧只能提供可选的 `pre-push` 防手滑脚本，而且可以被 `--no-verify` 绕过，因此不要把它当成强制手段。
-
-### 提交身份
+## 提交身份
 
 初始化前确认 `user.name` 与 `user.email`：
 
@@ -359,7 +448,7 @@ git config commit.template .gitmessage
 
 两项都不阻塞本地开发，托管与公开前必须完成。提交身份已经设置，基线检查结果见下表。
 
-### 已完成：本地基线（2026-11-18）
+### 已完成：本地基线 (2026-11-18)
 
 | 项目 | 结果 |
 |---|---|
@@ -405,6 +494,7 @@ git config commit.template .gitmessage
 |---|---|
 | 数据 | `git ls-files` 不含 `data/`、真实照片、运行时配置与密钥；`git check-ignore` 结果符合预期 |
 | 历史 | 首次提交信息符合规范；存在 `v0.1.0a1` 标签；后续提交可读、可回退 |
+| 分支 | `main` 上每个提交都能单独 `revert`；不在白名单的改动都有对应短分支 |
 | 版本 | `pyproject.toml` 是唯一来源；WebUI 与 OpenAPI 显示同一版本；测试通过 |
 | 更新日志 | `CHANGELOG.md` 可在文档站渲染；发版段落与标签一致 |
 | 文档 | `mkdocs build --strict` 通过；新增页面已登记导航与索引 |
@@ -423,7 +513,7 @@ git config commit.template .gitmessage
 | 版本号多处维护 | WebUI 与包元数据不一致 | `pyproject.toml` 单一来源；`src/version.py`；测试 |
 | CHANGELOG 忘记更新 | 用户不知道改了什么 | 用户可见改动与代码同批提交；发版检查清单 |
 | 宽泛 ignore 规则 | 误伤未来源码或资源目录 | 合并时逐条审查；新增顶层目录前检查 `.gitignore` |
-| fork 无法强制 | 仍可能有人直接推 upstream | 托管后靠权限与分支保护；本地 hook 只防手滑 |
+| 分支规则无法由 Git 强制 | `main` 上可能出现越界改动 | 本地靠约定与自查；托管后靠分支保护与 PR 检查 |
 | 提交身份混用 | 归属证据混乱 | 初始化前在仓库内单独设置 `user.name` 与 `user.email` |
 | README 过度承诺 | 公司或外部用户预期落空 | 增加状态、适用范围与当前限制；避免“通用企业系统”表述 |
 

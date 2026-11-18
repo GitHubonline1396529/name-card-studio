@@ -227,6 +227,7 @@ griffe 会把 `Returns:` 段落中的每一行文本解析成独立的 return en
 
 - 格式为 `type(scope): short description`。
 - 标题与正文用英文，标题全小写，末尾不加句号，不使用 emoji。
+- 默认开短分支，`main` 只接受白名单内的单提交改动，见[Git 与发布](git-workflow.md#分支与合并)。
 - 用户可见变更同步写入根目录 `CHANGELOG.md` 的 `Unreleased` 段落。
 - 类型、scope、正文与脚注的完整规则见[Git 与发布](git-workflow.md#提交信息规范)。
 

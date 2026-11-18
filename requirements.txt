@@ -1,0 +1,25 @@
+# 依赖说明
+# RapidOCR 本身不绑定推理后端，必须额外装 onnxruntime（CPU 版即可）
+rapidocr>=3.9,<4
+onnxruntime>=1.20
+numpy>=1.24,<3
+opencv-python-headless>=4.8
+openpyxl>=3.1
+pillow>=10.0
+requests>=2.31
+# 配置文件：保留注释的 YAML 读写
+ruamel.yaml>=0.18
+# Provider API Key 加密：Fernet + 系统钥匙串
+cryptography>=42
+keyring>=25
+# 二维码识别：纯本地解码，自带 wheel，无额外 DLL
+zxing-cpp>=3.1
+# 数据视图按微信链接实时生成二维码
+qrcode>=8.0
+# WebUI（拖拽上传 + 后台任务）
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+# 可选：只用于从 hf-mirror / ModelScope 下载本地 GGUF 模型，不参与推理
+# pip install huggingface_hub
+huggingface_hub>=0.34

@@ -1,0 +1,231 @@
+# API 参考
+
+系统有两套对外接口：浏览器调用的 HTTP JSON API，以及可被其他 Python 代码复用的模块 API。前者由 FastAPI 自动生成 OpenAPI 文档，后者由 mkdocstrings 从 Google 风格 docstring 生成。
+
+## HTTP API
+
+启动 `python main.py` 后，交互式文档在：
+
+- Swagger UI：<http://127.0.0.1:8765/api/docs>
+- OpenAPI JSON：<http://127.0.0.1:8765/api/openapi.json>
+
+### 卡片
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| `GET` | `/api/cards` | 列出卡片，支持 `q` 关键字与 `status` 过滤 |
+| `POST` | `/api/cards` | 上传 1~2 张图片建卡，返回卡片与 OCR 任务 ID |
+| `GET` | `/api/cards/{card_id}` | 卡片详情，含每图 OCR 原文与二维码 |
+| `PATCH` | `/api/cards/{card_id}/relationship` | 更新卡片的微信联系状态或性质 |
+| `PATCH` | `/api/cards/{card_id}/fields` | 保存卡片的「已知字段」 |
+| `PATCH` | `/api/cards/{card_id}/review` | 切换已复核 / 未复核 |
+| `GET` | `/api/cards/{card_id}/qr/{entry_pos}/{qr_pos}` | 按 `qr_wx` 第 `qr_pos` 行链接实时生成二维码 PNG |
+| `DELETE` | `/api/cards/{card_id}` | 删除卡片，移入 `data/trash/` |
+| `POST` | `/api/cards/{card_id}/images` | 给已有卡片补图 |
+| `DELETE` | `/api/cards/{card_id}/images/{sha}` | 删除单张图片 |
+| `POST` | `/api/cards/{card_id}/ocr` | 对单张卡触发 OCR |
+| `POST` | `/api/cards/{card_id}/reprocess` | 重新识别 OCR 文字 |
+| `GET` | `/api/cards/{card_id}/thumb/{sha}` | 缩略图，JPEG 且可缓存 |
+| `GET` | `/api/cards/{card_id}/image/{sha}` | 原图 |
+
+`GET /api/cards` 的轻量 `entries` 为数据视图准备，包含 `entry_index`、`name`、`company`、`main_business`、`mobile`、`wechat` 与 `has_qr`；卡片顶层同时返回 `wechat_contact`、`nature`、`reviewed` 与 `reviewed_at`。完整字段仍由 `GET /api/cards/{card_id}` 返回。
+
+`PATCH /api/cards/{card_id}/relationship` 接受 `wechat_contact` 或 `nature` 的部分更新，例如 `{"wechat_contact": "已加"}`。`wechat_contact` 的合法取值为 `已加`、`待通过`、`已拒绝`、`未加`、`未标记`，`nature` 的合法取值见 `config.RELATIONSHIP_OPTIONS`。未知字段或非法取值返回 400，更新成功后返回轻量卡片对象。`GET /api/stats` 额外返回 `relationship_options`，列出这两组字段的合法取值。
+
+`PATCH /api/cards/{card_id}/fields` 接受 `{"entries": [{"name": "张伟", "company": "..."}]}`。每项只需带要修改的字段，数组长度必须与现有 `entries` 一致，只接受 `config.FIELDS` 中的字段。内部键 `entry_index`、`confidence` 与复核元数据会保留。已复核卡返回 400，更新成功后返回完整详情。
+
+`PATCH /api/cards/{card_id}/review` 接受 `{"reviewed": true}` 或 `{"reviewed": false}`。卡片没有 `entries` 时不能标记为已复核。已复核后，`needs_review` 与 `review_reasons` 在 API 中按空处理，原始原因仍保存在 `meta.json`；切回未复核后自动恢复。已复核卡的 `/ocr` 与 `/reprocess` 返回 400。
+
+二维码接口的 `entry_pos` 是 `entries` 数组下标，从 0 开始；`qr_pos` 是 `qr_wx` 按行拆分后的下标。下标越界或卡片没有二维码时返回 404。
+
+### 批量与导出
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| `POST` | `/api/batch/extract` | 批量识别字段，body 可带 `force`、`use_llm`、`provider` 与 `export` |
+| `POST` | `/api/batch/export` | 只按现有 `meta.json` 导出 Excel |
+| `GET` | `/api/jobs/{job_id}` | 轮询后台任务状态与进度 |
+| `GET` | `/api/export/download` | 下载最近一次导出的 Excel |
+| `GET` | `/api/stats` | 各状态卡片数量与 Excel 是否存在 |
+
+`/api/batch/extract` 的 `export` 默认 `true`，保持旧调用方的行为；WebUI 的「识别字段」传 `false`，只把字段写回 `meta.json`。已复核卡在普通批量与 `force=true` 下都会跳过，汇总里的 `skipped_reviewed` 记录跳过数量。
+
+### 模型配置
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| `GET` | `/api/providers` | Provider 列表、密钥状态与加密能力 |
+| `POST` | `/api/providers` | 新建 Provider |
+| `PUT` | `/api/providers/{provider_id}` | 更新 Provider，支持 keep/set/clear 密钥 |
+| `DELETE` | `/api/providers/{provider_id}` | 删除 Provider |
+| `POST` | `/api/providers/order` | 保存优先级顺序 |
+| `POST` | `/api/providers/{provider_id}/key` | 设置或替换 API Key，默认立即加密 |
+| `DELETE` | `/api/providers/{provider_id}/key` | 清除 API Key |
+| `POST` | `/api/providers/{provider_id}/encrypt-key` | 加密现有明文密钥 |
+| `POST` | `/api/providers/{provider_id}/test` | 测试连接，默认只请求 `/models` |
+| `POST` | `/api/providers/test-all` | 批量检测可用性 |
+| `POST` | `/api/providers/models/preview` | 未保存的 Provider 也能预览模型列表 |
+| `GET` | `/api/providers/{provider_id}/models` | 获取远程或本地服务模型列表 |
+| `GET` | `/api/providers/local/catalog` | 扫描 GGUF、检测 llama-server |
+| `POST` | `/api/providers/{provider_id}/local/start` | 启动本地服务 |
+| `POST` | `/api/providers/{provider_id}/local/stop` | 停止本地服务 |
+| `POST` | `/api/providers/{provider_id}/local/restart` | 重启本地服务 |
+| `GET` | `/api/providers/{provider_id}/local/status` | 本地服务状态 |
+| `GET` | `/api/providers/{provider_id}/local/logs` | 本地服务日志尾部 |
+
+Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `api_key_enc`。
+
+路径字段统一脱敏：`model_path` 与 `exe` 保留可编辑原值，列表展示用 `model_path_display` 和 `exe_display`；接口不返回 `config_path`、`log_path` 或 `exe` 的解析结果，本地日志回传前也会去掉项目根目录。规则见[部署信息与路径脱敏](coding-conventions.md#部署信息与路径脱敏)。
+
+### 错误约定
+
+领域异常由 `src/web/app.py` 统一转换成 JSON：
+
+| 异常 | 状态码 | 场景 |
+|---|---|---|
+| `CardNotFound` | 404 | 卡片、图片或任务不存在 |
+| `CardError` | 400 | 用户输入或当前状态不允许，例如图片超限、OCR 进行中删除 |
+| `ProviderValidationError` / `ProviderConfigError` / `ProviderUnavailable` | 400 | Provider 配置无效或没有可用模型 |
+| `ProviderNotFound` | 404 | Provider ID 不存在 |
+| 其他异常 | 500 | 未预期错误，返回 `{"detail": "服务器错误：..."}` |
+
+响应体统一为 `{"detail": "中文提示"}`，提示文案集中在 `src/messages.py`。
+
+## Python API
+
+以下模块是稳定入口。内部实现可以调整，但这里列出的名称应保持可用。
+
+### 配置
+
+`src.config` 负责路径、字段顺序、阈值与 `config/app.yaml` 加载。字段顺序与 Excel 列顺序是兼容性约定，不要随意改动。
+
+::: src.config.AppConfig
+
+::: src.config.load_app_config
+
+::: src.config.ensure_config_files
+
+::: src.config.ensure_dirs
+
+### Provider
+
+`src.providers` 负责 `config/providers.yaml`、API Key 加密、优先级选择与厂商模板。
+
+::: src.providers.models.LLMConfig
+
+::: src.providers.models.LocalServerConfig
+
+::: src.providers.store.ProviderStore
+
+::: src.providers.secrets.SecretBox
+
+::: src.providers.selection.select_llm_config
+
+### 领域异常
+
+`src.core.errors` 定义可映射为 HTTP 4xx 的领域异常，Web 层根据类型决定状态码。
+
+::: src.core.errors.CardError
+
+::: src.core.errors.CardNotFound
+
+::: src.core.errors.TooManyImages
+
+::: src.core.errors.UnsupportedImage
+
+### 状态常量
+
+`src.core.status` 定义卡片生命周期状态，`READY_STATUSES` 表示仍需要 LLM 处理的状态集合。
+
+| 常量 | 值 | 含义 |
+|---|---|---|
+| `STATUS_COLLECTING` | `collecting` | 待补图 |
+| `STATUS_OCR_PENDING` | `ocr_pending` | 待识别文字 |
+| `STATUS_OCR_RUNNING` | `ocr_running` | 正在识别文字 |
+| `STATUS_OCR_DONE` | `ocr_done` | 文本已落盘，等待批量 LLM |
+| `STATUS_PROCESSING` | `processing` | 正在跑 LLM |
+| `STATUS_DONE` | `done` | 已完成 |
+| `STATUS_STALE` | `stale` | 图片或文本变更，需要重跑 |
+| `STATUS_FAILED` | `failed` | LLM 失败，下次批量重试 |
+| `STATUS_OCR_FAILED` | `ocr_failed` | OCR 未识别出文字 |
+
+### 二维码生成
+
+`src.core.qr_image` 把已提取的链接渲染成 PNG，供数据视图展示微信二维码。它只负责编码，不解码，也不访问网络。
+
+::: src.core.qr_image.render_qr_png
+
+### 卡片存储
+
+`src.storage.card_store` 管理卡片目录、`meta.json`、索引、缩略图与回收站。所有写入使用临时文件加原子替换。
+
+::: src.storage.card_store.CardStore
+
+### 规则抽取
+
+`src.pipeline.fields` 负责联系方式的正则提取、归一化与版式提示。联系方式字段不经过 LLM。
+
+::: src.pipeline.fields.RuleResult
+
+::: src.pipeline.fields.extract
+
+::: src.pipeline.fields.guess_fields
+
+::: src.pipeline.fields.address_candidates
+
+::: src.pipeline.fields.normalize_mobile
+
+::: src.pipeline.fields.normalize_landline
+
+::: src.pipeline.fields.normalize_hotline
+
+::: src.pipeline.fields.fix_email
+
+::: src.pipeline.fields.normalize_url
+
+::: src.pipeline.fields.clean_qr_wx
+
+### 结果合并
+
+`src.pipeline.merge` 把规则结果与 LLM 结果合并，做 grounding 校验、地址校正、职位清理与置信度计算。
+
+::: src.pipeline.merge.MergeResult
+
+::: src.pipeline.merge.merge
+
+::: src.pipeline.merge.ground
+
+::: src.pipeline.merge.has_overlap
+
+::: src.pipeline.merge.clean_summary
+
+::: src.pipeline.merge.dedupe_keys
+
+::: src.pipeline.merge.business_from_company
+
+::: src.pipeline.merge.norm
+
+::: src.pipeline.merge.split_values
+
+### 业务编排
+
+`src.services.card_service` 编排 OCR、批量 LLM、导出与旧照片迁移。批量流程的阶段实现位于 `src/services/batch.py`。
+
+::: src.services.card_service.CardService
+
+### Excel 导出
+
+`src.exporter` 以 `meta.json` 为唯一数据源生成 Excel，样式、重复检测与行写入拆分在 `src/export/`。
+
+::: src.exporter.export_cards
+
+## Web 应用
+
+`src.web` 使用工厂模式：导入模块不会构造卡片库，`create_app()` 才创建 `CardStore` 并挂载路由，因此文档构建可以安全引用。路由按资源拆分在 `src/web/routes/`，后台任务表由 `JobManager` 管理。
+
+::: src.web.app.create_app
+
+::: src.web.jobs.JobManager
+
+!!! note "为什么不在模块顶层创建应用"
+    早期版本在 `src.web.app` 顶层写 `app = create_app()`，任何 `import src.web` 都会读写真实 `data/`。现在改为懒加载：模块只暴露工厂，`src.web:app` 在首次访问时才创建实例。

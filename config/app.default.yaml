@@ -1,0 +1,16 @@
+# 全局配置。首次运行会复制为 config/app.yaml。
+web:
+  host: 127.0.0.1
+  port: 8765
+  auto_open: true
+  # 默认主题：light / dark / auto。浏览器里手动切换后以本地选择为准。
+  theme: auto
+
+prompts:
+  # 对应 config/prompts/<language>/，默认中文
+  language: zh
+
+extraction:
+  # 字段语言偏好：同一字段有中英文写法时优先输出该语言。
+  # 支持 zh / en；留空则跟随 prompts.language。
+  preferred_language: zh

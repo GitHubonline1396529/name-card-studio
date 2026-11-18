@@ -1,0 +1,117 @@
+# AGENTS.md
+
+`name_card_ocr` 的开发者索引。人和 AI 助手都从这里开始。
+
+> **改代码前**先读 `docs/development/coding-conventions.md`。
+> **改结构前**先读 `docs/development/architecture.md`。
+> **加页面或改 docstring 前**读 `docs/development/docs-workflow.md` 与 `docs/development/docstring-guide.md`。
+> **改完代码**同步更新对应文档，对应关系见 `docs/development/about-docs.md`。
+
+## 硬规则摘要
+
+完整条文见[编码规范](docs/development/coding-conventions.md)，这里只列最容易被忽略的几条：
+
+- docstring 用英文，Google 风格，公开模块、类、方法、函数都要有；`Args:` 不重复类型。
+- 改代码同时更新对应文档，别把“以后补文档”留到下一轮。
+- 用户可见中文集中在 `src/messages.py` 与 CLI 的 `print()`，业务代码里不散落中文字符串。
+- 日志用 `logging` 且写英文，不用 `print`；CLI 输出是例外。
+- 初始化 Git 后，提交信息用 Conventional Commits，标题与正文用英文；用户可见变更写 `CHANGELOG.md`。
+- 不要在源码文件头写版本号；版本以 `pyproject.toml` 为准，发版后补 Git 标签。
+- 初始化仓库或发版前先读[Git 与发布](docs/development/git-workflow.md)。
+- `.py` 行宽 80 列；`.md` 一段一行，不硬折行。
+- `.md` 中文与英文、数字之间留 1 空格，中文内括号用半角 `()` 并加空格。
+- 禁止 ASCII art，目录树用表格替代，流程与数据流用编号列表。
+- 站内链接用相对 `.md`，跨页锚点用中文锚点。
+- 接口与 WebUI 不暴露绝对路径，统一用 `src/core/fs.py` 的 `display_path` 与 `redact_text`。
+
+## 项目结构
+
+| 路径 | 职责 |
+|---|---|
+| `main.py` | CLI 入口，分发 serve、batch、export、migrate |
+| `src/config.py` | 路径、字段、阈值与 `config/app.yaml` 加载 |
+| `src/messages.py` | 后端用户可见提示，集中管理 |
+| `src/cli.py` | 子命令实现 |
+| `src/core/` | 异常、状态、复核状态、时间、文件与路径脱敏、文本与二维码生成工具 |
+| `src/storage/` | 卡片库，含 `meta.json`、索引、回收站 |
+| `src/pipeline/` | 预处理、OCR、二维码、规则抽取、合并 |
+| `src/llm/` | Provider 调用、缓存与本地 llama.cpp 管理 |
+| `src/providers/` | YAML 配置、加密、优先级选择与模板 |
+| `src/services/` | 业务编排，含 OCR、批量抽取、迁移 |
+| `src/export/` | Excel 样式、重复检测、行写入 |
+| `src/exporter.py` | Excel 导出入口 |
+| `src/web/` | FastAPI 应用、任务队列、路由与数据视图接口 |
+| `web/` | 前端静态文件，含归档、数据视图与模型配置 |
+| `config/*.default.yaml` | 全局与 Provider 默认配置，入库 |
+| `config/providers.example.yaml` | Provider 完整注释模板，入库 |
+| `config/prompts/` | LLM 提示词，按语言分目录 |
+| `tests/` | pytest 测试，含合成名片生成器 `card_factory.py` |
+| `scripts/` | 人工运行的工具，含离线评估与一次性迁移脚本 |
+| `docs/` | MkDocs 文档源 |
+| `mkdocs.yml` | 导航、主题、插件与扩展配置 |
+| `pyproject.toml` | ruff、pytest、覆盖率配置 |
+| `requirements.txt` | 运行时依赖 |
+| `requirements-dev.txt` | 开发依赖 |
+| `data/` | 运行时卡片库，不进版本库 |
+
+## 快速索引
+
+| 主题 | 位置 |
+|---|---|
+| 关于开发文档 | `docs/development/about-docs.md` |
+| 多用户改造计划 | `docs/development/multiuser-plan.md` |
+| 架构与数据流 | `docs/development/architecture.md` |
+| 编码规范 | `docs/development/coding-conventions.md` |
+| Git 与发布 | `docs/development/git-workflow.md` |
+| Docstring 示例 | `docs/development/docstring-guide.md` |
+| 文档工作流 | `docs/development/docs-workflow.md` |
+| 待办 | `docs/development/todo.md` |
+| 测试 | `docs/development/testing.md` |
+| API 参考 | `docs/development/api-reference.md` |
+| 数据格式 | `docs/reference/data-format.md` |
+| Provider 配置 | `docs/reference/providers.md` |
+| 全局配置 | `docs/reference/app-config.md` |
+| CLI 用法 | `docs/usage/cli.md` |
+| 模块 | `docs/usage/modules.md` |
+| WebUI 概览 | `docs/usage/webui.md` |
+| 名片归档 | `docs/usage/webui-archive.md` |
+| 数据视图 | `docs/usage/webui-data-view.md` |
+| 模型配置 | `docs/usage/webui-models.md` |
+| 常见问题 | `docs/usage/troubleshooting.md` |
+
+## 常用命令
+
+这里一律写完整解释器路径，不依赖虚拟环境是否已激活。面向用户的文档则用 `python` 简写并就地说明，区别见[快速开始](docs/usage/quickstart.md#命令写法)。
+
+```powershell
+.\.venv\Scripts\python.exe main.py            # 启动 WebUI
+.\.venv\Scripts\python.exe main.py export     # 只导出 Excel
+.\.venv\Scripts\python.exe scripts\migrate_env_to_yaml.py --dry-run  # 预览旧配置迁移
+.\.venv\Scripts\python.exe -m ruff format .   # 格式化
+.\.venv\Scripts\python.exe -m ruff check .    # Lint
+.\.venv\Scripts\python.exe -m pytest          # 测试
+.\.venv\Scripts\python.exe -m mkdocs serve    # 预览文档
+.\.venv\Scripts\python.exe -m mkdocs build --strict   # 严格构建，提交前必跑
+```
+
+## 关键约束
+
+- **用户数据优先**：`data/` 是唯一数据源，`meta.json` 字段与 Excel 列顺序不能随意改。
+- **配置统一放 `config/`**：运行时读取 `app.yaml` 与 `providers.yaml`，不再读取 `.env`。
+- **中文用户提示**：不追求全英文；标识符和 docstring 用英文，提示与文档用中文。
+- **公开 API 必须有 docstring**：MkDocs 用 mkdocstrings 从 docstring 生成 API 参考。
+- **Provider 密钥不外泄**：API 与 WebUI 只返回 `key_mode` 和 `key_hint`，不返回原文或密文。
+- **图片和二维码不出本机**：只有 OCR 文本会发给云端 LLM。
+- **改 prompt 不需要手动升版本**：缓存键包含 prompt 内容摘要，内容变即失效。
+- **OCR 引擎不是线程安全的**：所有 OCR 调用必须经过全局锁串行。
+- **测试不碰真实数据**：统一使用 `isolated_config` 夹具。
+
+## 提交前检查
+
+| 项目 | 通过标准 |
+|---|---|
+| 格式 | `ruff format --check` 无输出 |
+| Lint | `ruff check` 输出 `All checks passed!` |
+| 测试 | `pytest` 全绿，且未触碰真实 `data/` |
+| 文档 | `mkdocs build --strict` 通过 |
+| 排版 | 树形字符、全角括号、单独 `---` 行为 0 |

@@ -1,0 +1,89 @@
+site_name: 名片归档
+site_description: WebUI + 本地 OCR + 按需 LLM 的名片归档工具
+docs_dir: docs
+theme:
+  name: material
+  language: zh
+  features:
+    - navigation.sections
+    - navigation.tracking
+    - navigation.top
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: blue
+      toggle:
+        icon: material/weather-night
+        name: 切换深色模式
+    - scheme: slate
+      primary: blue
+      toggle:
+        icon: material/weather-sunny
+        name: 切换浅色模式
+
+nav:
+  - 首页: index.md
+  - 使用:
+      - 快速开始: usage/quickstart.md
+      - 模块: usage/modules.md
+      - WebUI:
+          - 概览: usage/webui.md
+          - 名片归档: usage/webui-archive.md
+          - 数据视图: usage/webui-data-view.md
+          - 模型配置: usage/webui-models.md
+      - 命令行: usage/cli.md
+      - 常见问题: usage/troubleshooting.md
+  - 参考:
+      - 数据格式: reference/data-format.md
+      - 全局配置: reference/app-config.md
+      - Provider 配置: reference/providers.md
+      - API 参考: development/api-reference.md
+  - 开发:
+      - 关于开发文档: development/about-docs.md
+      - 架构与数据流: development/architecture.md
+      - 编码规范: development/coding-conventions.md
+      - Git 与发布: development/git-workflow.md
+      - Docstring 示例: development/docstring-guide.md
+      - 文档工作流: development/docs-workflow.md
+      - 测试: development/testing.md
+      - 多用户改造计划: development/multiuser-plan.md
+      - 待办: development/todo.md
+  - 更新日志: changelog.md
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [.]
+          options:
+            docstring_style: google
+            show_source: true
+            show_bases: true
+            show_root_heading: true
+            separate_signature: true
+            merge_init_into_class: true
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            members_order: source
+            filters: ["!^_"]
+
+markdown_extensions:
+  - admonition
+  - tables
+  - attr_list
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds: {case: lower}
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.details
+  - pymdownx.snippets:
+      base_path: ["."]

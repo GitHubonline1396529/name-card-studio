@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN" data-theme-default="__APP_THEME__">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>名片归档</title>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      try {
+        if (localStorage.getItem("name-card-ocr.sidebar-expanded") !== "1") {
+          root.classList.add("sidebar-collapsed");
+        }
+      } catch (_) {
+        root.classList.add("sidebar-collapsed");
+      }
+      var pref = null;
+      try {
+        pref = localStorage.getItem("name-card-ocr.theme");
+      } catch (_) { /* ignore */ }
+      if (pref !== "light" && pref !== "dark" && pref !== "auto") {
+        pref = root.dataset.themeDefault || "auto";
+      }
+      if (pref !== "light" && pref !== "dark") pref = "auto";
+      var dark =
+        pref === "dark" ||
+        (pref === "auto" &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches);
+      root.dataset.theme = dark ? "dark" : "light";
+      root.dataset.themePref = pref;
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <!-- Icons: Lucide (https://lucide.dev), ISC License. See web/icons/LICENSE.txt. -->
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="icon-id-card" viewBox="0 0 24 24">
+      <path d="M13 19a4 4 0 00-8 0" />
+      <path d="M16 10h2" />
+      <path d="M16 14h2" />
+      <circle cx="9" cy="12" r="3" />
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+    </symbol>
+    <symbol id="icon-layout-list" viewBox="0 0 24 24">
+      <rect width="7" height="7" x="3" y="3" rx="1" />
+      <rect width="7" height="7" x="3" y="14" rx="1" />
+      <path d="M14 4h7" />
+      <path d="M14 9h7" />
+      <path d="M14 15h7" />
+      <path d="M14 20h7" />
+    </symbol>
+    <symbol id="icon-panel-left-close" viewBox="0 0 24 24">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M9 3v18" />
+      <path d="m16 15-3-3 3-3" />
+    </symbol>
+    <symbol id="icon-panel-left-open" viewBox="0 0 24 24">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M9 3v18" />
+      <path d="m14 9 3 3-3 3" />
+    </symbol>
+    <symbol id="icon-cpu" viewBox="0 0 24 24">
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <rect x="9" y="9" width="6" height="6" rx="1" />
+      <path d="M9 2v2" /><path d="M15 2v2" />
+      <path d="M9 20v2" /><path d="M15 20v2" />
+      <path d="M2 9h2" /><path d="M2 15h2" />
+      <path d="M20 9h2" /><path d="M20 15h2" />
+    </symbol>
+    <symbol id="icon-monitor" viewBox="0 0 24 24">
+      <rect width="20" height="14" x="2" y="3" rx="2" />
+      <line x1="8" x2="16" y1="21" y2="21" />
+      <line x1="12" x2="12" y1="17" y2="21" />
+    </symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2" /><path d="M12 20v2" />
+      <path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" />
+      <path d="M2 12h2" /><path d="M20 12h2" />
+      <path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+    </symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24">
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </symbol>
+  </svg>
+
+  <div class="app-shell">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <span class="logo">名片</span>
+        <div class="brand-text">
+          <h1>名片管理</h1>
+          <p>本地 OCR · 按需 LLM</p>
+        </div>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="主题：自动（跟随系统）" title="主题：自动（跟随系统），点击切换">
+          <svg class="icon theme-icon theme-icon-auto" aria-hidden="true"><use href="#icon-monitor"></use></svg>
+          <svg class="icon theme-icon theme-icon-light" aria-hidden="true"><use href="#icon-sun"></use></svg>
+          <svg class="icon theme-icon theme-icon-dark" aria-hidden="true"><use href="#icon-moon"></use></svg>
+        </button>
+      </div>
+      <nav class="sidebar-nav" aria-label="功能模块">
+        <button class="nav-item active" data-view="archive" aria-label="名片归档" title="名片归档">
+          <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-id-card"></use></svg></span>
+          <span class="nav-label">名片归档</span>
+        </button>
+        <button class="nav-item" data-view="data" aria-label="数据视图" title="数据视图">
+          <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-layout-list"></use></svg></span>
+          <span class="nav-label">数据视图</span>
+        </button>
+        <button class="nav-item" data-view="models" aria-label="模型配置" title="模型配置">
+          <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-cpu"></use></svg></span>
+          <span class="nav-label">模型配置</span>
+        </button>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="sidebar-note">图片与二维码不出本机</div>
+        <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="收起侧边栏" aria-controls="sidebar" aria-expanded="true">
+          <svg class="icon icon-collapse" aria-hidden="true"><use href="#icon-panel-left-close"></use></svg>
+          <svg class="icon icon-expand" aria-hidden="true"><use href="#icon-panel-left-open"></use></svg>
+          <span class="sidebar-toggle-label">收起侧边栏</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <div id="jobbar" class="jobbar hidden">
+        <div class="bar"><i id="jobprogress"></i></div>
+        <span id="jobtext">准备中…</span>
+      </div>
+
+      <section id="view-archive" class="view">
+        <header class="topbar">
+          <div class="topbar-main">
+            <div class="view-title">
+              <h1>名片归档</h1>
+              <p>拖入 1~2 张图 = 一张名片，自动按首图 SHA256 建目录</p>
+            </div>
+            <div class="actions">
+              <button id="btn-extract" class="btn primary">识别字段</button>
+              <button id="btn-force" class="btn ghost">全部重跑</button>
+            </div>
+          </div>
+          <div class="topbar-tools">
+            <input id="search" class="search" type="search" placeholder="搜索姓名 / 公司 / 手机 / ID">
+            <select id="provider-select" class="provider-select" title="本次使用模型">
+              <option value="auto">自动（按优先级）</option>
+            </select>
+            <div class="filters" id="filters"></div>
+          </div>
+        </header>
+
+        <section class="stats" id="stats"></section>
+
+        <main>
+          <div id="grid" class="grid"></div>
+          <div id="grid-note" class="grid-note hidden"></div>
+        </main>
+      </section>
+
+      <section id="view-data" class="view data-view hidden">
+        <header class="topbar">
+          <div class="topbar-main">
+            <div class="view-title">
+              <h1>数据视图</h1>
+              <p>按公司、姓名与主营业务浏览名片数据，右侧查看字段与微信二维码，顶部可导出 Excel</p>
+            </div>
+            <div class="actions">
+              <button id="btn-data-export" class="btn primary">导出 Excel</button>
+            </div>
+          </div>
+        </header>
+
+        <main class="data-main">
+          <aside class="data-list-pane">
+            <div class="data-list-search">
+              <div class="data-search-row">
+                <input id="data-search" class="search" type="search" placeholder="搜索姓名 / 公司 / 主营业务 / 手机 / 微信">
+                <button id="data-filter-toggle" class="btn filter-toggle" type="button" aria-expanded="false" aria-controls="data-filter-panel">
+                  筛选<span id="data-filter-count" class="filter-count hidden">0</span>
+                </button>
+              </div>
+              <div id="data-filter-panel" class="filter-panel hidden" aria-label="筛选条件"></div>
+            </div>
+            <div class="data-list-head"><span id="data-count">共 0 张</span></div>
+            <div id="data-list" class="data-list"></div>
+          </aside>
+          <section id="data-detail" class="data-detail-pane">
+            <div class="data-empty">左侧选择一张名片查看详情</div>
+          </section>
+        </main>
+      </section>
+
+      <section id="view-models" class="view models-view hidden">
+        <header class="topbar">
+          <div class="topbar-main">
+            <div class="view-title">
+              <h1>模型配置</h1>
+              <p>按优先级自动选择 Provider；只有 OCR 文本会发送给云端模型</p>
+            </div>
+            <div class="actions">
+              <button id="btn-provider-new" class="btn primary">新增 Provider</button>
+              <button id="btn-provider-probe" class="btn">检测全部</button>
+              <button id="btn-provider-refresh" class="btn ghost">刷新</button>
+            </div>
+          </div>
+        </header>
+        <div id="model-banner" class="model-banner"></div>
+        <main class="models-main">
+          <aside class="provider-list-pane">
+            <div class="provider-list-head">
+              <span id="provider-count">共 0 个</span>
+              <span class="muted">数字越小越优先</span>
+            </div>
+            <div id="provider-list" class="provider-list"></div>
+          </aside>
+          <section id="provider-detail" class="provider-detail-pane">
+            <div class="provider-empty">
+              <h3>选择左侧 Provider</h3>
+              <p>查看和编辑连接、密钥、参数与本地服务；也可以点「新增 Provider」。</p>
+            </div>
+          </section>
+        </main>
+      </section>
+    </div>
+  </div>
+
+  <div id="key-dialog" class="modal hidden" aria-hidden="true">
+    <div class="modal-card key-modal" role="dialog" aria-modal="true" aria-labelledby="key-dialog-title">
+      <header class="modal-head">
+        <div>
+          <h2 id="key-dialog-title">设置 API Key</h2>
+          <p class="muted" id="key-dialog-note">保存后立即加密，之后不再显示原文。</p>
+        </div>
+        <button id="key-dialog-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
+      </header>
+      <form id="key-form" class="key-form">
+        <label class="form-field">
+          <span>API Key</span>
+          <div class="key-input-row">
+            <input id="key-input" type="password" autocomplete="new-password" required>
+            <button id="key-reveal" class="btn ghost" type="button">显示</button>
+          </div>
+        </label>
+        <div id="key-dialog-error" class="form-error hidden"></div>
+        <footer class="modal-actions">
+          <button type="button" id="key-cancel" class="btn">取消</button>
+          <button type="submit" class="btn primary">保存</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <aside id="detail" class="detail hidden" aria-hidden="true">
+    <div class="detail-panel">
+      <header class="detail-head">
+        <div>
+          <h2 id="detail-title">卡片详情</h2>
+          <button class="id-copy" id="detail-id" title="点击复制 ID"></button>
+        </div>
+        <button class="icon-btn" id="detail-close">✕</button>
+      </header>
+      <div class="detail-body" id="detail-body"></div>
+      <footer id="detail-actions" class="detail-actions"></footer>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast"></div>
+  <input type="file" id="file-input" accept="image/*" multiple hidden>
+  <input type="file" id="card-file-input" accept="image/*" multiple hidden>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

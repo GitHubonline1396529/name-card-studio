@@ -1,0 +1,221 @@
+# Python
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[codz]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+/develop-eggs/
+dist/
+/downloads/
+/eggs/
+/.eggs/
+/lib/
+/lib64/
+/parts/
+/sdist/
+/var/
+/wheels/
+/share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py.cover
+*.lcov
+.hypothesis/
+.pytest_cache/
+cover/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Sphinx documentation
+docs/_build/
+
+# Environments
+.env
+.env.*
+!.env.example
+.envrc
+.venv
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+conda-meta/
+
+# Type checkers and linters
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+.ruff_cache/
+
+# PyPI configuration
+.pypirc
+
+# WebUI / Node
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage
+coverage
+.nyc_output
+
+# Dependency directories
+node_modules/
+jspm_packages/
+web_modules/
+.pnpm-store
+
+# Package manager caches
+.npm
+.yarn-integrity
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+
+# Build output
+dist
+out
+.output
+.next
+.nuxt
+.svelte-kit/
+.astro/
+.vite/
+.turbo
+.parcel-cache
+.eslintcache
+.stylelintcache
+*.tsbuildinfo
+*.tgz
+
+# OS
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.stackdump
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# macOS
+# `Icon?` is omitted because it also matches `icons` on case-insensitive
+# filesystems and would hide `web/icons/`.
+.DS_Store
+.localized
+__MACOSX/
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+.TemporaryItems
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+nohup.out
+
+# Editors
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/*.code-snippets
+!*.code-workspace
+*.vsix
+
+# JetBrains
+.idea/
+*.iws
+
+# Project data and runtime config
+# 运行时配置可能含密钥；默认与示例模板单独入库
+config/*.yaml
+!config/*.default.yaml
+!config/*.example.yaml
+
+# 卡片库：原图与 meta.json 属于私人数据
+data/
+
+# 待导入照片；只保留占位文件
+input/*
+!input/.gitkeep
+
+# Excel 导出与评估报告
+output/
+
+# 本地 GGUF 模型
+models/
+*.gguf
+
+# 样张可能含真实名片
+samples/
+
+# MkDocs 构建产物
+site/

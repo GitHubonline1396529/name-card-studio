@@ -1,0 +1,101 @@
+"""Tests for QR payload classification, scan summaries and record filling."""
+
+from __future__ import annotations
+
+import pytest
+
+from src.pipeline.qr import QRCode, QRScan, classify, fill_record
+
+
+@pytest.mark.parametrize(
+    ("payload", "kind"),
+    [
+        ("https://u.wechat.com/abc123", "个人微信"),
+        ("https://u.weixin.qq.com/abc123", "个人微信"),
+        ("https://weixin.qq.com/r/abc123", "个人微信"),
+        ("wxid_abcd1234", "个人微信"),
+        ("https://weixin.qq.com/g/abc123", "微信群"),
+        ("https://mp.weixin.qq.com/s/abc123", "公众号"),
+        ("https://work.weixin.qq.com/ca/abc123", "企业微信"),
+        ("https://work.weixin.qq.com/gm/abc123", "企业微信群"),
+        ("https://work.weixin.qq.com/wework_admin/login", "其它"),
+        ("https://example.com/card", "其它"),
+        ("", "其它"),
+    ],
+)
+def test_classify_payload_by_url_shape(payload: str, kind: str) -> None:
+    """Map each known payload shape to its WeChat category."""
+    assert classify(payload) == kind
+
+
+def test_scan_keeps_only_valid_wechat_codes() -> None:
+    """Expose only valid personal and enterprise codes."""
+    scan = QRScan(
+        codes=[
+            QRCode("https://u.wechat.com/a", "个人微信", True),
+            QRCode("https://example.com", "其它", True),
+            QRCode("https://work.weixin.qq.com/ca/b", "企业微信", True),
+            QRCode("broken", "未知", False),
+        ]
+    )
+    assert [code.text for code in scan.wechat] == [
+        "https://u.wechat.com/a",
+        "https://work.weixin.qq.com/ca/b",
+    ]
+    assert scan.undecoded
+
+
+def test_scan_reports_no_undecoded_symbols_when_all_valid() -> None:
+    """Leave the undecoded flag clear for a fully decoded scan."""
+    scan = QRScan(codes=[QRCode("https://u.wechat.com/a", "个人微信", True)])
+    assert not scan.undecoded
+
+
+def test_fill_record_joins_types_and_links() -> None:
+    """Write both WeChat kinds and every link into the record."""
+    record: dict[str, str] = {}
+    scan = QRScan(
+        codes=[
+            QRCode("https://u.wechat.com/a", "个人微信", True),
+            QRCode("https://work.weixin.qq.com/ca/b", "企业微信", True),
+        ]
+    )
+
+    assert fill_record(record, scan) == []
+    assert record["qr_wx_type"] == "个人微信+企业微信"
+    assert record["qr_wx"] == (
+        "https://u.wechat.com/a\nhttps://work.weixin.qq.com/ca/b"
+    )
+
+
+def test_fill_record_lists_each_kind_once() -> None:
+    """Deduplicate the type label while keeping every link."""
+    record: dict[str, str] = {}
+    scan = QRScan(
+        codes=[
+            QRCode("https://u.wechat.com/a", "个人微信", True),
+            QRCode("https://u.wechat.com/b", "个人微信", True),
+        ]
+    )
+
+    fill_record(record, scan)
+    assert record["qr_wx_type"] == "个人微信"
+    assert record["qr_wx"] == "https://u.wechat.com/a\nhttps://u.wechat.com/b"
+
+
+def test_fill_record_flags_undecodable_symbol() -> None:
+    """Ask for a manual scan when the only symbol cannot be decoded."""
+    record: dict[str, str] = {}
+    scan = QRScan(codes=[QRCode("", "未知", False)])
+
+    reasons = fill_record(record, scan)
+    assert len(reasons) == 1
+    assert "二维码" in reasons[0]
+    assert record == {}
+
+
+def test_fill_record_ignores_scan_without_codes() -> None:
+    """Leave the record untouched when no symbol was found."""
+    record = {"name": "张伟"}
+    assert fill_record(record, QRScan()) == []
+    assert record == {"name": "张伟"}

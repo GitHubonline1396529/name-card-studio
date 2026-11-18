@@ -1,0 +1,257 @@
+"""Command line interface: serve, batch, export and migrate."""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import logging
+import sys
+import threading
+import webbrowser
+from pathlib import Path
+
+from . import config
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build the top-level argument parser."""
+    parser = argparse.ArgumentParser(
+        prog="name-card-ocr",
+        description=(
+            "名片归档：拖图进网页建卡，OCR 文本落盘，"
+            "按需批量 LLM 并导出 Excel。"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "示例：\n"
+            "  python main.py                    启动 WebUI（默认）\n"
+            "  python main.py serve --port 8765  指定端口\n"
+            "  python main.py batch              对卡片库批量识别并导出 Excel\n"
+            "  python main.py batch --force      忽略已有结果，全部重跑 LLM\n"
+            "  python main.py export             只把现有结果导出成 Excel\n"
+            "  python main.py migrate            把 input/ 旧照片导入卡片库\n"
+        ),
+    )
+    sub = parser.add_subparsers(dest="command")
+
+    serve = sub.add_parser("serve", help="启动 WebUI")
+    serve.add_argument(
+        "--host", default=config.WEB_HOST, help="监听地址（默认 127.0.0.1）"
+    )
+    serve.add_argument(
+        "--port", type=int, default=config.WEB_PORT, help="端口（默认 8765）"
+    )
+    serve.add_argument(
+        "--no-open", action="store_true", help="不自动打开浏览器"
+    )
+    serve.add_argument(
+        "-v", "--verbose", action="store_true", help="输出调试日志"
+    )
+
+    batch = sub.add_parser("batch", help="批量 LLM 识别并导出 Excel")
+    batch.add_argument(
+        "--provider",
+        default=None,
+        help="Provider ID 或名称；省略时按 config/providers.yaml 的优先级选择",
+    )
+    batch.add_argument(
+        "--llm",
+        default=None,
+        help="旧别名：接受 Provider ID、auto 或 off",
+    )
+    batch.add_argument("--no-llm", action="store_true", help="只用规则")
+    batch.add_argument(
+        "--force", action="store_true", help="忽略已有结果，全部重跑"
+    )
+    batch.add_argument(
+        "--no-export", action="store_true", help="只识别，不生成 Excel"
+    )
+    batch.add_argument(
+        "-v", "--verbose", action="store_true", help="输出调试日志"
+    )
+
+    export = sub.add_parser("export", help="只导出 Excel")
+    export.add_argument(
+        "-o",
+        "--excel",
+        type=Path,
+        default=config.EXCEL_PATH,
+        help="Excel 路径",
+    )
+    export.add_argument(
+        "-v", "--verbose", action="store_true", help="输出调试日志"
+    )
+
+    migrate = sub.add_parser("migrate", help="把 input/ 下的旧照片导入卡片库")
+    migrate.add_argument(
+        "-i",
+        "--input",
+        type=Path,
+        default=config.INPUT_DIR,
+        help="旧图片目录",
+    )
+    migrate.add_argument(
+        "-v", "--verbose", action="store_true", help="输出调试日志"
+    )
+
+    return parser
+
+
+def _setup_logging(verbose: bool) -> None:
+    """Configure root logging for the CLI."""
+    logging.basicConfig(
+        level=logging.DEBUG if verbose else logging.WARNING,
+        format="%(levelname)s %(name)s: %(message)s",
+    )
+    if not verbose:
+        logging.getLogger("RapidOCR").setLevel(logging.WARNING)
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    """Start the FastAPI WebUI with uvicorn."""
+    import uvicorn
+
+    from .web import create_app
+
+    host = args.host
+    if host not in {"127.0.0.1", "localhost"}:
+        print(
+            f"⚠ 监听 {host}：局域网内任何人都能访问，"
+            "当前没有鉴权，请确认网络可信。"
+        )
+    url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{args.port}/"
+    print(f"名片归档 WebUI：{url}")
+    print("按 Ctrl+C 停止。")
+    if config.WEB_AUTO_OPEN and not args.no_open:
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+    uvicorn.run(create_app(), host=host, port=args.port, log_level="info")
+    return 0
+
+
+def cmd_batch(args: argparse.Namespace) -> int:
+    """Run the batch extraction and optionally export Excel."""
+    from .services.card_service import CardService
+    from .storage.card_store import CardStore
+
+    service = CardService(CardStore())
+    selected = args.provider or args.llm
+    use_llm = not args.no_llm and selected != "off"
+    provider = None if selected in (None, "off", "auto") else selected
+
+    last = {"key": ""}
+
+    def progress(payload: dict) -> None:
+        stage = payload.get("stage", "")
+        done = payload.get("done", 0)
+        total = payload.get("total", 0)
+        key = f"{stage}:{done}:{total}"
+        if key == last["key"]:
+            return
+        last["key"] = key
+        stage_cn = {
+            "ocr": "识别文字",
+            "llm": "抽取字段",
+            "export": "导出",
+        }.get(stage, stage)
+        suffix = f" {done}/{total}" if total else ""
+        print(f"  {stage_cn}{suffix}", end="\r", flush=True)
+
+    print("开始批量识别（增量）。加 --force 可全部重跑。")
+    try:
+        summary = service.batch_extract(
+            force=args.force,
+            provider=provider,
+            use_llm=use_llm,
+            export=not args.no_export,
+            progress=progress,
+        )
+    finally:
+        service.local_servers.stop_all()
+    print(" " * 60, end="\r")
+    print("─" * 52)
+    print(
+        f"卡片 {summary['cards_total']} 张 | "
+        f"本次处理 {summary['processed']} 张 | "
+        f"失败 {summary['failed']} | "
+        f"待补图 {summary['pending_images']} | "
+        f"已复核 {summary['skipped_reviewed']}"
+    )
+    print(f"LLM：{summary['llm']}")
+    if summary["exported"]:
+        print(f"Excel：{summary['exported']}")
+    if summary["export_error"]:
+        print(f"导出失败：{summary['export_error']}")
+    for err in summary["errors"][:10]:
+        print(f"  - {err}")
+    return 1 if summary["failed"] or summary["export_error"] else 0
+
+
+def cmd_export(args: argparse.Namespace) -> int:
+    """Export the current card library to an Excel workbook."""
+    from . import exporter
+
+    path = exporter.export_cards(path=args.excel)
+    print(f"Excel：{path}")
+    return 0
+
+
+def cmd_migrate(args: argparse.Namespace) -> int:
+    """Import loose images from an input directory into the card library."""
+    from .services.card_service import CardService
+    from .storage.card_store import CardStore
+
+    service = CardService(CardStore())
+
+    def progress(payload: dict) -> None:
+        done = payload.get("done", 0)
+        total = payload.get("total", 0)
+        print(
+            f"  导入 {done}/{total} {payload.get('message', '')}",
+            end="\r",
+            flush=True,
+        )
+
+    stats = service.import_loose_images(args.input, progress=progress)
+    print(" " * 60, end="\r")
+    print("─" * 52)
+    print(
+        f"新建 {stats['created']} 张 | "
+        f"复用旧 OCR {stats['reused_ocr']} 张 | "
+        f"跳过 {stats['skipped']} | 失败 {stats['failed']}"
+    )
+    for err in stats["errors"][:10]:
+        print(f"  - {err}")
+    if stats["created"]:
+        print("打开 python main.py，把背面照片拖到对应卡片上即可。")
+    return 0 if not stats["failed"] else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Parse arguments and dispatch to the matching command."""
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(Exception):
+            stream.reconfigure(encoding="utf-8")
+
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not args.command:
+        base = list(sys.argv[1:] if argv is None else argv)
+        args = parser.parse_args([*base, "serve"])
+    _setup_logging(getattr(args, "verbose", False))
+    config.ensure_config_files()
+    config.ensure_dirs()
+
+    handlers = {
+        "serve": cmd_serve,
+        "batch": cmd_batch,
+        "export": cmd_export,
+        "migrate": cmd_migrate,
+    }
+    try:
+        return handlers[args.command](args)
+    except RuntimeError as exc:
+        print(f"错误：{exc}")
+        return 2
+    except KeyboardInterrupt:
+        print("\n已中断。")
+        return 130

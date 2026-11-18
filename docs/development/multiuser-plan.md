@@ -1,0 +1,441 @@
+# 多用户网页服务改造计划
+
+本页是当前项目的多用户改造总计划。它记录已确认的产品决策、目标架构、分阶段任务、验收标准与回滚步骤。实施时以本页的 TODO 清单为准，完成一项勾选一项；[待办](todo.md) 只保留仍在进行的高层条目。
+
+## 背景与目标
+
+当前项目是本机单用户 WebUI：没有登录，所有 API 公开，微信联系和性质都写在卡片级 `meta.json`，任务队列与 Excel 导出是全局单例。改造目标是把它变成一个可多人同时使用的网页服务，同时保留现有 OCR、LLM、二维码与导出管线。
+
+本期目标：
+
+1. 增加登录、退出、改密与会话管理。
+2. 增加 `su`、`admin`、`user` 三级角色与用户管理。
+3. 增加管理员专属的应用配置模块，并收紧模型配置权限。
+4. 复核名片时记录最新复核员，取消复核时清空。
+5. 微信联系状态按用户独立，替代卡片级单值。
+6. 数据视图支持“我的 / 团队”两种筛选口径。
+7. 记录卡片上传者，删除卡片与图片按归属限制，重复卡例外。
+8. 迁移旧数据，并适配 Excel 导出与现有测试。
+
+本期不做：
+
+1. 不重写 OCR、预处理、LLM、二维码管线。
+2. 不在项目内实现公网穿透，只在文档给出 Caddy 参考配置。
+3. 第一版不做审计表和审计页面。
+4. 不做逐图上传者追踪；补图不记录补图者，补图者也不获得删除权。
+5. 不支持多 uvicorn worker。
+6. 不引入外部数据库；认证使用 SQLite，卡片继续使用 `meta.json`。
+
+## 已确认的产品决策
+
+| 编号 | 决策 | 说明 |
+|---|---|---|
+| D1 | 默认用户 `su` | 通过命令行初始化密码，服务启动前必须完成 |
+| D2 | 角色分为 `su`、`admin`、`user` | 只有 `su` 能任命管理员 |
+| D3 | 管理员只管理普通用户 | 不能禁用、重置或修改其他管理员 |
+| D4 | 普通用户权限从宽 | 除用户管理和配置外都能做；删除按卡片归属限制 |
+| D5 | 删除按归属限制 | 卡主、管理员、非 canonical 重复卡可删；删除进回收站 |
+| D6 | 微信联系按用户独立 | 存 `wechat_marks`，不再写卡片级单值 |
+| D7 | 性质保持卡片级 | 继续使用 `nature` 单值 |
+| D8 | 复核员记录最新操作者 | 取消复核时清空 `reviewer` |
+| D9 | 筛选支持我的 / 团队 | 同一筛选面板切换口径 |
+| D10 | 历史标记归到 `su` | 迁移前备份，旧字段保留可回滚 |
+| D11 | Excel 移除旧微信列 | 改成四个销售员列，并新增复核员与上传者列 |
+| D12 | 第一版不做审计 | 不做审计表，也不做审计页面 |
+| D13 | 登录名不可改 | `display_name` 可改；用户软删除，用户名不复用 |
+| D14 | 单进程部署 | 只跑一个 uvicorn worker，由 Caddy 反向代理 |
+| D15 | 卡片记录上传者 | 创建时写入 `created_by`，补图不记录上传者 |
+| D16 | 重复项动态判定 | 按手机号、邮箱、姓名+公司实时计算 canonical，不落盘 |
+
+## 现状与影响面
+
+| 模块 | 现状 | 改造内容 |
+|---|---|---|
+| `src/web/app.py` | 没有鉴权，启动即公开 | 加认证依赖、保护业务路由、收紧 API 文档 |
+| `src/web/deps.py` | 共享卡片、任务与 Provider | 增加当前用户、权限判断与卡片展示器 |
+| `src/web/routes/cards.py` | 卡片级关系字段 | 拆分微信标记与性质，复核记录 reviewer，删除做归属检查 |
+| `src/web/routes/providers.py` | 全部接口公开 | 读接口保留，写接口与本地服务控制限管理员 |
+| `src/web/routes/batch.py` | 全局任务与全局 Excel | 任务加 owner，导出串行化 |
+| `src/web/jobs.py` | 任务没有归属 | 任务记录创建者，查询做归属检查 |
+| `src/storage/card_store.py` | 关系字段与复核都是卡片级 | 增加 `created_by`、`wechat_marks`、`reviewer`、`schema_version` |
+| `src/config.py` | 微信与性质共用关系配置 | 拆分微信选项与性质选项，更新导出表头 |
+| `src/export/duplicates.py` | 只在导出时临时计算重复 | 改为调用 `src/core/duplicates.py`，不保留第二套判定 |
+| `src/export/rows.py` | 直接读卡片级关系值 | 改为聚合 `wechat_mark_summary`，写入上传者与重复状态 |
+| `src/cli.py` | 只有 serve、batch、export、migrate | 增加 user 子命令 |
+| `web/shared.js` | 没有 401 与 CSRF 处理 | 统一处理登录失效与写请求头 |
+| `web/data-view.js` | 按卡片级微信状态筛选 | 支持我的 / 团队口径、上传者、重复徽标与删除按钮状态 |
+| `web/app.js` | 归档详情没有归属与重复提示 | 展示上传者、复核员、重复徽标与删除按钮状态 |
+| `web/index.html` | 只有三个模块入口 | 增加登录状态、退出、用户管理与配置入口 |
+| `tests/` | 默认无鉴权调用 API | 增加登录夹具、权限矩阵与归属测试 |
+
+## 目标架构
+
+### 新增模块
+
+| 路径 | 职责 |
+|---|---|
+| `src/auth/` | 用户、密码哈希、会话、角色与权限判断 |
+| `src/auth/store.py` | SQLite 用户表、会话表与用户管理操作 |
+| `src/auth/passwords.py` | scrypt 密码哈希与校验 |
+| `src/auth/permissions.py` | `su`、`admin`、`user` 的权限常量与检查 |
+| `src/core/marks.py` | 微信标记的纯函数，含设置、我的标记、团队汇总与未标记判断 |
+| `src/core/duplicates.py` | 跨卡重复判定与 canonical 计算，导出与权限共用 |
+| `src/core/ownership.py` | 卡片与图片的删除权限判断 |
+| `src/web/presenters.py` | 带当前用户视角的卡片展示数据，避免路由里手拼 |
+| `src/web/routes/auth.py` | 登录、退出、当前用户与改密 |
+| `src/web/routes/users.py` | 用户管理 |
+| `src/web/routes/settings.py` | 应用配置读写 |
+| `web/login.html` | 独立登录页 |
+| `web/login.js` | 登录、首次改密与错误提示 |
+| `web/users.js` | 用户管理页面 |
+| `web/settings.js` | 应用配置页面 |
+| `data/auth.db` | 运行时认证数据库，不进版本库 |
+| `scripts/migrate_multiuser.py` | 旧卡片数据迁移与回滚辅助 |
+
+### 认证流程
+
+1. 运维执行 `python main.py user init-su`，交互输入两次密码，创建唯一的 `su`。
+2. `python main.py serve` 启动时检查 `su` 是否已初始化；未初始化直接拒绝启动并打印初始化命令。
+3. 登录页提交用户名与密码，服务端用 scrypt 校验，成功后创建服务端 session。
+4. 浏览器只保存随机的 session token，数据库保存它的 SHA-256；cookie 设置 `HttpOnly` 与 `SameSite=Lax`，HTTPS 下加 `Secure`。
+5. 登录成功后生成 CSRF token，前端从 `/api/auth/me` 获取，并在所有写请求带 `X-CSRF-Token`。
+6. 未登录访问页面重定向到 `/login`，未登录访问 API 返回 401 JSON。
+7. 退出登录删除当前 session，清 cookie，前端跳回 `/login`。
+8. 修改密码、重置密码、禁用用户或软删除用户时，删除该用户全部 session，实现立即下线。
+9. 首次登录且 `must_change_password` 为真时，只允许访问改密、当前用户与退出接口，改密完成后再进入业务页面。
+10. 登录失败按 IP 与用户名做内存限流，连续失败达到阈值后短暂锁定。
+
+### 权限矩阵
+
+| 能力 | su | admin | user |
+|---|---|---|---|
+| 登录、改密、退出 | 允许 | 允许 | 允许 |
+| 名片归档上传、补图 | 允许 | 允许 | 允许 |
+| 删除自己创建的卡片与图片 | 允许 | 允许 | 允许 |
+| 删除他人创建的卡片与图片 | 允许 | 允许 | 仅非 canonical 重复卡 |
+| 数据视图、微信标记、性质、复核 | 允许 | 允许 | 允许 |
+| 查看上传者与重复标记 | 允许 | 允许 | 允许 |
+| 批量识别、导出 Excel | 允许 | 允许 | 允许 |
+| 使用模型 (只读 Provider 列表) | 允许 | 允许 | 允许 |
+| 应用配置 | 允许 | 允许 | 禁止 |
+| 模型与 Provider 编辑、本地服务控制 | 允许 | 允许 | 禁止 |
+| 用户管理 | 允许 | 仅普通用户 | 禁止 |
+| 任命管理员 | 允许 | 禁止 | 禁止 |
+
+### 数据模型
+
+每张卡的 `meta.json` 升级到 `schema_version: 2`，新增 `created_by`、`wechat_marks` 与 `reviewer`：
+
+```json
+{
+  "schema_version": 2,
+  "created_by": "alice",
+  "reviewed": true,
+  "reviewer": "alice",
+  "reviewed_at": "2026-11-18T13:41:57+08:00",
+  "nature": "潜在客户",
+  "wechat_contact": "已加",
+  "wechat_marks": {
+    "alice": {
+      "status": "已加",
+      "updated_at": "2026-11-18T14:00:00+08:00"
+    },
+    "bob": {
+      "status": "待通过",
+      "updated_at": "2026-11-18T14:05:00+08:00"
+    }
+  }
+}
+```
+
+约定如下：
+
+1. `wechat_marks` 是微信联系状态的唯一事实来源，一个用户对一张卡只保留一条记录。
+2. 用户选择“未标记”时删除 `wechat_marks[username]`，自然从四个状态中消失。
+3. 不存储“已加销售员”等四个数组，四个列表在读取与导出时派生。
+4. `wechat_contact` 保留为迁移前旧值，只读，不参与新逻辑。
+5. `nature` 仍是卡片级单值，不按用户拆分。
+6. `reviewer` 记录最新复核员，取消复核时清空。
+7. 用户名作为 key 的前提是登录名不可改；用户只做软删除，用户名永不复用。
+8. `created_by` 在创建时写入，之后不随补图改变；补图不记录上传者。
+9. 旧卡迁移时 `created_by = "su"`，CLI `migrate` 创建的卡也归 `su`。
+10. 图片结构不增加 `uploaded_by`，正反面保持对称。
+
+API 返回时派生当前用户视角与团队汇总：
+
+```json
+{
+  "my_wechat_contact": "已加",
+  "wechat_mark_summary": {
+    "已加": ["alice"],
+    "待通过": ["bob"],
+    "已拒绝": [],
+    "未加": []
+  },
+  "nature": "潜在客户",
+  "reviewer": "alice",
+  "created_by": "alice",
+  "is_duplicate": false,
+  "duplicate_of": "",
+  "can_delete": true
+}
+```
+
+`can_delete` 由服务端按当前用户计算，前端只按它决定按钮状态，不在浏览器里重复实现权限逻辑。删除图片与删除整卡使用同一套归属判断，因此卡片的 `can_delete` 同时代表图片是否可删。
+
+### 归属与重复判定
+
+卡片在创建时写入 `created_by`，之后不随补图改变。补图允许所有登录用户，但不记录补图者，也不赋予补图者删除权。删除整卡和删除图片都由服务端检查归属。
+
+删除规则：
+
+1. 删除整卡：卡片创建者、`admin`、`su`、非 canonical 重复卡。
+2. 删除单张图片：卡片创建者、`admin`、`su`、非 canonical 重复卡。
+3. 补图者不是卡主时不能自行撤回，需要卡主或管理员处理。
+4. 旧卡迁移时 `created_by = "su"`，CLI `migrate` 创建的卡也归 `su`。
+5. 归属不满足时返回 403，前端只负责隐藏或禁用按钮，不能只靠 UI。
+
+重复项判定由 `src/core/duplicates.py` 动态计算，不写入 `meta.json`：
+
+1. 复用 `dup_keys`：手机号、邮箱、姓名+公司。
+2. 每个共享 key 最早创建的卡是 canonical，时间相同按 ID 排序。
+3. 一张卡只要在任意共享 key 上是 canonical，就受保护，不能走重复例外。
+4. 完全不是任何一组 canonical 的卡，才标记为 `is_duplicate`，任何登录用户可以删除。
+5. API 返回 `is_duplicate` 与 `duplicate_of`，前端显示“重复”徽标。
+6. 删除后重新计算，下一张最早的卡自动成为 canonical，不留下悬空引用。
+
+### API 契约
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| POST | `/api/auth/login` | 公开 | 用户名密码登录，成功后写 session cookie |
+| POST | `/api/auth/logout` | 登录用户 | 删除当前 session |
+| GET | `/api/auth/me` | 登录用户 | 返回当前用户、角色、权限与 CSRF token |
+| POST | `/api/auth/password` | 登录用户 | 修改自己的密码，注销其他 session |
+| GET | `/api/users` | admin、su | 用户列表 |
+| POST | `/api/users` | admin、su | 创建用户，设置一次性密码 |
+| PATCH | `/api/users/{id}` | admin、su | 修改显示名或启用状态，管理员只能操作普通用户 |
+| DELETE | `/api/users/{id}` | admin、su | 软删除，管理员只能操作普通用户 |
+| POST | `/api/users/{id}/reset-password` | admin、su | 重置一次性密码 |
+| POST | `/api/users/{id}/role` | su | 设置管理员或普通用户 |
+| GET | `/api/settings/app` | admin、su | 读取应用配置 |
+| PUT | `/api/settings/app` | admin、su | 写回应用配置 |
+| GET | `/api/providers` | 登录用户 | 只读 Provider 列表，供归档页选择模型 |
+| POST、PUT、DELETE | `/api/providers...` | admin、su | 编辑 Provider、测试与本地服务控制 |
+| GET | `/api/cards` | 登录用户 | 返回卡片列表、`created_by`、`is_duplicate`、`duplicate_of` 与 `can_delete` |
+| PATCH | `/api/cards/{id}/wechat-mark` | 登录用户 | 设置当前用户的微信联系状态 |
+| PATCH | `/api/cards/{id}/nature` | 登录用户 | 设置卡片级性质 |
+| PATCH | `/api/cards/{id}/review` | 登录用户 | 复核或取消复核，记录当前用户 |
+| DELETE | `/api/cards/{id}/images/{sha}` | 卡主、admin、su、重复卡 | 删除单张图片，做归属校验 |
+| DELETE | `/api/cards/{id}` | 卡主、admin、su、重复卡 | 删除整卡，做归属校验，移入回收站 |
+| GET | `/api/jobs/{id}` | 创建者、admin | 查询任务状态 |
+| POST | `/api/batch/extract` | 登录用户 | 批量识别 |
+| POST | `/api/batch/export` | 登录用户 | 导出 Excel |
+
+微信标记与复核的用户名必须来自 session，不能从请求体接收。删除接口在归属不满足时返回 403。
+
+### 导出格式
+
+`config.EXPORT_HEADERS` 调整如下：
+
+```text
+ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售员 | 未加销售员 | 图片数 | 图片 | 置信度 | 需复核 | 复核员 | 上传者 | 复核原因 | 识别时间 | 模型 | 重复
+```
+
+具体规则：
+
+1. 移除原来的卡片级“微信联系状态”列。
+2. 四个销售员列由 `wechat_mark_summary` 生成，用户名用 `、` 连接。
+3. 用户名按字典序排序，保证导出稳定。
+4. 没有标记的卡片四列都为空。
+5. 在“需复核”后增加“复核员”列。
+6. 在“复核员”后增加“上传者”列，取卡片级 `created_by`。
+7. “性质”仍为卡片级单值，保持不变。
+
+### 筛选规则
+
+1. “微信联系”筛选组增加“我的 / 团队”切换。
+2. 我的口径读取 `my_wechat_contact`，没有值时视为“未标记”。
+3. 团队口径读取 `wechat_mark_summary`，所有状态都没有人标记时才视为“未标记”。
+4. 同一组内多选取“或”，不同组之间取“且”，沿用现有筛选语义。
+5. 性质筛选继续使用卡片级 `nature`。
+6. 第一版继续在浏览器内过滤；卡片量明显增长后再迁到服务端分页与查询。
+
+## 开发计划
+
+| 阶段 | 目标 | 主要范围 | 验收 |
+|---|---|---|---|
+| 0 | 准备与基线 | 备份、基线检查、回滚方案 | 有可恢复备份与基线记录 |
+| 1 | 认证底座 | 认证库、CLI、session、登录页、路由保护 | 未登录全 401，`su` 能登录 |
+| 2 | 用户管理与权限 | 用户 CRUD、角色、重置密码、强制改密 | 权限矩阵逐项通过 |
+| 3 | 数据模型与迁移 | 微信标记、复核员、归属字段、重复判定、迁移脚本 | 迁移可回滚，标记、复核与归属正确 |
+| 4 | 导出与筛选 | Excel 列、上传者、重复徽标、团队汇总、我的 / 团队筛选 | 导出与筛选符合约定 |
+| 5 | 配置模块 | 应用配置页、Provider 权限拆分 | 普通用户不能改配置 |
+| 6 | 加固与文档 | CSRF、任务归属、部署说明、测试与文档 | 四项检查全绿 |
+
+### 阶段 0：准备与基线
+
+- [ ] 完整备份 `data/`、`config/`、`src/`、`web/`、`tests/`，并记录备份路径。
+- [ ] 如果决定启用 git，初始化仓库并提交当前基线；如果不启用，至少保留带日期的压缩备份。
+- [ ] 记录改造前的 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict` 结果。
+- [ ] 确认 `data/` 的备份与恢复步骤，确保迁移失败可以整体回滚。
+
+验收标准：存在可恢复备份；改造前质量检查结果有记录；迁移回滚步骤可执行。
+
+### 阶段 1：认证底座
+
+- [ ] 新建 `src/auth/`，实现用户表、会话表与 scrypt 密码哈希。
+- [ ] 在 `src/config.py` 增加 `AUTH_DB_PATH` 与 `auth` 配置项。
+- [ ] 实现 `user init-su`、`user list`、`user reset-password` 命令行。
+- [ ] `serve` 启动时检查 `su` 是否已初始化，未初始化直接拒绝启动。
+- [ ] 实现 `require_user`、`require_admin`、`require_su` 依赖。
+- [ ] 实现 `/api/auth/login`、`/api/auth/logout`、`/api/auth/me`、`/api/auth/password`。
+- [ ] 新增 `/login` 页面，前端 `api()` 支持 401 跳转与 CSRF 头。
+- [ ] 给现有业务路由加登录保护，收紧 `/api/docs` 与 `/api/openapi.json`。
+- [ ] 增加登录失败限流、session 过期、Secure cookie 与反向代理头处理。
+- [ ] 补认证测试：未登录 401、登录成功、登出、会话失效、限流。
+
+验收标准：未登录只能访问登录页与静态资源；`su` 能登录；现有测试统一加登录夹具后全部通过。
+
+### 阶段 2：用户管理与权限
+
+- [ ] 实现用户管理 API 与页面。
+- [ ] 管理员只能管理普通用户，只有 `su` 能修改角色。
+- [ ] 创建用户与重置密码使用一次性密码，并设置 `must_change_password`。
+- [ ] 禁用、软删除、改密后立即失效该用户全部 session。
+- [ ] 侧边栏按角色显示用户管理入口，普通用户不可见也调不通。
+- [ ] 补权限矩阵测试。
+
+验收标准：权限矩阵逐项通过；普通用户访问用户管理 API 返回 403。
+
+### 阶段 3：数据模型与迁移
+
+- [ ] 将 `meta.json` 升级到 `schema_version: 2`，新增 `created_by`、`wechat_marks` 与 `reviewer`。
+- [ ] 新增 `src/core/marks.py`，实现标记设置、我的标记、团队汇总与未标记判断。
+- [ ] 新增 `src/core/duplicates.py`，实现跨卡重复判定、canonical 选择与 `is_duplicate` / `duplicate_of` 计算。
+- [ ] 新增 `src/core/ownership.py`，实现卡片与图片的删除权限判断。
+- [ ] `CardStore` 增加 `set_wechat_mark`、`set_nature` 与带 reviewer 的 `set_reviewed`，并在创建卡时写入 `created_by`。
+- [ ] 新增 `PATCH /api/cards/{id}/wechat-mark`、`PATCH /api/cards/{id}/nature`、`PATCH /api/cards/{id}/review`。
+- [ ] `GET /api/cards` 返回 `created_by`、`my_wechat_contact`、`wechat_mark_summary`、`nature`、`reviewer`、`is_duplicate` 与 `duplicate_of`。
+- [ ] 删除卡片与图片的接口在归属不满足时返回 403，展示层统一输出 `can_delete`。
+- [ ] 卡片创建者从 session 取，CLI 与迁移创建的卡统一记为 `su`，不接受请求体传入的归属。
+- [ ] 新卡初始化 v2 字段，旧卡继续可读。
+- [ ] 新增 `scripts/migrate_multiuser.py`，支持 `--dry-run`、备份与幂等。
+- [ ] 迁移已复核卡时补 `reviewer = "su"`，迁移旧微信状态到 `wechat_marks["su"]`，旧卡补 `created_by = "su"`。
+- [ ] 补测试：A、B 两个用户独立标记、切换与未标记、复核员覆盖与清空、归属删除、重复例外、迁移幂等。
+
+验收标准：迁移 dry-run 可回滚；不同用户标记互不影响；取消复核后 `reviewer` 为空；非卡主删卡返回 403，非 canonical 重复卡可删。
+
+### 阶段 4：导出与筛选
+
+- [ ] 更新 `config.EXPORT_HEADERS`，移除“微信联系状态”，增加四个销售员列、“复核员”与“上传者”。
+- [ ] `src/export/rows.py` 使用 `wechat_mark_summary` 聚合用户名，并按用户名排序；上传者取 `created_by`。
+- [ ] 数据视图增加“我的 / 团队”切换、标记按钮、团队摘要、上传者与复核员展示。
+- [ ] 数据视图与归档详情显示重复徽标，并按 `can_delete` 禁用或隐藏删除按钮。
+- [ ] 归档详情展示上传者、复核员与重复状态。
+- [ ] 筛选逻辑适配“未标记”的两种口径。
+- [ ] 补导出与筛选测试。
+
+验收标准：Excel 列顺序符合约定；同一张卡在两种口径下筛选结果正确；无标记卡在团队口径为未标记；删除按钮与服务端权限一致。
+
+### 阶段 5：配置模块
+
+- [ ] 实现 `GET /api/settings/app` 与 `PUT /api/settings/app`，用 ruamel 保留 YAML 注释。
+- [ ] 新增应用配置页面，覆盖 web、prompts、extraction 与 auth。
+- [ ] Provider 管理读写权限拆分，普通用户只读列表。
+- [ ] 侧边栏按角色显示配置入口。
+- [ ] 补配置权限与写回测试。
+
+验收标准：普通用户不能改配置；管理员保存后 YAML 注释与未知字段保留。
+
+### 阶段 6：加固与文档
+
+- [ ] CSRF 覆盖所有写请求。
+- [ ] 任务增加 `owner`，`GET /api/jobs/{id}` 做归属检查。
+- [ ] 批量任务与导出串行化，给出明确的占用提示。
+- [ ] 文档补充单 worker、Caddy 反向代理与公网风险。
+- [ ] 更新架构、数据格式、配置、CLI、WebUI、测试与 API 文档。
+- [ ] 运行 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`。
+
+验收标准：四项检查全部通过；文档与实现一致；回滚步骤可用。
+
+## 验收标准
+
+| 维度 | 通过标准 |
+|---|---|
+| 认证 | 未登录 401；登录、退出、改密、会话失效正常 |
+| 权限 | 角色矩阵逐项通过；删除归属与重复例外正确；服务端强制，不依赖前端隐藏 |
+| 数据 | 微信标记按用户独立；性质仍为卡片级；复核员与 `created_by` 正确 |
+| 导出 | 列顺序、聚合单元格、复核员与上传者列符合约定 |
+| 迁移 | dry-run、备份、幂等与回滚均可用 |
+| 并发 | 单 worker 下任务、导出与 OCR 不互相踩踏 |
+| 质量 | `ruff`、`pytest`、`mkdocs build --strict` 全部通过 |
+
+## 迁移与回滚
+
+1. 停止 WebUI，确认没有正在运行的批量任务或导出任务。
+2. 备份 `data/`，至少包含 `cards/`、`index.json` 与未来的 `auth.db`。
+3. 运行 `python scripts/migrate_multiuser.py --dry-run`，核对将要迁移的卡片数量。
+4. 运行迁移，确认每张卡写入 `schema_version: 2`、`created_by` 与 v2 标记字段。
+5. 启动服务，用 `su` 登录，抽查已复核卡、旧微信状态、旧卡归属与新标记。
+6. 保留备份直到新版本稳定。
+
+回滚时停止服务，恢复 `data/` 备份与旧代码。迁移脚本不删除旧 `wechat_contact` 字段，旧代码会忽略 `created_by` 等新增字段，因此仍能读取卡片数据。
+
+## 风险与缓解
+
+| 风险 | 影响 | 缓解 |
+|---|---|---|
+| 当前仓库没有启用 git | 大改造难以回退 | 改造前按[Git 与发布](git-workflow.md)初始化仓库，或做完整压缩备份 |
+| 现有 API 测试全部依赖无鉴权 | 测试会大面积失败 | 先加统一登录夹具，不用测试模式跳过鉴权 |
+| 单 worker 限制 | 无法横向扩容 | 第一版明确单进程；任务、锁与 session 都按单进程设计 |
+| Excel 列顺序是兼容约定 | 下游表格可能失效 | 同步更新导出测试、数据格式文档与使用说明 |
+| 公网穿透带来暴力破解风险 | 账号被撞库 | HTTPS、强密码、登录限流、必要时再加反向代理层限流 |
+| 用户名作为标记 key | 改名或复用会产生脏数据 | 登录名不可改，用户软删除，用户名不复用 |
+| 补图者不能自行撤回 | 补错图只能找卡主或管理员 | 允许补图但不记录补图者；由卡主处理，必要时后续增加逐图上传者 |
+| 离职用户卡片无人能删 | 孤儿数据 | `admin` 与 `su` 可删除任意卡片；必要时后续增加归属转移 |
+| 重复判定误判 | 非 canonical 重复卡被误删 | canonical 受保护，删除进回收站，可恢复 |
+| 多用户并发写同一张卡 | 元数据互相覆盖 | 保留每卡锁，读改写都在锁内完成 |
+| 配置写回破坏注释 | 运维配置难维护 | 使用 ruamel 保留注释，写回前做结构校验 |
+
+## 待确认与后续
+
+- [ ] 是否在改造前按[Git 与发布](git-workflow.md)启用 git。
+- [ ] 是否在未来增加逐图上传者与补图者撤回能力。
+- [ ] 是否需要卡片归属转移功能，用于离职用户留下的卡片。
+- [ ] 是否在后续版本增加审计表与只读审计页面。
+- [ ] 卡片量增长后是否把筛选与分页迁到服务端。
+- [ ] 是否需要“未标记销售员”导出列。
+- [ ] 是否需要“退出所有设备”与“记住我”。
+
+## 文档同步清单
+
+| 文件 | 改动 |
+|---|---|
+| `docs/development/architecture.md` | 增加认证、权限、归属、重复判定与微信标记的数据流 |
+| `docs/reference/data-format.md` | 记录 `schema_version: 2`、`created_by`、`wechat_marks` 与 `reviewer` |
+| `docs/reference/app-config.md` | 增加 `auth` 配置项 |
+| `docs/development/testing.md` | 增加登录夹具、归属与权限测试约定 |
+| `docs/usage/cli.md` | 增加 `user` 子命令 |
+| `docs/usage/webui.md` | 增加登录、退出、用户管理与配置入口 |
+| `docs/usage/webui-data-view.md` | 增加我的 / 团队筛选、上传者与重复徽标说明 |
+| `docs/usage/webui-archive.md` | 增加上传者、复核员、重复徽标与删除权限展示 |
+| `docs/usage/troubleshooting.md` | 增加登录、密码、会话与删除权限问题 |
+| `docs/usage/auth.md` | 新增登录、退出、改密与用户管理页面 |
+| `docs/usage/webui-settings.md` | 新增应用配置页面 |
+| `docs/usage/deployment.md` | 新增 Caddy 反向代理与公网风险说明 |
+| `docs/development/api-reference.md` | 增加 `src.auth`、`src.core.duplicates` 与 `src.core.ownership` 等模块引用 |
+| `docs/development/todo.md` | 保留高层进行中条目并链接本页 |
+| `AGENTS.md` | 更新项目结构与快速索引 |
+| `README.md` | 更新多用户启动步骤 |
+| `mkdocs.yml` | 登记新增页面 |
+
+## 相关页面
+
+- [待办](todo.md)：当前未完成事项与维护约定。
+- [架构与数据流](architecture.md)：现有分层与数据流。
+- [数据格式](../reference/data-format.md)：`meta.json` 与 Excel 字段说明。
+- [全局配置](../reference/app-config.md)：`config/app.yaml` 的现有配置项。
+- [测试](testing.md)：现有测试夹具与运行方式。
+- [编码规范](coding-conventions.md#markdown-文档规范)：文档排版规则。
+- [文档工作流](docs-workflow.md)：新增页面与导航登记流程。

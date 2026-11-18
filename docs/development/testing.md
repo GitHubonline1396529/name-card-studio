@@ -1,0 +1,88 @@
+# 测试
+
+## 运行
+
+以下命令假定已激活虚拟环境，`python` 指 `.venv` 内的解释器：
+
+```powershell
+python -m pytest
+python -m pytest --cov=src --cov-report=term-missing
+```
+
+`pyproject.toml` 已配置 `testpaths = ["tests"]`、`asyncio_mode = "auto"`、`asyncio_default_fixture_loop_scope = "function"`，覆盖率统计 `src/`。默认命令通过 `-m "not slow"` 跳过慢速测试，端到端 OCR 冒烟测试需要显式运行：
+
+```powershell
+python -m pytest -m slow
+```
+
+## 测试布局
+
+| 文件 | 覆盖内容 |
+|---|---|
+| `tests/conftest.py` | 临时 `data/`、`output/`、`config/` 与密钥目录，图片夹具、样例名片文本 |
+| `tests/card_factory.py` | 合成名片、透视拍照模拟、生成图片与标注 |
+| `tests/test_card_factory.py` | 二维码生成与解码、卡片渲染、拍照确定性、数据集写出 |
+| `tests/test_qr.py` | 二维码分类、扫描汇总、写回字段 |
+| `tests/test_preprocess.py` | 缩放、旋转、无矫正预处理、增强 |
+| `tests/test_ocr.py` | OCR 输出归一化、阅读顺序 |
+| `tests/test_pipeline_smoke.py` | 合成名片经 OCR 与规则抽取的端到端冒烟 |
+| `tests/test_fields.py` | 电话、邮箱、网址、地址、版式提示 |
+| `tests/test_merge.py` | grounding、地址选择、职位拆分、去重键 |
+| `tests/test_card_store.py` | 建卡、补图、删图、索引重建、回收站、轻量列表字段、跟进状态、字段编辑与复核状态 |
+| `tests/test_batch.py` | 批量目标选择，含已复核卡在 `force` 下仍跳过 |
+| `tests/test_exporter.py` | 工作表、列顺序、跟进状态列、复核列、重复标记、占用回退 |
+| `tests/test_config.py` | `config/app.yaml` 读取、默认回退与首次生成 |
+| `tests/test_providers.py` | Provider CRUD、名称与配置查重、密钥接口、模型预览、路径脱敏、选择与 HTTP 接口 |
+| `tests/test_migration_script.py` | 旧 `.env` 一次性迁移、dry-run、备份与删除 |
+| `tests/test_qr_image.py` | 微信链接生成二维码 PNG 并可解码 |
+| `tests/test_web_api.py` | 数据视图列表字段、跟进状态 PATCH、字段编辑 PATCH、复核 PATCH、统计选项、二维码接口与 404 分支 |
+
+## 命名
+
+- 测试文件以 `test_` 开头，放在 `tests/` 下。
+- 测试函数命名为 `test_<被测对象>_<场景>`，例如 `test_normalize_landline_hotline`。
+- 共享数据放 `tests/conftest.py`，用 fixture 管理；边界值与异常输入在测试函数内现场构造。
+- 异步测试不需要手动加 `@pytest.mark.asyncio`，`asyncio_mode = "auto"` 已生效。
+- 涉及本地路径的接口测试要断言响应中不含盘符、`BASE_DIR` 或临时目录原文。
+
+## Docstring
+
+测试代码与业务代码同标准，规则见[编码规范](coding-conventions.md#docstring-规范)。
+
+- 每个测试模块写一句英文摘要，说明该文件覆盖的行为范围。
+- 每个 `test_*` 函数写一句祈使句摘要，例如 `Verify hotline numbers keep their leading zero.`。
+- 每个 fixture 写一句摘要，说明产出物与作用域；`isolated_config` 要写明它把 `data/`、`output/`、`config/` 与密钥目录重定向到临时目录。
+- 测试函数内部的辅助闭包可以豁免 docstring。
+
+当前测试的 docstring 已全部补齐，新增测试按下节规则执行。
+
+## 合成名片
+
+`tests/card_factory.py` 是原来的合成名片生成器，测试直接 import 其中的函数，也可以在命令行生成一份数据集：
+
+```powershell
+python tests/card_factory.py --out samples --count 4
+```
+
+命令写出带透视、阴影和噪点的名片照片，并在同目录生成 `labels.json`。字体按 Windows、macOS、Linux 的候选路径查找，可用环境变量 `NAME_CARD_TEST_FONT` 指定字体文件，找不到时退回 Pillow 内置字体。生成的 `samples/` 已被 `.gitignore` 排除，可随时删除重建。
+
+二维码相关测试依赖 `qrcode`，它已随 `requirements.txt` 安装，运行时用同一份依赖生成数据视图二维码，测试用 `zxing-cpp` 解码校验。
+
+## 离线评估
+
+字段准确率评估工具在 `scripts/run_eval.py`，默认读取 `samples/labels.json`：
+
+```powershell
+python scripts/run_eval.py --no-llm
+python scripts/run_eval.py --labels input/labels.json --no-llm
+```
+
+不传 `--dir` 时图片目录与标注文件同目录。真实名片的标注属于私人数据，放在 `input/labels.json`，由 `.gitignore` 排除。评估会跑完整 OCR 与二维码链路，结果受字体、拍摄模拟和模型版本影响，只用于人工对比，不作为 CI 断言。
+
+## 原则
+
+- 测试使用 `isolated_config`，不要碰真实 `data/`。
+- 改动 `meta.json` 或 Excel 结构时，先补行为护栏测试。
+- 新增模块时优先测公开行为，不测私有实现细节。
+- OCR 冒烟测试使用 `slow` 标记并默认跳过；LLM 外部调用在测试中仍应避免。
+- 覆盖率不是目标，关键路径与兼容性约定必须有护栏。

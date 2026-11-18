@@ -1,0 +1,402 @@
+"""Global paths, field definitions, thresholds and app YAML loading.
+
+Changing field order, Excel headers or thresholds only requires edits here.
+`FIELDS`, `EXPORT_HEADERS` and the status labels are a compatibility contract
+shared with `meta.json` and the exported workbook, so treat them as stable.
+Provider settings live in `config/providers.yaml` and are loaded by
+`src.providers`.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+from ruamel.yaml import YAML
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# ---------------------------------------------------------------- 配置路径
+CONFIG_DIR = BASE_DIR / "config"
+APP_CONFIG_PATH = CONFIG_DIR / "app.yaml"
+APP_CONFIG_DEFAULT_PATH = CONFIG_DIR / "app.default.yaml"
+PROVIDERS_PATH = CONFIG_DIR / "providers.yaml"
+PROVIDERS_DEFAULT_PATH = CONFIG_DIR / "providers.default.yaml"
+PROVIDERS_EXAMPLE_PATH = CONFIG_DIR / "providers.example.yaml"
+
+
+def _user_config_dir() -> Path:
+    if os.name == "nt":
+        root = os.getenv("APPDATA")
+        return Path(root or Path.home() / "AppData" / "Roaming") / (
+            "name_card_ocr"
+        )
+    if sys.platform == "darwin":
+        return (
+            Path.home() / "Library" / "Application Support" / ("name_card_ocr")
+        )
+    root = os.getenv("XDG_CONFIG_HOME")
+    return Path(root or Path.home() / ".config") / "name-card-ocr"
+
+
+SECRET_DIR = _user_config_dir()
+MASTER_KEY_PATH = SECRET_DIR / "master.key"
+
+
+@dataclass(frozen=True)
+class WebConfig:
+    """WebUI bind settings.
+
+    Attributes:
+        host: Interface the server binds to.
+        port: Port the server listens on.
+        auto_open: Whether to open a browser when the server starts.
+        theme: Default WebUI theme: `light`, `dark` or `auto`.
+    """
+
+    host: str = "127.0.0.1"
+    port: int = 8765
+    auto_open: bool = True
+    theme: str = "auto"
+
+
+@dataclass(frozen=True)
+class PromptConfig:
+    """Prompt resource settings.
+
+    Attributes:
+        language: Directory name under `config/prompts/`.
+    """
+
+    language: str = "zh"
+
+
+@dataclass(frozen=True)
+class ExtractionConfig:
+    """Semantic field extraction settings.
+
+    Attributes:
+        preferred_language: Language whose printed variant wins when a card
+            shows the same field in several languages. Empty means "follow
+            `prompts.language`".
+    """
+
+    preferred_language: str = ""
+
+
+@dataclass(frozen=True)
+class AppConfig:
+    """Global application configuration loaded from `config/app.yaml`.
+
+    Attributes:
+        web: WebUI settings.
+        prompts: Prompt resource settings.
+        extraction: Semantic field extraction settings.
+    """
+
+    web: WebConfig = WebConfig()
+    prompts: PromptConfig = PromptConfig()
+    extraction: ExtractionConfig = ExtractionConfig()
+
+    def effective_language(self) -> str:
+        """Return the field language used for prompts and review checks.
+
+        Returns:
+            `extraction.preferred_language` when set, otherwise the prompt
+            language, with `zh` as the final fallback.
+        """
+        return (
+            (
+                self.extraction.preferred_language
+                or self.prompts.language
+                or "zh"
+            )
+            .strip()
+            .lower()
+        )
+
+
+DEFAULT_APP_CONFIG = AppConfig()
+WEB_THEMES = {"light", "dark", "auto"}
+
+
+def _yaml_loader() -> YAML:
+    yaml = YAML(typ="safe")
+    yaml.version = (1, 2)
+    return yaml
+
+
+def load_app_config(path: Path | None = None) -> AppConfig:
+    """Load `config/app.yaml`, falling back to the tracked default.
+
+    Args:
+        path: Optional override used by tests.
+
+    Returns:
+        Parsed settings; invalid or missing files yield safe defaults.
+    """
+    runtime = path or APP_CONFIG_PATH
+    candidates = [runtime, APP_CONFIG_DEFAULT_PATH]
+    for candidate in candidates:
+        if not candidate.exists():
+            continue
+        try:
+            with candidate.open("r", encoding="utf-8") as handle:
+                data = _yaml_loader().load(handle) or {}
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        web = data.get("web") or {}
+        prompts = data.get("prompts") or {}
+        extraction = data.get("extraction") or {}
+        if (
+            not isinstance(web, dict)
+            or not isinstance(prompts, dict)
+            or not isinstance(extraction, dict)
+        ):
+            continue
+        try:
+            port = int(web.get("port", 8765))
+        except (TypeError, ValueError):
+            port = 8765
+        auto_open = web.get("auto_open", True)
+        if not isinstance(auto_open, bool):
+            auto_open = str(auto_open).strip().lower() in {
+                "1",
+                "true",
+                "yes",
+                "on",
+                "y",
+            }
+        theme = str(web.get("theme") or "auto").strip().lower()
+        if theme not in WEB_THEMES:
+            theme = "auto"
+        return AppConfig(
+            web=WebConfig(
+                host=str(web.get("host") or "127.0.0.1"),
+                port=max(1, port),
+                auto_open=auto_open,
+                theme=theme,
+            ),
+            prompts=PromptConfig(
+                language=(
+                    str(prompts.get("language") or "zh").strip().lower() or "zh"
+                )
+            ),
+            extraction=ExtractionConfig(
+                preferred_language=str(
+                    extraction.get("preferred_language") or ""
+                )
+                .strip()
+                .lower()
+            ),
+        )
+    return DEFAULT_APP_CONFIG
+
+
+APP_CONFIG = load_app_config()
+
+# ---------------------------------------------------------------- 路径
+INPUT_DIR = BASE_DIR / "input"
+OUTPUT_DIR = BASE_DIR / "output"
+OCR_RAW_DIR = OUTPUT_DIR / "ocr_raw"
+EXCEL_PATH = OUTPUT_DIR / "名片库.xlsx"
+STATE_PATH = OUTPUT_DIR / ".state.json"
+LLM_CACHE_PATH = OUTPUT_DIR / ".llm_cache.json"
+REVIEW_CSV_PATH = OUTPUT_DIR / "needs_review.csv"
+MODEL_DIR = BASE_DIR / "models"
+
+# 卡片库：一个目录 = 一张名片，目录名 = 第一张图的 SHA256
+DATA_DIR = BASE_DIR / "data"
+CARDS_DIR = DATA_DIR / "cards"
+TRASH_DIR = DATA_DIR / "trash"
+TMP_DIR = DATA_DIR / "tmp"
+ARCHIVE_DIR = OUTPUT_DIR / "archive"
+INDEX_PATH = DATA_DIR / "index.json"
+
+SUPPORTED_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
+IMAGE_FORMAT_EXT = {
+    "JPEG": ".jpg",
+    "PNG": ".png",
+    "WEBP": ".webp",
+    "BMP": ".bmp",
+    "TIFF": ".tif",
+    "MPO": ".jpg",
+}
+MAX_UPLOAD_MB = 20
+MAX_IMAGES_PER_CARD = 2
+THUMB_MAX_SIDE = 480
+
+
+# ---------------------------------------------------------------- WebUI
+WEB_HOST = APP_CONFIG.web.host
+WEB_PORT = APP_CONFIG.web.port
+WEB_AUTO_OPEN = APP_CONFIG.web.auto_open
+
+# 卡片状态
+CARD_STATUS_LABELS = {
+    "collecting": "待补图",
+    "ocr_pending": "待识别文字",
+    "ocr_running": "识别文字中",
+    "ocr_done": "待识别",
+    "processing": "识别中",
+    "done": "已完成",
+    "stale": "需重跑",
+    "failed": "失败",
+    "ocr_failed": "OCR 失败",
+}
+
+# ---------------------------------------------------------------- 字段
+# 内部字段名 -> Excel 表头
+FIELD_HEADERS: dict[str, str] = {
+    "name": "姓名",
+    "company": "公司",
+    "department": "部门",
+    "title": "职位",
+    "mobile": "手机",
+    "landline": "座机",
+    "fax": "传真",
+    "email": "邮箱",
+    "website": "网址",
+    "wechat": "微信",
+    "qr_wx_type": "微信二维码类型",
+    "qr_wx": "微信二维码",
+    "address": "地址",
+    "main_business": "公司主营业务",
+}
+
+FIELDS: list[str] = list(FIELD_HEADERS)
+
+# 卡片级跟进字段：由数据视图手工维护，不参与 OCR / LLM 抽取
+RELATIONSHIP_OPTIONS: dict[str, tuple[str, ...]] = {
+    "wechat_contact": ("已加", "待通过", "已拒绝", "未加", "未标记"),
+    "nature": (
+        "已是客户",
+        "已是供应商",
+        "潜在客户",
+        "潜在供应商",
+        "无契机",
+        "未标记",
+    ),
+}
+RELATIONSHIP_FIELDS: tuple[str, ...] = tuple(RELATIONSHIP_OPTIONS)
+RELATIONSHIP_DEFAULTS: dict[str, str] = dict.fromkeys(
+    RELATIONSHIP_FIELDS, "未标记"
+)
+RELATIONSHIP_HEADERS: dict[str, str] = {
+    "wechat_contact": "微信联系状态",
+    "nature": "性质",
+}
+
+
+def relationship_value(meta: dict, field: str) -> str:
+    """Return a stored relationship value, falling back to its default.
+
+    Args:
+        meta: Card metadata that may or may not contain the field.
+        field: Relationship field name.
+
+    Returns:
+        The stored value when it is still allowed, otherwise the default.
+    """
+    value = meta.get(field)
+    if value in RELATIONSHIP_OPTIONS[field]:
+        return str(value)
+    return RELATIONSHIP_DEFAULTS[field]
+
+
+# 由正则直接确定、可信度最高的字段（LLM 结果不得覆盖）
+RULE_FIELDS = ("mobile", "landline", "fax", "email", "website", "wechat")
+# 交由 LLM 抽取的语义字段
+LLM_FIELDS = (
+    "name",
+    "company",
+    "department",
+    "title",
+    "address",
+    "main_business",
+)
+# 允许归纳、无法逐字 grounding 的字段（单独做宽松校验）
+SUMMARY_FIELDS = ("main_business",)
+
+# 导出表头：ID + 字段 + 图片 + 溯源信息
+ID_HEADER = "ID"
+ENTRY_HEADER = (
+    "条目序号"  # 暂不导出：当前每卡只有 1 条，meta 里的 entry_index 保留备用
+)
+EXPORT_TAIL_HEADERS = [
+    "图片数",
+    "图片",
+    "置信度",
+    "需复核",
+    "复核原因",
+    "识别时间",
+    "模型",
+    "重复",
+]
+EXPORT_HEADERS: list[str] = (
+    [ID_HEADER]
+    + [FIELD_HEADERS[f] for f in FIELDS]
+    + [RELATIONSHIP_HEADERS[f] for f in RELATIONSHIP_FIELDS]
+    + EXPORT_TAIL_HEADERS
+)
+HEADERS: list[str] = EXPORT_HEADERS
+
+OCR_SHEET = "OCR原文"
+DATA_SHEET = "名片字段"
+
+# ---------------------------------------------------------------- 二维码
+QR_MAX_SIDE = 2400  # 二维码解码用高分辨率图的长边（太小解不出，太大占内存）
+QR_TILE_TARGET = 1000  # 切块放大后的目标边长
+
+# ---------------------------------------------------------------- 预处理参数
+IMAGE_MAX_SIDE = 1600  # 送进 OCR 的最长边，兼顾速度与精度
+MIN_CARD_AREA_RATIO = 0.12  # 四边形面积占整图比例下限，过小认为检测失败
+MAX_CARD_AREA_RATIO = 0.985  # 贴近满幅说明没框住背景，意义不大
+ENABLE_RECTIFY = True
+
+# ---------------------------------------------------------------- OCR 参数
+LOW_LINE_SCORE = 0.72  # 单行置信度低于此值参与“需复核”判断
+LOW_MEAN_SCORE = 0.60  # 整图均值低于此值触发换角度/增强重试
+
+# ---------------------------------------------------------------- 置信度与复核
+CONFIDENCE_REVIEW_THRESHOLD = 0.72
+
+# ---------------------------------------------------------------- LLM
+PROMPT_VERSION = "v8"
+# 提示词语言：对应 config/prompts/<lang>/，默认 zh
+PROMPT_LANG = APP_CONFIG.prompts.language
+# 字段语言偏好：中英文写法同时出现时优先输出的语言；空值跟随提示词语言
+PREFERRED_LANGUAGE = APP_CONFIG.effective_language()
+
+
+def ensure_config_files() -> None:
+    """Create runtime YAML files from their tracked defaults."""
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    pairs = (
+        (APP_CONFIG_PATH, APP_CONFIG_DEFAULT_PATH),
+        (PROVIDERS_PATH, PROVIDERS_DEFAULT_PATH),
+    )
+    for runtime, default in pairs:
+        if runtime.exists() or not default.exists():
+            continue
+        shutil.copyfile(default, runtime)
+
+
+def ensure_dirs() -> None:
+    """Create the runtime directories the application writes to."""
+    for d in (
+        INPUT_DIR,
+        OUTPUT_DIR,
+        OCR_RAW_DIR,
+        DATA_DIR,
+        CARDS_DIR,
+        TRASH_DIR,
+        TMP_DIR,
+        ARCHIVE_DIR,
+    ):
+        d.mkdir(parents=True, exist_ok=True)

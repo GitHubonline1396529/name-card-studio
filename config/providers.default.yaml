@@ -1,0 +1,26 @@
+# Provider 默认配置。首次运行会复制为 config/providers.yaml。
+# 数组顺序即优先级，越靠前越优先。
+version: 1
+providers:
+  - id: local
+    name: 本地 llama.cpp
+    type: llama_cpp
+    enabled: false
+    exe: llama-server
+    model_path: ""
+    host: 127.0.0.1
+    port: 18080
+    ctx: 4096
+    threads: 8
+    ngl: 99
+    autostart: true
+    stop_on_exit: true
+    start_timeout: 180
+    extra_args: []
+    model: ""
+    concurrency: 1
+    timeout: 300
+    max_retries: 1
+    min_interval: 0
+    max_tokens: 300
+    json_schema: true

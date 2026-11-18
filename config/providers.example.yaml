@@ -1,0 +1,122 @@
+# Provider 配置模板
+#
+# 数组顺序就是优先级：靠前的先尝试，不可用时自动跳过。
+# 所有配置都在 config/ 下，程序不再读取 .env。
+#
+# 字段说明：
+#   id            稳定标识，创建后不要修改；用于缓存和 meta.json
+#   name          展示名称，可以随时修改
+#   type          openai（OpenAI 兼容）或 llama_cpp（本地 llama.cpp）
+#   enabled       是否参与自动选择
+#   base_url      OpenAI 兼容接口地址，通常以 /v1 结尾
+#   api_key       明文 API Key；与 api_key_enc 二选一
+#   api_key_enc   加密后的 API Key，格式 fernet:v1:...
+#   model         请求使用的模型名；llama.cpp 可留空，运行时自动读取
+#   extra_body    厂商特殊请求字段；400 时会自动去掉后重试一次
+#   concurrency   并发请求数
+#   timeout       单请求超时秒数
+#   max_retries   限流或临时错误的额外重试次数
+#   min_interval  两次请求的最小间隔秒数
+#   max_tokens    单次生成上限
+#   json_schema   是否使用严格 JSON Schema；不支持时自动降级
+#
+# llama_cpp 额外字段：
+#   exe            llama-server 可执行文件名或绝对路径
+#   model_path     GGUF 文件路径，相对项目根目录或绝对路径
+#   host / port    本地服务监听地址
+#   ctx            上下文长度
+#   threads        CPU 线程数
+#   ngl            GPU 层数，0 表示纯 CPU
+#   autostart      批量任务是否允许自动拉起
+#   stop_on_exit   应用退出时是否停止本程序启动的进程
+#   start_timeout  等待模型加载的超时秒数
+#   extra_args     追加到命令行的参数列表
+#
+# 加密说明：
+#   WebUI 输入的明文 Key 可以一键加密。加密后 WebUI 不再显示原文，
+#   配置复制到另一台机器通常无法解密，需要重新输入。
+#
+# 从旧 .env 迁移：
+#   python scripts/migrate_env_to_yaml.py --dry-run
+#   python scripts/migrate_env_to_yaml.py
+#
+# 常用服务示例：
+#   DeepSeek:    https://api.deepseek.com/v1
+#   OpenAI:      https://api.openai.com/v1
+#   SiliconFlow: https://api.siliconflow.cn/v1
+#   智谱:        https://open.bigmodel.cn/api/paas/v4
+#   Ollama:      http://127.0.0.1:11434/v1
+#
+version: 1
+providers:
+  - id: deepseek
+    name: DeepSeek
+    type: openai
+    enabled: false
+    base_url: https://api.deepseek.com/v1
+    # 填入你的 Key，或留空后在 WebUI 里填写
+    api_key: ""
+    model: deepseek-chat
+    concurrency: 2
+    timeout: 90
+    max_retries: 2
+    min_interval: 0.2
+    max_tokens: 800
+    json_schema: false
+    extra_body: {}
+
+  - id: siliconflow
+    name: 硅基流动
+    type: openai
+    enabled: false
+    base_url: https://api.siliconflow.cn/v1
+    api_key: ""
+    model: XingChenAGI/Xing4.0-29B
+    concurrency: 3
+    timeout: 90
+    max_retries: 2
+    min_interval: 0.2
+    max_tokens: 400
+    json_schema: true
+    extra_body:
+      enable_thinking: false
+
+  - id: glm
+    name: 智谱
+    type: openai
+    enabled: false
+    base_url: https://open.bigmodel.cn/api/paas/v4
+    api_key: ""
+    model: glm-4.7-flash
+    concurrency: 2
+    timeout: 60
+    max_retries: 2
+    min_interval: 1
+    max_tokens: 800
+    json_schema: false
+    extra_body:
+      thinking:
+        type: disabled
+
+  - id: local
+    name: 本地 llama.cpp
+    type: llama_cpp
+    enabled: false
+    exe: llama-server
+    model_path: ""
+    host: 127.0.0.1
+    port: 18080
+    ctx: 4096
+    threads: 8
+    ngl: 99
+    autostart: true
+    stop_on_exit: true
+    start_timeout: 180
+    extra_args: []
+    model: ""
+    concurrency: 1
+    timeout: 300
+    max_retries: 1
+    min_interval: 0
+    max_tokens: 300
+    json_schema: true

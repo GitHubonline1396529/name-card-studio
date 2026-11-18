@@ -1,0 +1,5 @@
+# <type>(<scope>): <short description>
+#
+# 为什么改、影响是什么、有什么取舍。每行不超过 72 列。
+#
+# 脚注：BREAKING CHANGE / Closes #42 / Co-authored-by: Name <email>

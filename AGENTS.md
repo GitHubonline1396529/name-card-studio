@@ -94,6 +94,14 @@
 .\.venv\Scripts\python.exe -m mkdocs build --strict   # 严格构建，提交前必跑
 ```
 
+可选的提交检查（未安装不影响提交）：
+
+```powershell
+.\.venv\Scripts\python.exe -m pre_commit install --hook-type commit-msg
+.\.venv\Scripts\python.exe -m pre_commit install
+.\.venv\Scripts\python.exe -m commitizen check --rev-range HEAD~1..HEAD
+```
+
 ## 关键约束
 
 - **用户数据优先**：`data/` 是唯一数据源，`meta.json` 字段与 Excel 列顺序不能随意改。
@@ -114,4 +122,5 @@
 | Lint | `ruff check` 输出 `All checks passed!` |
 | 测试 | `pytest` 全绿，且未触碰真实 `data/` |
 | 文档 | `mkdocs build --strict` 通过 |
+| 提交信息 | 安装可选工具后，`cz check --rev-range HEAD~1..HEAD` 通过 |
 | 排版 | 树形字符、全角括号、单独 `---` 行为 0 |

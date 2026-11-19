@@ -142,7 +142,7 @@ function rowTemplate(provider) {
           ${provider.enabled ? "" : '<span class="type-badge">已禁用</span>'}
         </div>
       </div>
-      <label class="switch" title="启用或禁用"${state.readOnly ? ' hidden' : ""}>
+      <label class="switch${state.readOnly ? " hidden" : ""}" title="启用或禁用">
         <input type="checkbox" data-toggle="${provider.id}" ${
           provider.enabled ? "checked" : ""
         }>
@@ -433,7 +433,7 @@ function formBody(provider, isNew) {
       ${cloudSection(provider)}
       ${localSection(provider)}
       ${advancedSection(provider)}
-      <div class="provider-form-actions"${state.readOnly ? ' hidden' : ""}>
+      <div class="provider-form-actions${state.readOnly ? " hidden" : ""}">
         <button type="submit" class="btn primary">保存</button>
         <button type="button" class="btn" data-action="cancel">${
           isNew ? "重置" : "取消修改"

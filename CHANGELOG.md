@@ -20,6 +20,7 @@
 - 新增 `PATCH /api/cards/{id}/wechat-mark`、`PATCH /api/cards/{id}/nature` 与带复核员的 `PATCH /api/cards/{id}/review`。
 - 新增 `scripts/migrate_multiuser.py`，支持 `--dry-run`、自动备份与幂等迁移。
 - 新增动态重复判定与删除归属判断：API 返回 `is_duplicate`、`duplicate_of` 与 `can_delete`，删除整卡与图片在越权时返回 403。
+- Excel 新增 `复核员`、`上传者` 与四个销售员列：`已加销售员`、`待通过销售员`、`已拒绝销售员`、`未加销售员`。
 
 ### Changed
 
@@ -31,6 +32,12 @@
 - 重复检测统一由 `src.core.duplicates` 提供，导出不再维护第二套判定。
 - **BREAKING**：`meta.json` 升级到 `schema_version: 2`，旧数据必须先运行 `python scripts/migrate_multiuser.py`；旧代码回滚后仍能读取新卡片。
 - 旧的 `wechat_contact` 字段与 `/api/cards/{id}/relationship` 保留为回滚兼容入口。
+- Excel 的「微信联系状态」列被四个销售员列取代，用户名为空时留空；旧字段不再导出。
+- **BREAKING**：Excel 列位置与表头变化，依赖旧列序的脚本或模板需要同步调整。
+
+### Removed
+
+- 移除 Excel 的「微信联系状态」列。
 
 ### Security
 

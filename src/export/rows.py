@@ -7,7 +7,7 @@ from openpyxl.styles import Alignment, Font
 from openpyxl.worksheet.worksheet import Worksheet
 
 from .. import config
-from ..core import review
+from ..core import marks, review
 from ..pipeline import fields
 from .duplicates import dup_keys
 from .styles import BORDER, DUP_FILL, REVIEW_FILL, WRAP_HEADERS
@@ -55,6 +55,7 @@ def write_data_row(
     dup = [key for key in dup_keys(entry) if len(owners.get(key, ())) > 1]
     entry_reasons = review.entry_review_reasons(meta, entry)
     entry_needs_review = review.entry_needs_review(meta, entry)
+    summary = marks.mark_summary(meta)
     values = [card_id]
     values += [
         fields.clean_qr_wx(entry.get(name, ""))
@@ -62,15 +63,17 @@ def write_data_row(
         else entry.get(name, "")
         for name in config.FIELDS
     ]
+    values.append(config.relationship_value(meta, "nature"))
     values += [
-        config.relationship_value(meta, field)
-        for field in config.RELATIONSHIP_FIELDS
+        "、".join(summary[status]) for status in config.WECHAT_MARK_OPTIONS
     ]
     values += [
         image_count,
         "\n".join(image_paths),
         round(float(entry.get("confidence") or 0.0), 2),
         "是" if entry_needs_review else "否",
+        meta.get("reviewer", ""),
+        meta.get("created_by", ""),
         "；".join(entry_reasons),
         display_time(meta),
         model_label(meta),

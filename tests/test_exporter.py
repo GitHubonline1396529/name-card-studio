@@ -49,31 +49,76 @@ def test_export_creates_data_and_ocr_sheets(
     assert sheet.cell(row=2, column=2).value == "张伟"
 
 
-def test_export_writes_relationship_columns(
+def test_export_writes_nature_and_salesperson_columns(
     card_store: CardStore,
     image_bytes: bytes,
     tmp_path,
 ) -> None:
-    """Place the manual relationship values after the business field."""
-    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+    """Replace the old WeChat column with one column per salesperson status."""
+    meta, _ = card_store.create_card(
+        [(image_bytes, "front.png")], created_by="alice"
+    )
     _add_entry(card_store, meta, name="张伟")
-    meta = card_store.get(meta["id"])
-    meta["wechat_contact"] = "已加"
-    meta["nature"] = "潜在客户"
-    card_store.save(meta)
+    card_store.set_nature(meta["id"], "潜在客户")
+    card_store.set_wechat_mark(meta["id"], "alice", "已加")
+    card_store.set_wechat_mark(meta["id"], "bob", "待通过")
+    card_store.set_reviewed(meta["id"], True, reviewer="alice")
 
     path = exporter.export_cards(card_store, tmp_path / "out.xlsx")
     sheet = load_workbook(path)[config.DATA_SHEET]
     headers = [cell.value for cell in sheet[1]]
     business_col = headers.index("公司主营业务")
-    assert headers[business_col + 1] == "微信联系状态"
-    assert headers[business_col + 2] == "性质"
-    assert (
-        sheet.cell(row=2, column=headers.index("微信联系状态") + 1).value
-        == "已加"
-    )
+    assert headers[business_col + 1] == "性质"
+    assert headers[business_col + 2 : business_col + 6] == [
+        "已加销售员",
+        "待通过销售员",
+        "已拒绝销售员",
+        "未加销售员",
+    ]
+    assert "微信联系状态" not in headers
     assert (
         sheet.cell(row=2, column=headers.index("性质") + 1).value == "潜在客户"
+    )
+    assert (
+        sheet.cell(row=2, column=headers.index("已加销售员") + 1).value
+        == "alice"
+    )
+    assert (
+        sheet.cell(row=2, column=headers.index("待通过销售员") + 1).value
+        == "bob"
+    )
+    assert (
+        sheet.cell(row=2, column=headers.index("已拒绝销售员") + 1).value
+        is None
+    )
+    assert headers.index("复核员") == headers.index("需复核") + 1
+    assert headers.index("上传者") == headers.index("复核员") + 1
+    assert (
+        sheet.cell(row=2, column=headers.index("复核员") + 1).value == "alice"
+    )
+    assert (
+        sheet.cell(row=2, column=headers.index("上传者") + 1).value == "alice"
+    )
+
+
+def test_export_joins_multiple_users_in_sorted_order(
+    card_store: CardStore,
+    image_bytes: bytes,
+    tmp_path,
+) -> None:
+    """Usernames in one salesperson column are sorted and joined with `、`."""
+    first, _ = card_store.create_card([(image_bytes, "front.png")])
+    _add_entry(card_store, first, name="张伟")
+    for username in ("carol", "alice"):
+        card_store.set_wechat_mark(first["id"], username, "已加")
+
+    path = exporter.export_cards(card_store, tmp_path / "out.xlsx")
+    sheet = load_workbook(path)[config.DATA_SHEET]
+    headers = [cell.value for cell in sheet[1]]
+
+    assert (
+        sheet.cell(row=2, column=headers.index("已加销售员") + 1).value
+        == "alice、carol"
     )
 
 

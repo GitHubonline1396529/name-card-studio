@@ -371,15 +371,21 @@ EXPORT_TAIL_HEADERS = [
     "图片",
     "置信度",
     "需复核",
+    "复核员",
+    "上传者",
     "复核原因",
     "识别时间",
     "模型",
     "重复",
 ]
+WECHAT_MARK_HEADERS: dict[str, str] = {
+    status: f"{status}销售员" for status in WECHAT_MARK_OPTIONS
+}
 EXPORT_HEADERS: list[str] = (
     [ID_HEADER]
     + [FIELD_HEADERS[f] for f in FIELDS]
-    + [RELATIONSHIP_HEADERS[f] for f in RELATIONSHIP_FIELDS]
+    + [RELATIONSHIP_HEADERS["nature"]]
+    + [WECHAT_MARK_HEADERS[status] for status in WECHAT_MARK_OPTIONS]
     + EXPORT_TAIL_HEADERS
 )
 HEADERS: list[str] = EXPORT_HEADERS

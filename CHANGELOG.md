@@ -14,6 +14,12 @@
 - 增加 CSRF 校验、登录失败限流与会话过期处理。
 - 新增用户管理页面与 `/api/users` 接口：创建账号、一次性密码、重置、停用、删除与修改角色。
 - 侧边栏按角色显示「用户管理」，管理员只能管理普通用户，`su` 才能任命管理员。
+- `meta.json` 升级到 `schema_version: 2`，新增 `created_by`、`wechat_marks` 与 `reviewer`。
+- 微信联系状态改为按用户独立的 `wechat_marks`，数据视图与 API 返回本人标记和团队汇总。
+- 复核记录最新复核员，取消复核后清空；新卡记录建卡人，补图不改变归属。
+- 新增 `PATCH /api/cards/{id}/wechat-mark`、`PATCH /api/cards/{id}/nature` 与带复核员的 `PATCH /api/cards/{id}/review`。
+- 新增 `scripts/migrate_multiuser.py`，支持 `--dry-run`、自动备份与幂等迁移。
+- 新增动态重复判定与删除归属判断：API 返回 `is_duplicate`、`duplicate_of` 与 `can_delete`，删除整卡与图片在越权时返回 403。
 
 ### Changed
 
@@ -21,6 +27,10 @@
 - `serve --host` 的提示改为提醒登录凭据经过网络，需要 HTTPS 或可信内网。
 - 所有页面与 `/api/*` 默认需要登录；`/api/docs`、`/api/openapi.json` 与业务接口一样受保护。
 - 前端 `api()` 在 401 时跳转登录页，并在写请求上自动附加 `X-CSRF-Token`。
+- 卡片创建者从登录会话获取；命令行导入与迁移创建的卡统一记为 `su`。
+- 重复检测统一由 `src.core.duplicates` 提供，导出不再维护第二套判定。
+- **BREAKING**：`meta.json` 升级到 `schema_version: 2`，旧数据必须先运行 `python scripts/migrate_multiuser.py`；旧代码回滚后仍能读取新卡片。
+- 旧的 `wechat_contact` 字段与 `/api/cards/{id}/relationship` 保留为回滚兼容入口。
 
 ### Security
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 CARD_ID_INVALID = "卡片 ID 不合法"
 CARD_NOT_FOUND = "卡片不存在"
+CARD_DELETE_FORBIDDEN = "只能删除自己创建的卡片或重复卡，请联系管理员"
 META_NOT_OBJECT = "meta 不是对象"
 META_JSON_CORRUPT = "meta.json 损坏：{error}"
 UNSUPPORTED_IMAGE = "坏文件"
@@ -39,6 +40,8 @@ RELATIONSHIP_BODY_INVALID = "跟进状态请求格式不正确"
 RELATIONSHIP_NO_FIELDS = "没有可更新的跟进字段"
 RELATIONSHIP_FIELD_INVALID = "不支持的跟进字段：{field}"
 RELATIONSHIP_VALUE_INVALID = "跟进状态取值不合法：{value}"
+WECHAT_MARK_VALUE_INVALID = "微信联系状态取值不合法：{value}"
+WECHAT_MARK_BODY_INVALID = "微信联系状态请求格式不正确"
 
 FIELD_BODY_INVALID = "字段更新请求格式不正确"
 FIELD_NO_ENTRIES = "这张卡片还没有可编辑的识别字段"

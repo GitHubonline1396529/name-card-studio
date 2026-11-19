@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from fastapi import UploadFile
 
 from .. import messages
-from ..auth import AuthStore
+from ..auth import AuthStore, User
+from ..core import ownership
 from ..core.errors import CardError, TooManyImages
 from ..core.status import STATUS_OCR_PENDING, STATUS_STALE
 from ..llm.local_server import LocalServerManager
@@ -58,10 +59,22 @@ def make_context(
     )
 
 
-def card_detail(ctx: AppContext, card_id: str, detail: bool = False) -> dict:
-    """Return the public card payload with optional OCR text and QR codes."""
+def card_detail(
+    ctx: AppContext, card_id: str, detail: bool = False, viewer: str = ""
+) -> dict:
+    """Return the public card payload with optional OCR text and QR codes.
+
+    Args:
+        ctx: Shared application context.
+        card_id: Card to read.
+        detail: Include entries, OCR text and clean QR links.
+        viewer: Login name used to derive the caller's own WeChat mark.
+
+    Returns:
+        The browser-safe card payload.
+    """
     meta = ctx.store.get(card_id)
-    out = ctx.store.public(meta, detail=detail)
+    out = ctx.store.public(meta, detail=detail, viewer=viewer)
     out["images"] = [
         {**image, "ocr_text": "", "qr": None} for image in out["images"]
     ]
@@ -76,6 +89,36 @@ def card_detail(ctx: AppContext, card_id: str, detail: bool = False) -> dict:
             out["images"][idx]["qr"] = (data.get("qr") or {}).get("codes", [])
         out["combined_text"] = ctx.store.load_combined_text(card_id)
     return out
+
+
+def attach_access(
+    meta: dict,
+    payload: dict,
+    user: User,
+    index: dict[str, dict],
+) -> dict:
+    """Add duplicate state and `can_delete` to a public card payload.
+
+    Args:
+        meta: Card metadata behind `payload`.
+        payload: Payload built by `CardStore.public`.
+        user: Signed-in account.
+        index: Result of `src.core.duplicates.duplicate_index`.
+
+    Returns:
+        The same payload, extended in place.
+    """
+    info = index.get(meta["id"], {})
+    is_duplicate = bool(info.get("is_duplicate"))
+    payload["is_duplicate"] = is_duplicate
+    payload["duplicate_of"] = str(info.get("duplicate_of") or "")
+    payload["can_delete"] = ownership.can_delete(
+        meta,
+        user.username,
+        user.role,
+        is_duplicate=is_duplicate,
+    )
+    return payload
 
 
 def queue_ocr(

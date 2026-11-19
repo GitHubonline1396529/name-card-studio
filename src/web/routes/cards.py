@@ -10,12 +10,56 @@ from fastapi import APIRouter, File, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from ... import config, messages
+from ...auth import AuthForbidden, User
+from ...core import duplicates, ownership
 from ...core.errors import CardError, CardNotFound, TooManyImages
 from ...core.ids import SHA_RE
 from ...core.qr_image import render_qr_png
 from ...core.status import STATUS_OCR_RUNNING
 from ...core.text import clean_qr_wx
-from ..deps import AppContext, card_detail, queue_ocr, read_uploads
+from ..deps import (
+    AppContext,
+    attach_access,
+    card_detail,
+    queue_ocr,
+    read_uploads,
+)
+from ..security import current_user
+
+
+async def _json_object(request: Request, error: str) -> dict:
+    """Return a JSON object body or raise `CardError` with `error`."""
+    try:
+        body = await request.json()
+    except Exception as exc:
+        raise CardError(error) from exc
+    if not isinstance(body, dict):
+        raise CardError(error)
+    return body
+
+
+def _card_payload(
+    ctx: AppContext, card_id: str, actor: User, detail: bool = False
+) -> dict:
+    """Build a card payload with duplicate state and `can_delete`."""
+    payload = card_detail(ctx, card_id, detail=detail, viewer=actor.username)
+    meta = ctx.store.get(card_id)
+    index = duplicates.duplicate_index(ctx.store.iter_cards())
+    return attach_access(meta, payload, actor, index)
+
+
+def _ensure_can_delete(ctx: AppContext, meta: dict, actor: User) -> None:
+    """Reject deletion when the caller owns neither the card nor a duplicate."""
+    info = duplicates.duplicate_index(ctx.store.iter_cards()).get(
+        meta["id"], {}
+    )
+    if not ownership.can_delete(
+        meta,
+        actor.username,
+        actor.role,
+        is_duplicate=bool(info.get("is_duplicate")),
+    ):
+        raise AuthForbidden(messages.CARD_DELETE_FORBIDDEN)
 
 
 def build_router(ctx: AppContext) -> APIRouter:
@@ -23,9 +67,17 @@ def build_router(ctx: AppContext) -> APIRouter:
     router = APIRouter()
 
     @router.get("/api/cards")
-    async def list_cards(q: str = "", status: str = ""):
+    async def list_cards(request: Request, q: str = "", status: str = ""):
+        actor = current_user(request)
+        index = duplicates.duplicate_index(ctx.store.iter_cards())
         cards = [
-            ctx.store.public(meta) for meta in ctx.store.list_cards(q, status)
+            attach_access(
+                meta,
+                ctx.store.public(meta, viewer=actor.username),
+                actor,
+                index,
+            )
+            for meta in ctx.store.list_cards(q, status)
         ]
         return {
             "cards": cards,
@@ -43,48 +95,65 @@ def build_router(ctx: AppContext) -> APIRouter:
                 field: list(options)
                 for field, options in config.RELATIONSHIP_OPTIONS.items()
             },
+            "wechat_mark_options": list(config.WECHAT_MARK_CHOICES),
+            "nature_options": list(config.NATURE_OPTIONS),
             "total": sum(counts.values()),
             "export_exists": Path(config.EXCEL_PATH).exists(),
         }
 
     @router.get("/api/cards/{card_id}")
-    async def get_card(card_id: str):
-        return card_detail(ctx, card_id, detail=True)
+    async def get_card(card_id: str, request: Request):
+        return _card_payload(ctx, card_id, current_user(request), detail=True)
+
+    @router.patch("/api/cards/{card_id}/wechat-mark")
+    async def update_wechat_mark(card_id: str, request: Request):
+        actor = current_user(request)
+        body = await _json_object(request, messages.WECHAT_MARK_BODY_INVALID)
+        ctx.store.set_wechat_mark(card_id, actor.username, body.get("status"))
+        return {"card": _card_payload(ctx, card_id, actor)}
+
+    @router.patch("/api/cards/{card_id}/nature")
+    async def update_nature(card_id: str, request: Request):
+        actor = current_user(request)
+        body = await _json_object(request, messages.RELATIONSHIP_BODY_INVALID)
+        ctx.store.set_nature(card_id, body.get("nature"))
+        return {"card": _card_payload(ctx, card_id, actor)}
 
     @router.patch("/api/cards/{card_id}/relationship")
     async def update_relationship(card_id: str, request: Request):
-        try:
-            body = await request.json()
-        except Exception as exc:
-            raise CardError(messages.RELATIONSHIP_BODY_INVALID) from exc
-        if not isinstance(body, dict):
-            raise CardError(messages.RELATIONSHIP_BODY_INVALID)
-        meta = ctx.store.update_relationship(card_id, body)
-        return {"card": ctx.store.public(meta)}
+        """Compatibility shim for clients written before per-user marks."""
+        actor = current_user(request)
+        body = await _json_object(request, messages.RELATIONSHIP_BODY_INVALID)
+        touched = False
+        if "wechat_contact" in body:
+            ctx.store.set_wechat_mark(
+                card_id, actor.username, body["wechat_contact"]
+            )
+            touched = True
+        if "nature" in body:
+            ctx.store.set_nature(card_id, body["nature"])
+            touched = True
+        if not touched:
+            raise CardError(messages.RELATIONSHIP_NO_FIELDS)
+        return {"card": _card_payload(ctx, card_id, actor)}
 
     @router.patch("/api/cards/{card_id}/fields")
     async def update_fields(card_id: str, request: Request):
-        try:
-            body = await request.json()
-        except Exception as exc:
-            raise CardError(messages.FIELD_BODY_INVALID) from exc
-        if not isinstance(body, dict) or not isinstance(
-            body.get("entries"), list
-        ):
+        actor = current_user(request)
+        body = await _json_object(request, messages.FIELD_BODY_INVALID)
+        if not isinstance(body.get("entries"), list):
             raise CardError(messages.FIELD_BODY_INVALID)
         ctx.store.update_fields(card_id, body["entries"])
-        return {"card": card_detail(ctx, card_id, detail=True)}
+        return {"card": _card_payload(ctx, card_id, actor, detail=True)}
 
     @router.patch("/api/cards/{card_id}/review")
     async def update_review(card_id: str, request: Request):
-        try:
-            body = await request.json()
-        except Exception as exc:
-            raise CardError(messages.REVIEW_BODY_INVALID) from exc
-        if not isinstance(body, dict):
-            raise CardError(messages.REVIEW_BODY_INVALID)
-        ctx.store.set_reviewed(card_id, body.get("reviewed"))
-        return {"card": card_detail(ctx, card_id, detail=True)}
+        actor = current_user(request)
+        body = await _json_object(request, messages.REVIEW_BODY_INVALID)
+        ctx.store.set_reviewed(
+            card_id, body.get("reviewed"), reviewer=actor.username
+        )
+        return {"card": _card_payload(ctx, card_id, actor, detail=True)}
 
     @router.get("/api/cards/{card_id}/qr/{entry_pos}/{qr_pos}")
     async def card_qr(card_id: str, entry_pos: int, qr_pos: int):
@@ -105,15 +174,26 @@ def build_router(ctx: AppContext) -> APIRouter:
 
     @router.post("/api/cards")
     async def create_card(
+        request: Request,
         files: Annotated[list[UploadFile], File()],
     ):
+        actor = current_user(request)
         uploads = read_uploads(files, config.MAX_IMAGES_PER_CARD)
-        meta, created = ctx.store.create_card(uploads)
+        meta, created = ctx.store.create_card(
+            uploads, created_by=actor.username
+        )
         job_id = ""
         if meta.get("status") in ctx.ocr_statuses:
             job_id = queue_ocr(ctx, meta["id"])
+        index = duplicates.duplicate_index(ctx.store.iter_cards())
+        card = attach_access(
+            meta,
+            ctx.store.public(meta, viewer=actor.username),
+            actor,
+            index,
+        )
         return {
-            "card": ctx.store.public(meta),
+            "card": card,
             "created": created,
             "job": job_id,
         }
@@ -121,8 +201,10 @@ def build_router(ctx: AppContext) -> APIRouter:
     @router.post("/api/cards/{card_id}/images")
     async def add_images(
         card_id: str,
+        request: Request,
         files: Annotated[list[UploadFile], File()],
     ):
+        actor = current_user(request)
         meta = ctx.store.get(card_id)
         uploads = read_uploads(files, config.MAX_IMAGES_PER_CARD)
 
@@ -146,17 +228,27 @@ def build_router(ctx: AppContext) -> APIRouter:
         job_id = ""
         if meta.get("status") in ctx.ocr_statuses:
             job_id = queue_ocr(ctx, card_id)
-        return {"card": ctx.store.public(meta), "job": job_id}
+        index = duplicates.duplicate_index(ctx.store.iter_cards())
+        card = attach_access(
+            meta,
+            ctx.store.public(meta, viewer=actor.username),
+            actor,
+            index,
+        )
+        return {"card": card, "job": job_id}
 
     @router.delete("/api/cards/{card_id}/images/{sha}")
-    async def remove_image(card_id: str, sha: str):
+    async def remove_image(card_id: str, sha: str, request: Request):
+        actor = current_user(request)
         if not SHA_RE.match(sha or ""):
             raise CardNotFound(messages.IMAGE_ID_INVALID)
-        if ctx.store.get(card_id).get("status") == STATUS_OCR_RUNNING:
+        meta = ctx.store.get(card_id)
+        _ensure_can_delete(ctx, meta, actor)
+        if meta.get("status") == STATUS_OCR_RUNNING:
             raise CardError(messages.OCR_RUNNING_CANNOT_DELETE)
         ctx.store.remove_image(card_id, sha)
-        meta = ctx.service.refresh_text(card_id)
-        return {"card": ctx.store.public(meta, detail=True)}
+        ctx.service.refresh_text(card_id)
+        return {"card": _card_payload(ctx, card_id, actor, detail=True)}
 
     @router.post("/api/cards/{card_id}/ocr")
     async def run_ocr(card_id: str):
@@ -175,7 +267,10 @@ def build_router(ctx: AppContext) -> APIRouter:
         return {"job": queue_ocr(ctx, card_id, force=True, confirm_single=True)}
 
     @router.delete("/api/cards/{card_id}")
-    async def delete_card(card_id: str):
+    async def delete_card(card_id: str, request: Request):
+        actor = current_user(request)
+        meta = ctx.store.get(card_id)
+        _ensure_can_delete(ctx, meta, actor)
         ctx.store.delete_card(card_id)
         return {"ok": True}
 

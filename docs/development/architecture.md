@@ -9,7 +9,7 @@
 | `src/messages.py` | 后端用户可见提示的唯一来源 |
 | `src/cli.py` | 子命令实现 |
 | `src/auth/` | 账号、密码哈希、服务端会话与角色判断 |
-| `src/core/` | 异常、状态、复核状态、ID、时间、文件、文本与二维码生成工具 |
+| `src/core/` | 异常、状态、微信标记、重复判定、删除归属、ID、时间、文件、文本与二维码生成工具 |
 | `src/storage/` | 卡片库，含 `meta.json`、索引、缩略图、回收站 |
 | `src/pipeline/` | 预处理、OCR、二维码、规则抽取、合并 |
 | `src/providers/` | YAML 配置、加密、优先级选择与模板 |
@@ -45,14 +45,15 @@
 ## 数据视图数据流
 
 1. 前端进入数据视图，调用 `GET /api/cards` 获取全部卡片与轻量 `entries`。
-2. 列表使用姓名、公司、主营业务、手机、微信、`has_qr`、`wechat_contact` 与 `nature` 渲染，未识别卡片显示空状态。
+2. 列表使用姓名、公司、主营业务、手机、微信、`has_qr`、`my_wechat_contact`、`nature`、上传者与重复徽标渲染，未识别卡片显示空状态。
 3. 搜索与筛选面板都在浏览器内完成；筛选按分组多选，组内取「或」，组间取「且」。
 4. 点击列表项，调用 `GET /api/cards/{id}` 获取完整字段、二维码链接与复核原因。
-5. 详情页的「跟进状态」按钮调用 `PATCH /api/cards/{id}/relationship`，把卡片级字段写回 `meta.json`；重跑识别不会覆盖。
-6. 二维码块按 `qr_wx` 的每一行调用 `GET /api/cards/{id}/qr/{entry_pos}/{qr_pos}`。
-7. 路由调用 `core.qr_image.render_qr_png()` 生成 PNG，浏览器只负责展示，不跳转微信链接。
-8. 详情页的「在名片归档中查看」切回 `#archive`，复用原有卡片详情抽屉。
-9. 顶部「导出 Excel」调用 `POST /api/batch/export`，生成完成后浏览器下载 `/api/export/download`。
+5. 详情页的微信标记调用 `PATCH /api/cards/{id}/wechat-mark`，只写当前用户的 `wechat_marks`；性质调用 `PATCH /api/cards/{id}/nature`，仍是卡片级字段。重跑识别不会覆盖这些手工标记。
+6. 服务端用 `core.duplicates` 实时计算重复卡，用 `core.ownership` 计算 `can_delete`；前端只按返回值显示徽标与按钮。
+7. 二维码块按 `qr_wx` 的每一行调用 `GET /api/cards/{id}/qr/{entry_pos}/{qr_pos}`。
+8. 路由调用 `core.qr_image.render_qr_png()` 生成 PNG，浏览器只负责展示，不跳转微信链接。
+9. 详情页的「在名片归档中查看」切回 `#archive`，复用原有卡片详情抽屉。
+10. 顶部「导出 Excel」调用 `POST /api/batch/export`，生成完成后浏览器下载 `/api/export/download`。
 
 ## 模型配置数据流
 

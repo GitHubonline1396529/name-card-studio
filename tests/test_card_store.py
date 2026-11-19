@@ -145,6 +145,15 @@ def test_public_view_has_stable_shape(
         f"/thumb/{meta['images'][0]['sha256']}"
     )
     assert public["entries"] == []
+    assert public["created_by"] == "su"
+    assert public["reviewer"] == ""
+    assert public["my_wechat_contact"] == "未标记"
+    assert public["wechat_mark_summary"] == {
+        "已加": [],
+        "待通过": [],
+        "已拒绝": [],
+        "未加": [],
+    }
 
 
 def test_public_view_defaults_missing_relationship_fields(
@@ -207,6 +216,50 @@ def test_update_relationship_rejects_unknown_value(
     assert card_store.get(meta["id"])["nature"] == "未标记"
 
 
+def test_create_card_records_the_uploader(
+    card_store: CardStore,
+    image_bytes: bytes,
+) -> None:
+    """Store the creator passed by the web layer and keep it on refill."""
+    meta, _ = card_store.create_card(
+        [(image_bytes, "front.png")], created_by="alice"
+    )
+
+    assert meta["schema_version"] == 2
+    assert meta["created_by"] == "alice"
+    assert meta["wechat_marks"] == {}
+    assert meta["reviewer"] == ""
+
+
+def test_set_wechat_mark_updates_only_the_viewer(
+    card_store: CardStore,
+    image_bytes: bytes,
+) -> None:
+    """The stored mark lives under the username while the old field stays."""
+    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+
+    card_store.set_wechat_mark(meta["id"], "alice", "已加")
+
+    stored = card_store.get(meta["id"])
+    assert stored["wechat_marks"]["alice"]["status"] == "已加"
+    assert stored["wechat_contact"] == "未标记"
+    assert card_store.public(stored, viewer="alice")["wechat_contact"] == "已加"
+    assert card_store.public(stored, viewer="bob")["wechat_contact"] == "未标记"
+
+
+def test_set_nature_rejects_unknown_values(
+    card_store: CardStore,
+    image_bytes: bytes,
+) -> None:
+    """Keep the current nature when the requested value is not allowed."""
+    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+
+    with pytest.raises(CardError):
+        card_store.set_nature(meta["id"], "随便写")
+
+    assert card_store.get(meta["id"])["nature"] == "未标记"
+
+
 def _seed_entry(card_store: CardStore, meta: dict, **values: object) -> dict:
     entry = {
         "entry_index": 1,
@@ -259,6 +312,22 @@ def test_set_reviewed_false_restores_reasons(
     assert public["reviewed_at"] == ""
     assert public["needs_review"] is True
     assert public["review_reasons"] == ["手机号置信度偏低"]
+
+
+def test_set_reviewed_records_and_clears_reviewer(
+    card_store: CardStore,
+    image_bytes: bytes,
+) -> None:
+    """Keep the latest reviewer and drop it when review is undone."""
+    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+    _seed_entry(card_store, meta)
+
+    reviewed = card_store.set_reviewed(meta["id"], True, reviewer="alice")
+    assert reviewed["reviewer"] == "alice"
+    assert card_store.public(reviewed)["reviewer"] == "alice"
+
+    unreviewed = card_store.set_reviewed(meta["id"], False)
+    assert unreviewed["reviewer"] == ""
 
 
 def test_set_reviewed_normalizes_stale_status(

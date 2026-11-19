@@ -29,14 +29,17 @@ python -m pytest -m slow
 | `tests/test_pipeline_smoke.py` | 合成名片经 OCR 与规则抽取的端到端冒烟 |
 | `tests/test_fields.py` | 电话、邮箱、网址、地址、版式提示 |
 | `tests/test_merge.py` | grounding、地址选择、职位拆分、去重键 |
-| `tests/test_card_store.py` | 建卡、补图、删图、索引重建、回收站、轻量列表字段、跟进状态、字段编辑与复核状态 |
+| `tests/test_card_store.py` | 建卡、补图、删图、索引重建、回收站、轻量列表字段、微信标记、性质、字段编辑与复核状态 |
 | `tests/test_batch.py` | 批量目标选择，含已复核卡在 `force` 下仍跳过 |
 | `tests/test_exporter.py` | 工作表、列顺序、跟进状态列、复核列、重复标记、占用回退 |
 | `tests/test_config.py` | `config/app.yaml` 读取、默认回退与首次生成 |
 | `tests/test_providers.py` | Provider CRUD、名称与配置查重、密钥接口、模型预览、路径脱敏、选择与 HTTP 接口 |
 | `tests/test_migration_script.py` | 旧 `.env` 一次性迁移、dry-run、备份与删除 |
+| `tests/test_migrate_multiuser.py` | 卡片 `schema_version: 2` 迁移、dry-run、幂等与备份 |
 | `tests/test_qr_image.py` | 微信链接生成二维码 PNG 并可解码 |
-| `tests/test_web_api.py` | 数据视图列表字段、跟进状态 PATCH、字段编辑 PATCH、复核 PATCH、统计选项、二维码接口与 404 分支 |
+| `tests/test_web_api.py` | 数据视图列表字段、微信标记与性质 PATCH、复核员、上传者、重复与删除权限、统计选项、二维码接口与 404 分支 |
+| `tests/test_marks.py` | 微信标记独立、未标记删除记录、汇总排序与坏数据容错 |
+| `tests/test_duplicates.py` | canonical 选择、同时间按 ID、canonical 保护、删除后重算与删除权限矩阵 |
 | `tests/test_auth.py` | 密码哈希、账号与会话存储、角色权限矩阵、禁用与改密后的会话失效 |
 | `tests/test_cli_user.py` | `user init-su`、`create`、`list`、`reset-password` 与 `serve` 启动检查 |
 | `tests/test_web_auth.py` | 登录页、会话 cookie、401/403、CSRF、登出、改密轮换、首次改密与登录限流 |

@@ -16,6 +16,8 @@ python main.py user create alice        # 创建普通用户，首次登录需�
 python main.py user create bob --role admin
 python main.py user list                # 查看所有用户
 python main.py user reset-password bob  # 重置密码并强制下次改密
+python scripts/migrate_multiuser.py --dry-run  # 预览旧卡片升级
+python scripts/migrate_multiuser.py            # 升级到 schema_version 2
 ```
 
 `batch` 默认只处理 `ocr_done`、`stale`、`failed`、`ocr_pending`、`ocr_failed` 的卡，已 `done` 的直接复用。`collecting` 即待补图的卡会跳过，并在结尾提示数量；已复核的卡同样跳过，也会单独提示。
@@ -53,6 +55,17 @@ python main.py user reset-password bob  # 重置密码并强制下次改密
 3. 通过 `user create` 与 `user reset-password` 设置的密码是一次性的，用户下次登录必须先改密。
 4. `su` 不能被禁用、删除或降级；管理员只能管理普通用户。
 5. 禁用账号、软删除账号与重置密码都会立即注销该用户的全部会话。
+
+## 从单用户数据升级
+
+旧版本没有登录，微信联系状态写在卡片级 `wechat_contact`。升级到多用户版本后，先停止 WebUI，再运行一次卡片迁移：
+
+```powershell
+python scripts/migrate_multiuser.py --dry-run
+python scripts/migrate_multiuser.py
+```
+
+真实运行前会把 `data/cards/` 与 `data/index.json` 复制到 `data/backups/multiuser-<时间>/`，加 `--no-backup` 可以跳过。迁移会给旧卡补 `schema_version: 2`、`created_by = "su"`，把旧微信状态写到 `wechat_marks["su"]`，已复核卡补 `reviewer = "su"`。脚本可以重复运行，已迁移的卡片不会再次修改；旧字段保留，便于回滚。
 
 ## 从旧版 `.env` 迁移
 

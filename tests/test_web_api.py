@@ -7,6 +7,7 @@ import io
 import numpy as np
 from PIL import Image
 
+from src.auth.store import AuthStore
 from src.pipeline import qr
 from src.storage.card_store import CardStore
 from webclient import make_web_client
@@ -85,10 +86,89 @@ def test_list_cards_returns_data_view_fields(
     assert card["nature"] == "未标记"
 
 
-def test_update_relationship_persists_card_fields(
+def test_update_wechat_mark_persists_per_user(
     card_store: CardStore, image_bytes: bytes
 ) -> None:
-    """Patch the relationship fields and expose them in list payloads."""
+    """Store the caller's mark under their username and derive the summary."""
+    card_id, _ = _seed_card(card_store, image_bytes)
+    client = _make_client()
+
+    response = client.patch(
+        f"/api/cards/{card_id}/wechat-mark", json={"status": "已加"}
+    )
+
+    assert response.status_code == 200
+    card = response.json()["card"]
+    assert card["my_wechat_contact"] == "已加"
+    assert card["wechat_contact"] == "已加"
+    assert card["wechat_mark_summary"]["已加"] == ["su"]
+    stored = card_store.get(card_id)
+    assert stored["wechat_marks"]["su"]["status"] == "已加"
+    assert stored["wechat_contact"] == "未标记"
+    listed = client.get("/api/cards").json()["cards"][0]
+    assert listed["my_wechat_contact"] == "已加"
+
+
+def test_unset_wechat_mark_removes_the_record(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """Choosing unmarked deletes the user entry instead of storing a value."""
+    card_id, _ = _seed_card(card_store, image_bytes)
+    client = _make_client()
+    client.patch(f"/api/cards/{card_id}/wechat-mark", json={"status": "已加"})
+
+    response = client.patch(
+        f"/api/cards/{card_id}/wechat-mark", json={"status": "未标记"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["card"]["my_wechat_contact"] == "未标记"
+    assert card_store.get(card_id)["wechat_marks"] == {}
+
+
+def test_wechat_marks_are_independent_between_users(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """Two accounts can hold different statuses on the same card."""
+    card_id, _ = _seed_card(card_store, image_bytes)
+    store = AuthStore()
+    store.create_user("alice", "password123", must_change_password=False)
+    store.create_user("bob", "password123", must_change_password=False)
+    alice = make_web_client("alice", "password123")
+    bob = make_web_client("bob", "password123")
+
+    alice.patch(f"/api/cards/{card_id}/wechat-mark", json={"status": "已加"})
+    bob.patch(f"/api/cards/{card_id}/wechat-mark", json={"status": "待通过"})
+
+    summary = bob.get("/api/cards").json()["cards"][0]["wechat_mark_summary"]
+    assert summary["已加"] == ["alice"]
+    assert summary["待通过"] == ["bob"]
+    alice_card = alice.get(f"/api/cards/{card_id}").json()
+    bob_card = bob.get(f"/api/cards/{card_id}").json()
+    assert alice_card["my_wechat_contact"] == "已加"
+    assert bob_card["my_wechat_contact"] == "待通过"
+
+
+def test_update_nature_keeps_one_card_level_value(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """Nature stays shared by every user."""
+    card_id, _ = _seed_card(card_store, image_bytes)
+    client = _make_client()
+
+    response = client.patch(
+        f"/api/cards/{card_id}/nature", json={"nature": "潜在客户"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["card"]["nature"] == "潜在客户"
+    assert card_store.get(card_id)["nature"] == "潜在客户"
+
+
+def test_relationship_route_keeps_old_clients_working(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """The previous combined route maps WeChat to the caller's own mark."""
     card_id, _ = _seed_card(card_store, image_bytes)
     client = _make_client()
 
@@ -99,29 +179,11 @@ def test_update_relationship_persists_card_fields(
 
     assert response.status_code == 200
     card = response.json()["card"]
-    assert card["wechat_contact"] == "已加"
+    assert card["my_wechat_contact"] == "已加"
     assert card["nature"] == "潜在客户"
-    listed = client.get("/api/cards").json()["cards"][0]
-    assert listed["wechat_contact"] == "已加"
-    assert listed["nature"] == "潜在客户"
-
-
-def test_update_relationship_accepts_new_wechat_statuses(
-    card_store: CardStore, image_bytes: bytes
-) -> None:
-    """Accept the pending and rejected WeChat contact statuses."""
-    card_id, _ = _seed_card(card_store, image_bytes)
-    client = _make_client()
-
-    for value in ("待通过", "已拒绝"):
-        response = client.patch(
-            f"/api/cards/{card_id}/relationship",
-            json={"wechat_contact": value},
-        )
-        assert response.status_code == 200
-        assert response.json()["card"]["wechat_contact"] == value
-
-    assert card_store.get(card_id)["wechat_contact"] == "已拒绝"
+    stored = card_store.get(card_id)
+    assert stored["wechat_marks"]["su"]["status"] == "已加"
+    assert stored["wechat_contact"] == "未标记"
 
 
 def test_update_relationship_rejects_invalid_values(
@@ -132,32 +194,38 @@ def test_update_relationship_rejects_invalid_values(
     client = _make_client()
 
     unknown_value = client.patch(
-        f"/api/cards/{card_id}/relationship",
+        f"/api/cards/{card_id}/nature",
         json={"nature": "随便写"},
     )
     unknown_field = client.patch(
+        f"/api/cards/{card_id}/wechat-mark",
+        json={"status": "随便写"},
+    )
+    empty = client.patch(
         f"/api/cards/{card_id}/relationship",
         json={"unknown": "未标记"},
     )
 
     assert unknown_value.status_code == 400
     assert unknown_field.status_code == 400
+    assert empty.status_code == 400
 
 
-def test_stats_exposes_relationship_options(card_store: CardStore) -> None:
-    """Return the allowed values for the data-view relationship controls."""
+def test_stats_exposes_mark_and_nature_options(card_store: CardStore) -> None:
+    """Return the per-user mark choices and the card-level nature choices."""
     response = _make_client().get("/api/stats")
 
     assert response.status_code == 200
-    options = response.json()["relationship_options"]
-    assert options["wechat_contact"] == [
+    payload = response.json()
+    assert payload["wechat_mark_options"] == [
         "已加",
         "待通过",
         "已拒绝",
         "未加",
         "未标记",
     ]
-    assert options["nature"][-1] == "未标记"
+    assert payload["nature_options"][-1] == "未标记"
+    assert payload["relationship_options"]["nature"][-1] == "未标记"
 
 
 def test_update_fields_persists_edited_values(
@@ -225,10 +293,12 @@ def test_review_hides_badge_and_locks_fields(
     assert reviewed.status_code == 200
     card = reviewed.json()["card"]
     assert card["reviewed"] is True
+    assert card["reviewer"] == "su"
     assert card["needs_review"] is False
     assert card["review_reasons"] == []
     listed = client.get("/api/cards").json()["cards"][0]
     assert listed["reviewed"] is True
+    assert listed["reviewer"] == "su"
     assert listed["needs_review"] is False
 
     rejected = client.patch(
@@ -241,6 +311,7 @@ def test_review_hides_badge_and_locks_fields(
         f"/api/cards/{card_id}/review", json={"reviewed": False}
     )
     assert unreviewed.status_code == 200
+    assert unreviewed.json()["card"]["reviewer"] == ""
     assert unreviewed.json()["card"]["needs_review"] is True
     assert unreviewed.json()["card"]["review_reasons"] == ["手机号置信度偏低"]
 
@@ -309,3 +380,88 @@ def test_card_qr_rejects_card_without_entries(
     response = _make_client().get(f"/api/cards/{meta['id']}/qr/0/0")
 
     assert response.status_code == 404
+
+
+def test_delete_permissions_follow_card_ownership(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """A normal user cannot delete a card created by someone else."""
+    meta, _ = card_store.create_card(
+        [(image_bytes, "front.png")], created_by="alice"
+    )
+    store = AuthStore()
+    store.create_user("alice", "password123", must_change_password=False)
+    store.create_user("bob", "password123", must_change_password=False)
+    alice = make_web_client("alice", "password123")
+    bob = make_web_client("bob", "password123")
+
+    listed = bob.get("/api/cards").json()["cards"][0]
+    assert listed["created_by"] == "alice"
+    assert listed["can_delete"] is False
+
+    blocked = bob.delete(f"/api/cards/{meta['id']}")
+    assert blocked.status_code == 403
+    blocked_image = bob.delete(
+        f"/api/cards/{meta['id']}/images/{meta['images'][0]['sha256']}"
+    )
+    assert blocked_image.status_code == 403
+
+    allowed = alice.delete(f"/api/cards/{meta['id']}")
+    assert allowed.status_code == 200
+
+
+def test_admin_can_delete_any_card(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """Administrators bypass the ownership check."""
+    meta, _ = card_store.create_card(
+        [(image_bytes, "front.png")], created_by="alice"
+    )
+    store = AuthStore()
+    store.create_user(
+        "admin1",
+        "password123",
+        role="admin",
+        must_change_password=False,
+    )
+    admin = make_web_client("admin1", "password123")
+
+    listed = admin.get("/api/cards").json()["cards"][0]
+    assert listed["can_delete"] is True
+    assert admin.delete(f"/api/cards/{meta['id']}").status_code == 200
+
+
+def test_non_canonical_duplicate_is_deletable_by_any_user(
+    card_store: CardStore,
+    image_bytes: bytes,
+    second_image_bytes: bytes,
+) -> None:
+    """Duplicate exception: the later card can be removed by a bystander."""
+    first, _ = card_store.create_card(
+        [(image_bytes, "front.png")], created_by="alice"
+    )
+    second, _ = card_store.create_card(
+        [(second_image_bytes, "back.png")], created_by="alice"
+    )
+    for meta, created_at in (
+        (first, "2026-01-01T10:00:00+08:00"),
+        (second, "2026-01-02T10:00:00+08:00"),
+    ):
+        stored = card_store.get(meta["id"])
+        stored["created_at"] = created_at
+        stored["entries"] = [{"entry_index": 1, "mobile": "13800138000"}]
+        card_store.save(stored)
+
+    store = AuthStore()
+    store.create_user("bob", "password123", must_change_password=False)
+    bob = make_web_client("bob", "password123")
+    cards = {card["id"]: card for card in bob.get("/api/cards").json()["cards"]}
+
+    assert cards[first["id"]]["is_duplicate"] is False
+    assert cards[first["id"]]["can_delete"] is False
+    assert cards[second["id"]]["is_duplicate"] is True
+    assert cards[second["id"]]["duplicate_of"] == first["id"]
+    assert cards[second["id"]]["can_delete"] is True
+
+    assert bob.delete(f"/api/cards/{first['id']}").status_code == 403
+    assert bob.delete(f"/api/cards/{second['id']}").status_code == 200

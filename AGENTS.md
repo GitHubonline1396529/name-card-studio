@@ -34,7 +34,7 @@
 | `src/messages.py` | 后端用户可见提示，集中管理 |
 | `src/cli.py` | 子命令实现 |
 | `src/auth/` | 账号、scrypt 密码哈希、SQLite 会话与角色判断 |
-| `src/core/` | 异常、状态、复核状态、时间、文件与路径脱敏、文本与二维码生成工具 |
+| `src/core/` | 异常、状态、复核状态、微信标记、重复判定、删除归属、时间、文件与路径脱敏、文本与二维码生成工具 |
 | `src/storage/` | 卡片库，含 `meta.json`、索引、回收站 |
 | `src/pipeline/` | 预处理、OCR、二维码、规则抽取、合并 |
 | `src/llm/` | Provider 调用、缓存与本地 llama.cpp 管理 |

@@ -317,7 +317,7 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 | 0 | 准备与基线 | 无，直接进 `main` | 有可恢复备份与基线记录 |
 | 1 | 认证底座 | `feat/auth-core`、`feat/auth-web` | 未登录全 401，`su` 能登录 |
 | 2 | 用户管理与权限 | `feat/users` | 权限矩阵逐项通过 |
-| 3 | 数据模型与迁移 | `feat/card-marks`、`feat/card-ownership` | 迁移可回滚，标记、复核与归属正确 |
+| 3 | 数据模型与迁移 | `feat/card-marks` | 迁移可回滚，标记、复核与归属正确 |
 | 4 | 导出与筛选 | `feat/export-marks`、`feat/data-view-scope` | 导出与筛选符合约定 |
 | 5 | 配置模块 | `feat/settings` | 普通用户不能改配置 |
 | 6 | 加固与文档 | `chore/hardening` | 四项检查全绿，发布 `0.2.0a1` |
@@ -381,22 +381,24 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 
 ### 阶段 3：数据模型与迁移
 
-- [ ] 将 `meta.json` 升级到 `schema_version: 2`，新增 `created_by`、`wechat_marks` 与 `reviewer`。
-- [ ] 新增 `src/core/marks.py`，实现标记设置、我的标记、团队汇总与未标记判断。
-- [ ] 新增 `src/core/duplicates.py`，实现跨卡重复判定、canonical 选择与 `is_duplicate` / `duplicate_of` 计算。
-- [ ] 新增 `src/core/ownership.py`，实现卡片与图片的删除权限判断。
-- [ ] `CardStore` 增加 `set_wechat_mark`、`set_nature` 与带 reviewer 的 `set_reviewed`，并在创建卡时写入 `created_by`。
-- [ ] 新增 `PATCH /api/cards/{id}/wechat-mark`、`PATCH /api/cards/{id}/nature`、`PATCH /api/cards/{id}/review`。
-- [ ] `GET /api/cards` 返回 `created_by`、`my_wechat_contact`、`wechat_mark_summary`、`nature`、`reviewer`、`is_duplicate` 与 `duplicate_of`。
-- [ ] 删除卡片与图片的接口在归属不满足时返回 403，展示层统一输出 `can_delete`。
-- [ ] 卡片创建者从 session 取，CLI 与迁移创建的卡统一记为 `su`，不接受请求体传入的归属。
-- [ ] 新卡初始化 v2 字段，旧卡继续可读。
-- [ ] 新增 `scripts/migrate_multiuser.py`，支持 `--dry-run`、备份与幂等。
-- [ ] 迁移已复核卡时补 `reviewer = "su"`，迁移旧微信状态到 `wechat_marks["su"]`，旧卡补 `created_by = "su"`。
-- [ ] 补测试：A、B 两个用户独立标记、切换与未标记、复核员覆盖与清空、归属删除、重复例外、迁移幂等。
-- [ ] 往 `CHANGELOG.md` 写微信标记、复核员与归属条目，数据格式变更标 `BREAKING CHANGE`。
+- [x] 将 `meta.json` 升级到 `schema_version: 2`，新增 `created_by`、`wechat_marks` 与 `reviewer`。
+- [x] 新增 `src/core/marks.py`，实现标记设置、我的标记、团队汇总与未标记判断。
+- [x] 新增 `src/core/duplicates.py`，实现跨卡重复判定、canonical 选择与 `is_duplicate` / `duplicate_of` 计算。
+- [x] 新增 `src/core/ownership.py`，实现卡片与图片的删除权限判断。
+- [x] `CardStore` 增加 `set_wechat_mark`、`set_nature` 与带 reviewer 的 `set_reviewed`，并在创建卡时写入 `created_by`。
+- [x] 新增 `PATCH /api/cards/{id}/wechat-mark`、`PATCH /api/cards/{id}/nature`、`PATCH /api/cards/{id}/review`。
+- [x] `GET /api/cards` 返回 `created_by`、`my_wechat_contact`、`wechat_mark_summary`、`nature`、`reviewer`、`is_duplicate` 与 `duplicate_of`。
+- [x] 删除卡片与图片的接口在归属不满足时返回 403，展示层统一输出 `can_delete`。
+- [x] 卡片创建者从 session 取，CLI 与迁移创建的卡统一记为 `su`，不接受请求体传入的归属。
+- [x] 新卡初始化 v2 字段，旧卡继续可读。
+- [x] 新增 `scripts/migrate_multiuser.py`，支持 `--dry-run`、备份与幂等。
+- [x] 迁移已复核卡时补 `reviewer = "su"`，迁移旧微信状态到 `wechat_marks["su"]`，旧卡补 `created_by = "su"`。
+- [x] 补测试：A、B 两个用户独立标记、切换与未标记、复核员覆盖与清空、归属删除、重复例外、迁移幂等。
+- [x] 往 `CHANGELOG.md` 写微信标记、复核员与归属条目，数据格式变更标 `BREAKING CHANGE`。
 
-分支：`feat/card-marks` 负责 v2 字段、标记、复核与迁移脚本，`feat/card-ownership` 负责归属、重复判定与删除权限，分两次 squash 合并；迁移脚本必须先跑 `--dry-run`。
+分支：`feat/card-marks`。标记、归属与重复判定同属数据模型阶段，合并为一个可回滚的提交；迁移脚本必须先跑 `--dry-run`。
+
+阶段 3 记录 (2026-11-19)：`wechat_marks` 是四个销售员状态的唯一来源，选「未标记」直接删除该用户记录。`wechat_contact` 与 `/relationship` 路由保留为回滚兼容，后者把微信状态写入当前用户。重复判定与导出共用 `src/core/duplicates.py`，删除权限由 `src/core/ownership.py` 统一判断。迁移脚本复制 `data/cards/` 与 `data/index.json` 到 `data/backups/multiuser-<时间>/`，重复运行不会改动已迁移卡片。
 
 验收标准：迁移 dry-run 可回滚；不同用户标记互不影响；取消复核后 `reviewer` 为空；非卡主删卡返回 403，非 canonical 重复卡可删。
 

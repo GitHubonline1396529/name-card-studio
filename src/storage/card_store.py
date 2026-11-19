@@ -22,7 +22,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from .. import config, messages
-from ..core import review
+from ..core import marks, review
 from ..core.errors import (
     CardError,
     CardNotFound,
@@ -258,6 +258,55 @@ class CardStore:
             self.save(meta)
             return meta
 
+    def set_wechat_mark(self, card_id: str, username: str, status: str) -> dict:
+        """Set or clear the current user's WeChat contact status.
+
+        Args:
+            card_id: Card to update.
+            username: Immutable login name of the user owning the mark.
+            status: One of the four statuses or `未标记`.
+
+        Returns:
+            The updated metadata.
+
+        Raises:
+            CardError: If the status is not allowed.
+            CardNotFound: If the card does not exist.
+        """
+        if status not in config.WECHAT_MARK_CHOICES:
+            raise CardError(
+                messages.WECHAT_MARK_VALUE_INVALID.format(value=status)
+            )
+        with self.lock(card_id):
+            meta = self.get(card_id)
+            marks.set_user_mark(meta, username, str(status))
+            self.save(meta)
+            return meta
+
+    def set_nature(self, card_id: str, nature: str) -> dict:
+        """Replace the card-level nature.
+
+        Args:
+            card_id: Card to update.
+            nature: New nature value.
+
+        Returns:
+            The updated metadata.
+
+        Raises:
+            CardError: If the value is not allowed.
+            CardNotFound: If the card does not exist.
+        """
+        if nature not in config.NATURE_OPTIONS:
+            raise CardError(
+                messages.RELATIONSHIP_VALUE_INVALID.format(value=nature)
+            )
+        with self.lock(card_id):
+            meta = self.get(card_id)
+            meta["nature"] = nature
+            self.save(meta)
+            return meta
+
     def update_fields(self, card_id: str, entries: list[dict]) -> dict:
         """Replace the editable field values of a card's entries.
 
@@ -318,7 +367,9 @@ class CardStore:
             self.save(meta)
             return meta
 
-    def set_reviewed(self, card_id: str, reviewed: bool) -> dict:
+    def set_reviewed(
+        self, card_id: str, reviewed: bool, reviewer: str = ""
+    ) -> dict:
         """Mark a card as reviewed or move it back to unreviewed.
 
         Review reasons stay in the entries. Marking a stale or failed card
@@ -328,6 +379,8 @@ class CardStore:
         Args:
             card_id: Card to update.
             reviewed: New review state.
+            reviewer: Login name of the user performing the change; cleared
+                when the card returns to unreviewed.
 
         Returns:
             The updated metadata.
@@ -345,6 +398,7 @@ class CardStore:
                 raise CardError(messages.REVIEW_WITHOUT_FIELDS)
             meta["reviewed"] = reviewed
             meta["reviewed_at"] = now_iso() if reviewed else ""
+            meta["reviewer"] = reviewer if reviewed else ""
             if reviewed:
                 if meta.get("status") in (
                     STATUS_STALE,
@@ -361,6 +415,7 @@ class CardStore:
         """Drop the review flag after the card content changes."""
         meta["reviewed"] = False
         meta["reviewed_at"] = ""
+        meta["reviewer"] = ""
 
     def iter_cards(self) -> list[dict]:
         """Return every valid card, newest first.
@@ -499,7 +554,7 @@ class CardStore:
 
     # ------------------------------------------------------------ 创建 / 追加
     def create_card(
-        self, uploads: list[tuple[bytes, str]]
+        self, uploads: list[tuple[bytes, str]], created_by: str = "su"
     ) -> tuple[dict, bool]:
         """Create a card from one or two uploaded images.
 
@@ -508,6 +563,9 @@ class CardStore:
 
         Args:
             uploads: Pairs of image bytes and original file names.
+            created_by: Login name that owns the new card. CLI and migration
+                callers keep the `su` default; the Web API passes the session
+                user.
 
         Returns:
             A tuple of the card metadata and whether a new card was created.
@@ -564,14 +622,18 @@ class CardStore:
         )
         meta = {
             "id": cid,
+            "schema_version": 2,
             "status": status,
             "created_at": now_iso(),
             "updated_at": now_iso(),
+            "created_by": created_by,
             "single_confirmed": False,
             "label": "",
             "wechat_contact": config.RELATIONSHIP_DEFAULTS["wechat_contact"],
+            "wechat_marks": {},
             "nature": config.RELATIONSHIP_DEFAULTS["nature"],
             "reviewed": False,
+            "reviewer": "",
             "reviewed_at": "",
             "images": images,
             "entries": [],
@@ -885,12 +947,15 @@ class CardStore:
 
     # ------------------------------------------------------------ 展示
     @staticmethod
-    def public(meta: dict, detail: bool = False) -> dict:
+    def public(meta: dict, detail: bool = False, viewer: str = "") -> dict:
         """Build the JSON payload returned by the HTTP API.
 
         Args:
             meta: Card metadata.
             detail: Include entries, LLM metadata and clean QR links.
+            viewer: Login name of the requesting user. When set, the legacy
+                `wechat_contact` key mirrors that user's own mark so older
+                clients keep showing the right value.
 
         Returns:
             A payload without internal paths, safe to send to the browser.
@@ -915,6 +980,7 @@ class CardStore:
             )
         entries = meta.get("entries", [])
         reasons = review.card_review_reasons(meta)
+        my_mark = marks.user_mark(meta, viewer)
         out = {
             "id": meta["id"],
             "status": meta.get("status", ""),
@@ -923,13 +989,21 @@ class CardStore:
             ),
             "created_at": meta.get("created_at", ""),
             "updated_at": meta.get("updated_at", ""),
+            "created_by": meta.get("created_by", ""),
             "label": meta.get("label", ""),
-            "wechat_contact": config.relationship_value(meta, "wechat_contact"),
+            "wechat_contact": (
+                my_mark
+                if viewer
+                else config.relationship_value(meta, "wechat_contact")
+            ),
+            "my_wechat_contact": my_mark,
+            "wechat_mark_summary": marks.mark_summary(meta),
             "nature": config.relationship_value(meta, "nature"),
             "image_count": len(images),
             "images": images,
             "entries_count": len(entries),
             "reviewed": bool(meta.get("reviewed")),
+            "reviewer": meta.get("reviewer", ""),
             "reviewed_at": meta.get("reviewed_at", ""),
             "needs_review": review.card_needs_review(meta),
             "review_reasons": reasons,

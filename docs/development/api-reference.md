@@ -42,9 +42,11 @@
 | `GET` | `/api/cards` | 列出卡片，支持 `q` 关键字与 `status` 过滤 |
 | `POST` | `/api/cards` | 上传 1~2 张图片建卡，返回卡片与 OCR 任务 ID |
 | `GET` | `/api/cards/{card_id}` | 卡片详情，含每图 OCR 原文与二维码 |
-| `PATCH` | `/api/cards/{card_id}/relationship` | 更新卡片的微信联系状态或性质 |
+| `PATCH` | `/api/cards/{card_id}/wechat-mark` | 设置当前用户的微信联系状态 |
+| `PATCH` | `/api/cards/{card_id}/nature` | 更新卡片级性质 |
+| `PATCH` | `/api/cards/{card_id}/relationship` | 兼容旧客户端，微信状态写入当前用户，性质写卡片 |
 | `PATCH` | `/api/cards/{card_id}/fields` | 保存卡片的「已知字段」 |
-| `PATCH` | `/api/cards/{card_id}/review` | 切换已复核 / 未复核 |
+| `PATCH` | `/api/cards/{card_id}/review` | 切换已复核 / 未复核，并记录复核员 |
 | `GET` | `/api/cards/{card_id}/qr/{entry_pos}/{qr_pos}` | 按 `qr_wx` 第 `qr_pos` 行链接实时生成二维码 PNG |
 | `DELETE` | `/api/cards/{card_id}` | 删除卡片，移入 `data/trash/` |
 | `POST` | `/api/cards/{card_id}/images` | 给已有卡片补图 |
@@ -54,13 +56,15 @@
 | `GET` | `/api/cards/{card_id}/thumb/{sha}` | 缩略图，JPEG 且可缓存 |
 | `GET` | `/api/cards/{card_id}/image/{sha}` | 原图 |
 
-`GET /api/cards` 的轻量 `entries` 为数据视图准备，包含 `entry_index`、`name`、`company`、`main_business`、`mobile`、`wechat` 与 `has_qr`；卡片顶层同时返回 `wechat_contact`、`nature`、`reviewed` 与 `reviewed_at`。完整字段仍由 `GET /api/cards/{card_id}` 返回。
+`GET /api/cards` 的轻量 `entries` 为数据视图准备，包含 `entry_index`、`name`、`company`、`main_business`、`mobile`、`wechat` 与 `has_qr`；卡片顶层同时返回 `created_by`、`my_wechat_contact`、`wechat_mark_summary`、`nature`、`reviewer`、`is_duplicate`、`duplicate_of` 与 `can_delete`。为了兼容旧前端，`wechat_contact` 仍存在，但它的值等于当前用户自己的标记。完整字段仍由 `GET /api/cards/{card_id}` 返回。
 
-`PATCH /api/cards/{card_id}/relationship` 接受 `wechat_contact` 或 `nature` 的部分更新，例如 `{"wechat_contact": "已加"}`。`wechat_contact` 的合法取值为 `已加`、`待通过`、`已拒绝`、`未加`、`未标记`，`nature` 的合法取值见 `config.RELATIONSHIP_OPTIONS`。未知字段或非法取值返回 400，更新成功后返回轻量卡片对象。`GET /api/stats` 额外返回 `relationship_options`，列出这两组字段的合法取值。
+`PATCH /api/cards/{card_id}/wechat-mark` 接受 `{"status": "已加"}`，合法取值为 `已加`、`待通过`、`已拒绝`、`未加` 与 `未标记`。标记按登录名写在 `meta.json` 的 `wechat_marks` 中；选择 `未标记` 会删除该用户的记录。`PATCH /api/cards/{card_id}/nature` 接受 `{"nature": "潜在客户"}`，性质仍是卡片级单值。`PATCH /api/cards/{card_id}/relationship` 保留为兼容入口，把 `wechat_contact` 映射到当前用户的标记。`GET /api/stats` 额外返回 `wechat_mark_options`、`nature_options` 与旧的 `relationship_options`。
+
+`can_delete` 由服务端按卡主、`admin`、`su` 与非 canonical 重复卡计算。重复卡由 `src.core.duplicates` 实时计算，不写入 `meta.json`；`duplicate_of` 指向该组最早创建的卡片。删除整卡与删除图片使用同一套判断，失败返回 403。
 
 `PATCH /api/cards/{card_id}/fields` 接受 `{"entries": [{"name": "张伟", "company": "..."}]}`。每项只需带要修改的字段，数组长度必须与现有 `entries` 一致，只接受 `config.FIELDS` 中的字段。内部键 `entry_index`、`confidence` 与复核元数据会保留。已复核卡返回 400，更新成功后返回完整详情。
 
-`PATCH /api/cards/{card_id}/review` 接受 `{"reviewed": true}` 或 `{"reviewed": false}`。卡片没有 `entries` 时不能标记为已复核。已复核后，`needs_review` 与 `review_reasons` 在 API 中按空处理，原始原因仍保存在 `meta.json`；切回未复核后自动恢复。已复核卡的 `/ocr` 与 `/reprocess` 返回 400。
+`PATCH /api/cards/{card_id}/review` 接受 `{"reviewed": true}` 或 `{"reviewed": false}`。卡片没有 `entries` 时不能标记为已复核。标记已复核会记录当前用户为 `reviewer`，切回未复核会清空。已复核后，`needs_review` 与 `review_reasons` 在 API 中按空处理，原始原因仍保存在 `meta.json`；切回未复核后自动恢复。已复核卡的 `/ocr` 与 `/reprocess` 返回 400。
 
 二维码接口的 `entry_pos` 是 `entries` 数组下标，从 0 开始；`qr_pos` 是 `qr_wx` 按行拆分后的下标。下标越界或卡片没有二维码时返回 404。
 
@@ -207,6 +211,36 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 | `STATUS_STALE` | `stale` | 图片或文本变更，需要重跑 |
 | `STATUS_FAILED` | `failed` | LLM 失败，下次批量重试 |
 | `STATUS_OCR_FAILED` | `ocr_failed` | OCR 未识别出文字 |
+
+### 微信标记
+
+`src.core.marks` 读写卡片内的 `wechat_marks`。用户名是键，`未标记` 表示删除记录，四个状态列表在读取时派生。
+
+::: src.core.marks.user_mark
+
+::: src.core.marks.set_user_mark
+
+::: src.core.marks.mark_summary
+
+::: src.core.marks.clear_user
+
+### 重复判定
+
+`src.core.duplicates` 在每次请求时按手机号、邮箱与姓名+公司计算重复图，不落盘。每组最早创建的卡片是 canonical，时间相同按卡片 ID 排序。
+
+::: src.core.duplicates.dup_keys
+
+::: src.core.duplicates.build_owners
+
+::: src.core.duplicates.canonical_cards
+
+::: src.core.duplicates.duplicate_index
+
+### 删除归属
+
+`src.core.ownership` 统一判断整卡与图片的删除权限，管理端与展示层不得各写一套。
+
+::: src.core.ownership.can_delete
 
 ### 二维码生成
 

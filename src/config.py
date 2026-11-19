@@ -321,6 +321,15 @@ RELATIONSHIP_HEADERS: dict[str, str] = {
     "nature": "性质",
 }
 
+# 微信联系状态按用户独立记录；「未标记」表示该用户没有记录，不落盘
+WECHAT_MARK_OPTIONS: tuple[str, ...] = ("已加", "待通过", "已拒绝", "未加")
+WECHAT_MARK_UNSET = "未标记"
+WECHAT_MARK_CHOICES: tuple[str, ...] = (
+    *WECHAT_MARK_OPTIONS,
+    WECHAT_MARK_UNSET,
+)
+NATURE_OPTIONS: tuple[str, ...] = RELATIONSHIP_OPTIONS["nature"]
+
 
 def relationship_value(meta: dict, field: str) -> str:
     """Return a stored relationship value, falling back to its default.

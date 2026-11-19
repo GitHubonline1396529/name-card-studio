@@ -23,17 +23,22 @@ python -m pip install -r requirements-dev.txt
 |---|---|
 | `docs/index.md` | 首页 |
 | `docs/usage/quickstart.md` | 安装、虚拟环境与首次启动 |
-| `docs/usage/modules.md` | 三个模块的分工与数据流向 |
+| `docs/usage/modules.md` | 三个业务模块与两个管理模块的分工 |
+| `docs/usage/auth.md` | 登录、角色与数据归属的概念 |
 | `docs/usage/webui.md` | WebUI 概览、侧边栏与模块入口 |
+| `docs/usage/webui-users.md` | 用户管理操作 |
+| `docs/usage/webui-settings.md` | 应用配置操作 |
 | `docs/usage/webui-archive.md` | 名片归档模块的拖拽、详情与状态 |
 | `docs/usage/webui-data-view.md` | 数据视图模块的列表、详情与二维码 |
 | `docs/usage/cli.md` | 命令行用法 |
+| `docs/usage/deployment.md` | 单 worker、反向代理与升级回滚 |
+| `docs/usage/troubleshooting.md` | 常见问题 |
+| `docs/business/index.md` | 公司业务规则与客户口径 |
 | `docs/reference/` | 数据格式等参考信息 |
 | `docs/development/` | 架构、规范、测试、文档与 API 参考 |
 | `docs/development/git-workflow.md` | Git 初始化、提交、版本与发布流程 |
 | `docs/development/todo.md` | 未完成事项与维护约定 |
 | `docs/changelog.md` | 更新日志聚合页，正文来自根目录 `CHANGELOG.md` |
-| `docs/usage/troubleshooting.md` | 常见问题 |
 | `mkdocs.yml` | 导航、主题、插件与扩展配置 |
 | `site/` | 构建产物，不进版本库 |
 

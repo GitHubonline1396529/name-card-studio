@@ -2,7 +2,7 @@
 
 ## 项目状态
 
-本项目目前是 alpha 阶段的内部自用工具，最初为一次大规模名片整理任务而开发。当前面向几人到十几人的小团队、单机部署；登录、三级角色、用户管理、按用户的销售标记与团队筛选均已就位，见[多用户改造计划](docs/development/multiuser-plan.md)。
+本项目目前是 alpha 阶段的内部自用工具，最初为一次大规模名片整理任务而开发。当前面向几人到十几人的小团队、单机部署；登录、三级角色、用户管理、应用配置、按用户的销售标记与团队筛选均已就位，规则见[账号与权限](docs/usage/auth.md)。
 
 本项目不是通用企业名片系统，暂不提供审计日志与细粒度数据权限。
 
@@ -130,13 +130,16 @@ python -m mkdocs serve
 |---|---|
 | 快速开始 | [docs/usage/quickstart.md](docs/usage/quickstart.md) |
 | 模块 | [docs/usage/modules.md](docs/usage/modules.md) |
+| 账号与权限 | [docs/usage/auth.md](docs/usage/auth.md) |
 | WebUI 概览 | [docs/usage/webui.md](docs/usage/webui.md) |
-| 登录与用户 | [docs/usage/auth.md](docs/usage/auth.md) |
 | 名片归档 | [docs/usage/webui-archive.md](docs/usage/webui-archive.md) |
 | 数据视图 | [docs/usage/webui-data-view.md](docs/usage/webui-data-view.md) |
 | 模型配置 | [docs/usage/webui-models.md](docs/usage/webui-models.md) |
+| 用户管理 | [docs/usage/webui-users.md](docs/usage/webui-users.md) |
+| 应用配置 | [docs/usage/webui-settings.md](docs/usage/webui-settings.md) |
 | 命令行 | [docs/usage/cli.md](docs/usage/cli.md) |
 | 部署与并发 | [docs/usage/deployment.md](docs/usage/deployment.md) |
+| 业务逻辑 | [docs/business/index.md](docs/business/index.md) |
 | 数据格式 | [docs/reference/data-format.md](docs/reference/data-format.md) |
 | Provider 配置 | [docs/reference/providers.md](docs/reference/providers.md) |
 | 全局配置 | [docs/reference/app-config.md](docs/reference/app-config.md) |
@@ -147,6 +150,7 @@ python -m mkdocs serve
 | 更新日志 | [CHANGELOG.md](CHANGELOG.md) |
 | Docstring 示例 | [docs/development/docstring-guide.md](docs/development/docstring-guide.md) |
 | 文档工作流 | [docs/development/docs-workflow.md](docs/development/docs-workflow.md) |
+| 待办 | [docs/development/todo.md](docs/development/todo.md) |
 | 测试 | [docs/development/testing.md](docs/development/testing.md) |
 | API 参考 | [docs/development/api-reference.md](docs/development/api-reference.md) |
 | 常见问题 | [docs/usage/troubleshooting.md](docs/usage/troubleshooting.md) |

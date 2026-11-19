@@ -22,7 +22,9 @@
 | 修改 `meta.json` 字段、目录结构或 Excel 列序 | [数据格式](../reference/data-format.md)，并补护栏测试 |
 | 新增或调整 CLI 子命令与参数 | [命令行](../usage/cli.md) |
 | 新增 Python 依赖或改变安装、启动步骤 | [快速开始](../usage/quickstart.md) |
-| 修改前端交互、拖拽规则、按钮行为 | [名片归档](../usage/webui-archive.md)、[数据视图](../usage/webui-data-view.md) 与 [模型配置](../usage/webui-models.md) |
+| 修改前端交互、拖拽规则、按钮行为 | [名片归档](../usage/webui-archive.md)、[数据视图](../usage/webui-data-view.md)、[模型配置](../usage/webui-models.md)、[用户管理](../usage/webui-users.md) 与 [应用配置](../usage/webui-settings.md) |
+| 修改登录、会话、角色或删除归属规则 | [账号与权限](../usage/auth.md)、[用户管理](../usage/webui-users.md) 与 [API 参考](api-reference.md) |
+| 修改公司业务规则或客户口径 | [业务逻辑](../business/index.md)，必要时同步 [数据视图](../usage/webui-data-view.md) |
 | 新增或修改配置项 | [全局配置](../reference/app-config.md) 与 [Provider 配置](../reference/providers.md)，必要时同步 [常见问题](../usage/troubleshooting.md) |
 | 修改分层、模块职责或数据流 | [架构与数据流](architecture.md) |
 | 修改规范条文本身 | [编码规范](coding-conventions.md)，必要时同步 [Docstring 示例](docstring-guide.md) |

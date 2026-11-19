@@ -7,25 +7,24 @@
 | 名片归档 | 上传、识别与复核 | 拖入 1~2 张图建卡，本地 OCR 后按需批量调用 LLM，详情里可编辑字段并标记复核 |
 | 数据视图 | 浏览与导出 | 按关键词与固定字段筛选，查看字段、微信二维码、维护跟进状态并导出 Excel |
 | 模型配置 | 管理 Provider | 增删改、排序、加密密钥与启停本地 llama.cpp；普通用户只能查看列表 |
-| 用户管理 | 管理账号 | 仅 `admin` 与 `su` 可见；创建用户、重置一次性密码、停用与修改角色 |
-| 应用配置 | 修改全局配置 | 仅 `admin` 与 `su` 可见；写回 `config/app.yaml`，普通用户看不到入口也调不通接口 |
+| 用户管理 | 管理账号 | 仅 `admin` 与 `su` 可见；创建用户、重置一次性密码、停用与修改角色，详见[用户管理](webui-users.md) |
+| 应用配置 | 修改全局配置 | 仅 `admin` 与 `su` 可见；写回 `config/app.yaml`，普通用户看不到入口也调不通接口，详见[应用配置](webui-settings.md) |
 
-模块通过 URL 哈希 `#archive`、`#data`、`#models`、`#users` 与 `#settings` 切换，刷新页面会停留在当前模块。各自的操作说明见[名片归档](webui-archive.md)、[数据视图](webui-data-view.md)、[模型配置](webui-models.md)与[全局配置](../reference/app-config.md#webui-编辑)。
+模块通过 URL 哈希 `#archive`、`#data`、`#models`、`#users` 与 `#settings` 切换，刷新页面会停留在当前模块。各自的操作说明见[名片归档](webui-archive.md)、[数据视图](webui-data-view.md)、[模型配置](webui-models.md)、[用户管理](webui-users.md)与[应用配置](webui-settings.md)。
 
 导航项使用内联 SVG 图标，图标来自 Lucide，采用 ISC 许可证，允许商用。侧边栏默认收起为窄图标栏，左下角的按钮可以展开侧边栏；展开状态保存在浏览器 `localStorage` 中。窄屏布局会强制显示完整导航，不显示收起按钮。
 
 ## 登录与账号
 
-未登录访问任何页面都会先跳到 `/login`，登录成功后回到原地址。会话默认 12 小时，可在 `config/app.yaml` 的 `auth.session_ttl_hours` 调整。
+未登录访问任何页面都会先跳到 `/login`，登录成功后回到原地址。首次登录使用管理员分配的一次性密码，系统会先要求设置新密码，改完才进入业务模块。
 
-- 侧边栏底部显示当前账号与角色，并提供「修改密码」与「退出登录」。
-- 首次用管理员分配的临时密码登录时，页面会先要求设置新密码，改完才进入业务模块。
-- 修改密码或重置密码会注销该账号在其他设备上的会话。
-- 同一地址与用户名连续登录失败 5 次后会短暂锁定，等待提示的秒数后自动恢复。
+- **登录**：输入登录名与密码。同一地址与用户名连续失败 5 次后会锁定 5 分钟。
+- **修改密码**：侧边栏底部的「修改密码」，需要先输入当前密码；保存后其他设备上的会话立即失效。
+- **退出登录**：删除服务端会话与浏览器 cookie，回到登录页。
 
-管理员与 `su` 会在侧边栏看到「用户管理」，普通用户看不到，直接调用接口也会被拒绝。角色差异、一次性密码与重置流程见[登录与用户](auth.md)。
+侧边栏底部显示当前账号与角色。管理员与 `su` 会在侧边栏看到「用户管理」与「应用配置」，普通用户看不到，直接调用接口也会被拒绝。角色差异、会话属性与归属规则见[账号与权限](auth.md)，账号操作见[用户管理](webui-users.md)。
 
-会话 cookie 为 `HttpOnly`、`SameSite=Lax`；反向代理终止 HTTPS 时自动带 `Secure`。公网或跨机部署前请先阅读[多用户改造计划](../development/multiuser-plan.md)中的部署约束。
+会话 cookie 为 `HttpOnly`、`SameSite=Lax`；反向代理终止 HTTPS 时自动带 `Secure`。公网或跨机部署前请先阅读[部署与并发](deployment.md)。
 
 ## 主题
 
@@ -38,16 +37,18 @@
 
 ## 模块入口
 
-先看[模块](modules.md)了解三者分工，再按需进入：
+先看[模块](modules.md)了解各模块分工，再按需进入：
 
 - [名片归档](webui-archive.md)：拖拽上传、补图、卡片详情、字段编辑、复核与批量识别。
 - [数据视图](webui-data-view.md)：列表浏览、筛选、字段详情、微信二维码、跟进状态与导出 Excel。
 - [模型配置](webui-models.md)：Provider 优先级、密钥加密与本地 llama.cpp；普通用户只读。
-- [全局配置](../reference/app-config.md#webui-编辑)：管理员在页面里修改监听地址、语言与会话参数。
+- [用户管理](webui-users.md)：创建账号、重置密码、停用与角色调整。
+- [应用配置](webui-settings.md)：管理员在页面里修改监听地址、语言与会话参数。
 
 ## 相关页面
 
 - [快速开始](quickstart.md)：安装依赖与启动 WebUI。
+- [账号与权限](auth.md)：登录、角色与数据归属规则。
 - [命令行](cli.md)：不经过页面直接批量识别或导出。
 - [部署与并发](deployment.md)：单 worker、局域网、Caddy 与公网风险。
 - [API 参考](../development/api-reference.md)：浏览器使用的 HTTP 接口与 Python API。

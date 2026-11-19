@@ -1,7 +1,7 @@
 # Name Card Studio 名片管理系统
 
 !!! note "项目状态"
-    本项目目前是 alpha 阶段的内部自用工具，面向单人、单机、本地部署；接口、数据格式与配置在 0.x 阶段可能变化。多用户改造见[多用户改造计划](development/multiuser-plan.md)。
+    本项目目前是 alpha 阶段的内部自用工具，面向几人到十几人的小团队、单机部署；登录、三级角色、用户管理与按用户的销售标记已就位，接口、数据格式与配置在 0.x 阶段可能变化。账号与权限规则见[账号与权限](usage/auth.md)。
 
 ## 项目背景
 
@@ -51,4 +51,4 @@
 
 建虚拟环境、装依赖、在「模型配置」里添加 Provider、启动服务，步骤都在[快速开始](usage/quickstart.md)里，照着复制即可。
 
-第一次使用建议按这个顺序读：[快速开始](usage/quickstart.md) → [模块](usage/modules.md) → [WebUI 概览](usage/webui.md) → [名片归档](usage/webui-archive.md) → [数据视图](usage/webui-data-view.md) → [模型配置](usage/webui-models.md) → [数据格式](reference/data-format.md)。想了解实现再看[架构与数据流](development/architecture.md)。
+第一次使用建议按这个顺序读：[快速开始](usage/quickstart.md) → [模块](usage/modules.md) → [账号与权限](usage/auth.md) → [WebUI 概览](usage/webui.md) → [名片归档](usage/webui-archive.md) → [数据视图](usage/webui-data-view.md) → [模型配置](usage/webui-models.md) → [用户管理](usage/webui-users.md) → [应用配置](usage/webui-settings.md) → [数据格式](reference/data-format.md)。想了解实现再看[架构与数据流](development/architecture.md)。

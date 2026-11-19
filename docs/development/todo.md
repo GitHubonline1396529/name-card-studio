@@ -4,7 +4,7 @@
 
 ## 进行中
 
-多用户网页服务改造：设计与决策已定稿，按[多用户改造计划](multiuser-plan.md)分阶段实施。每阶段在短分支上开发，squash 合并进 `main`，代码、文档与 `CHANGELOG.md` 同批提交，完成一项勾选一项。
+目前没有正在进行的事项。
 
 ## 待办
 
@@ -12,6 +12,10 @@
 |---|---|---|---|---|
 | P1 | 模型配置模块整改 | `web/models.js`、`src/providers/` | 界面与字段定稿，文档同步更新 | [模型配置](../usage/webui-models.md) |
 | P2 | 一张名片多家公司 | `src/storage/`、`src/export/`、`src/config.py` | `entry_index` 参与导出与 Excel 列，旧数据可兼容 | [数据格式](../reference/data-format.md) |
+| P2 | 卡片归属转移 | `src/storage/`、`src/web/routes/cards.py` | 离职账号的卡片可转给他人，权限与归属同步更新 | [用户管理](../usage/webui-users.md) |
+| P2 | 审计日志与只读审计页面 | `src/auth/`、`src/web/routes/` | 关键操作可追溯，审计页只读且仅管理员可见 | [账号与权限](../usage/auth.md) |
+| P2 | 服务端筛选与分页 | `src/web/routes/cards.py`、`web/data-view.js` | 筛选与分页由服务端完成，浏览器不再一次加载全部卡片 | [数据视图](../usage/webui-data-view.md) |
+| P2 | 退出所有设备与记住我 | `src/auth/`、`web/login.js` | 用户可主动结束其他会话，可选延长登录 | [账号与权限](../usage/auth.md) |
 
 ## 维护约定
 
@@ -23,8 +27,8 @@
 
 ## 相关页面
 
-- [多用户改造计划](multiuser-plan.md)：多用户网页服务的决策、任务与验收标准。
 - [Git 与发布](git-workflow.md)：分支、提交、版本、发布与托管后的启用步骤。
+- [账号与权限](../usage/auth.md)：登录、角色与归属规则。
 - [关于开发文档](about-docs.md)：代码改动与文档的对应关系。
 - [文档工作流](docs-workflow.md)：新增页面、锚点规则与构建命令。
 - [编码规范](coding-conventions.md)：代码、文档与提交的规范条文。

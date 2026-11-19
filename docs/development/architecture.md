@@ -18,7 +18,7 @@
 | `src/export/` | Excel 样式、重复检测、行写入 |
 | `src/exporter.py` | Excel 导出入口 |
 | `src/web/` | FastAPI 应用、任务队列、路由与数据视图接口 |
-| `web/` | 前端静态文件，含归档、数据视图、模型配置与用户管理 |
+| `web/` | 前端静态文件，含登录页、归档、数据视图、模型配置、用户管理与应用配置 |
 
 依赖方向是 `web → services → pipeline/llm/storage → core`，`providers` 被 `llm`、`services` 与 `web` 共享。`pipeline` 与 `storage` 互不依赖，`core` 不依赖任何业务包。
 
@@ -71,6 +71,25 @@
 2. 保存时 `PUT /api/settings/app` 校验已知字段，再用 ruamel round-trip 写回运行时文件，注释、键顺序与未知键原样保留。
 3. 写盘成功后刷新进程内的 `APP_CONFIG`、`PROMPT_LANG`、`PREFERRED_LANGUAGE` 与 WebUI 绑定值；监听地址与端口在下次启动时生效。
 4. 提示词语言与字段语言偏好立即作用于新的识别任务，已有卡片仍需重新识别或「全部重跑」。
+
+## 认证与权限数据流
+
+1. `POST /api/auth/login` 校验登录名与密码，密码用 scrypt 校验；成功后写入 `data/auth.db` 的 session 表，浏览器只保存随机会话 token，数据库保存它的 SHA-256。
+2. 认证中间件统一处理所有请求：页面未登录跳转 `/login`，API 未登录返回 401 JSON；写请求校验 `X-CSRF-Token`。
+3. 路由使用 `require_user`、`require_admin`、`require_su` 依赖做授权。界面隐藏按钮只是体验，服务端始终复核角色。
+4. 微信标记、复核员与卡片上传者都从 session 取登录名，不接受请求体传入的归属。
+5. `GET /api/cards` 由展示层统一组装 `my_wechat_contact`、`wechat_mark_summary`、`can_delete`、`is_duplicate` 与 `duplicate_of`，前端不重复实现权限与汇总逻辑。
+6. 删除整卡与删除图片都经过 `core.ownership` 判断；重复卡由 `core.duplicates` 实时计算 canonical，删除后自动重算。
+7. 修改密码、重置密码、停用与软删除会删除该用户的全部 session，实现立即下线。
+8. 首次登录且 `must_change_password` 为真时，中间件只放行当前用户、改密与退出接口。
+
+## 设计取舍
+
+- **微信标记按用户、性质按卡片**：同一张名片由多名销售跟进时，各自的微信进度不同；客户性质是公司层面的判断，保持单值。
+- **重复关系实时计算**：canonical 不落盘，删除或新增卡片后自动重算，避免维护悬空引用与迁移。
+- **认证用 SQLite、卡片用 JSON**：认证需要唯一约束与会话表，卡片继续用 `meta.json` 便于备份、导出与手工修复。
+- **登录名作为存储键**：登录名不可修改，账号只软删除，保证 `wechat_marks`、`created_by` 与 `reviewer` 不会指向复用后的新用户。
+- **单进程运行**：任务表、批量占用、登录限流与 Provider 健康缓存都在内存里，多 worker 会分叉状态。
 
 ## 关键约束
 

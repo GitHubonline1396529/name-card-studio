@@ -61,7 +61,7 @@ python -m pip install -r requirements-dev.txt
 
 首次启动会在 `config/` 下生成 `app.yaml` 和 `providers.yaml`。打开 WebUI 的「模型配置」，添加云端 Provider 或启用本地 llama.cpp。
 
-也可以直接编辑 `config/providers.yaml`，字段说明见[Provider 配置](../reference/providers.md)。全局端口、提示词语言等设置见[全局配置](../reference/app-config.md)。
+也可以直接编辑 `config/providers.yaml`，字段说明见[Provider 配置](../reference/providers.md)。全局端口、提示词语言等设置见[全局配置](../reference/app-config.md)；管理员也可以在 WebUI 的「应用配置」里修改，操作见[应用配置](webui-settings.md)。
 
 从旧版本升级时，运行一次迁移脚本：
 

@@ -26,15 +26,18 @@ nav:
   - 使用:
       - 快速开始: usage/quickstart.md
       - 模块: usage/modules.md
+      - 账号与权限: usage/auth.md
       - WebUI:
           - 概览: usage/webui.md
           - 名片归档: usage/webui-archive.md
           - 数据视图: usage/webui-data-view.md
           - 模型配置: usage/webui-models.md
-      - 登录与用户: usage/auth.md
+          - 用户管理: usage/webui-users.md
+          - 应用配置: usage/webui-settings.md
       - 命令行: usage/cli.md
       - 部署与并发: usage/deployment.md
       - 常见问题: usage/troubleshooting.md
+  - 业务: business/index.md
   - 参考:
       - 数据格式: reference/data-format.md
       - 全局配置: reference/app-config.md
@@ -48,7 +51,6 @@ nav:
       - Docstring 示例: development/docstring-guide.md
       - 文档工作流: development/docs-workflow.md
       - 测试: development/testing.md
-      - 多用户改造计划: development/multiuser-plan.md
       - 待办: development/todo.md
   - 更新日志: changelog.md
 

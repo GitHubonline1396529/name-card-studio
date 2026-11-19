@@ -479,7 +479,8 @@ git config commit.template .gitmessage
 
 ### 阶段 5：公司采用前
 
-- [ ] 多用户登录、权限与审计，按[多用户改造计划](multiuser-plan.md)实施。
+- [x] 多用户登录与三级权限已于 `0.2.0a1` 落地，见[账号与权限](../usage/auth.md)。
+- [ ] 审计日志与只读审计页面。
 - [ ] 制定 `data/` 的备份、保留与恢复策略。
 - [ ] 完成 Windows 服务化部署、端口、防火墙、HTTPS 与反向代理。
 - [ ] 确认 Provider 密钥的主密钥备份与轮换方式。
@@ -528,7 +529,6 @@ git config commit.template .gitmessage
 | `docs/development/about-docs.md` | 增加 Git 流程与项目定位的文档对应关系 |
 | `docs/development/docs-workflow.md` | 登记本页与更新日志页；注明 snippet 例外 |
 | `docs/development/todo.md` | 把 Git 条目链接到本页 |
-| `docs/development/multiuser-plan.md` | 风险表中的 Git 前置条件链接到本页 |
 | `mkdocs.yml` | 登记本页与更新日志页；启用 `pymdownx.snippets` |
 | `pyproject.toml` | 版本改为 `0.1.0a1`；可选 commitizen 配置 |
 | `requirements-dev.txt` | 可选 `commitizen` 与 `pre-commit` |
@@ -549,4 +549,3 @@ git config commit.template .gitmessage
 - [关于开发文档](about-docs.md)：代码改动与文档的对应关系。
 - [文档工作流](docs-workflow.md)：新增页面、导航与构建检查。
 - [待办](todo.md)：当前未完成事项与维护约定。
-- [多用户改造计划](multiuser-plan.md)：公司采用前的认证、权限与审计改造。

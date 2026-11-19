@@ -52,9 +52,37 @@ v1 没有审计表与审计页面，只有账号、角色与归属检查。把�
 
 图片与二维码不会离开本机；只有 OCR 文本会发给已启用的云端 Provider。需要完全离线时，禁用云端 Provider 或让 `batch` 使用 `--no-llm`。
 
+## 升级与回滚
+
+从单用户版本升级、或从旧数据格式升级时，按下面的顺序操作。
+
+### 升级步骤
+
+1. 停止 WebUI，确认没有正在运行的批量识别或导出任务。
+2. 备份 `data/`，至少包含 `cards/`、`index.json` 与 `auth.db`；记下备份路径并确认可以解压。
+3. 运行 `python scripts/migrate_multiuser.py --dry-run`，核对将要迁移的卡片数量。
+4. 正式运行迁移。每张旧卡会补 `schema_version: 2` 与 `created_by`，旧微信状态写入 `wechat_marks`，已复核卡补 `reviewer`。
+5. 启动服务，用 `su` 登录，抽查旧微信状态、已复核卡与旧卡归属是否正确。
+6. 新版本稳定前保留备份；`auth.db` 与卡片库一起备份、一起恢复。
+
+具体命令见[命令行](cli.md#从单用户数据升级)。
+
+### 代码回滚
+
+1. 每次发布在 `main` 上对应一个可回退的提交，回滚使用 `git revert <sha>`。
+2. 回滚只影响代码，不改写卡片目录与 `auth.db`。
+3. 回滚到 `v0.1.0a1` 后，旧代码仍能读写 v2 卡片：`CardStore.save()` 会整体写回磁盘上的字典，不丢弃 `created_by`、`wechat_marks`、`reviewer` 与 `schema_version`。
+4. 有两处例外：回滚期间新建的卡片不带 `wechat_marks`，重新升级后需要补跑一次增量迁移；回滚期间产生的标记在旧版本界面不可见，升级后恢复。
+
+### 数据恢复
+
+1. `data/` 不进版本库，`git revert` 无法恢复卡片数据，必须依赖迁移前的备份。
+2. 恢复顺序：停止服务 → 把当前 `data/` 另存为现场 → 解压迁移前备份 → 校验 `index.json` 与卡片数量 → 启动服务。
+3. `auth.db` 与卡片库一起恢复；回滚到旧代码后该文件可以保留，旧版本不会读取它。
+
 ## 相关页面
 
-- [命令行](cli.md)：`serve` 参数与批量命令。
+- [命令行](cli.md)：`serve` 参数、批量命令与迁移脚本。
 - [全局配置](../reference/app-config.md)：监听地址、端口与会话参数。
-- [登录与用户](auth.md)：角色、密码重置与会话失效。
-- [多用户改造计划](../development/multiuser-plan.md)：阶段安排与回滚步骤。
+- [账号与权限](auth.md)：角色、密码重置与会话失效。
+- [数据格式](../reference/data-format.md)：`schema_version` 与 v2 字段。

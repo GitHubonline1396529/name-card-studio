@@ -12,7 +12,7 @@
 | `web.theme` | `auto` | 默认主题，可选 `light`、`dark` 或 `auto`；浏览器里手动切换后以本地选择为准 |
 | `prompts.language` | `zh` | 提示词目录名，对应 `config/prompts/<language>/` |
 | `extraction.preferred_language` | `zh` | 字段语言偏好，同一字段有中英文写法时优先输出该语言；留空跟随 `prompts.language` |
-| `auth.session_ttl_hours` | `12` | 登录有效期（小时），范围 1 到 720；过期后需要重新登录 |
+| `auth.session_ttl_hours` | `12` | 登录有效期 (小时)，范围 1 到 720；过期后需要重新登录 |
 | `auth.cookie_name` | `nco_session` | 浏览器保存 session 的 cookie 名称 |
 
 示例：
@@ -45,7 +45,7 @@ auth:
 
 ## WebUI 编辑
 
-管理员与 `su` 可以在侧边栏的「应用配置」页面修改上表中的全部字段。保存时直接写回 `config/app.yaml`，保留文件里的注释、键顺序与未知字段；只有四项已知配置会被校验：
+管理员与 `su` 可以在侧边栏的「应用配置」页面修改上表中的全部字段，操作步骤与生效时机见[应用配置](../usage/webui-settings.md)。保存时直接写回 `config/app.yaml`，保留文件里的注释、键顺序与未知字段；只有四项已知配置会被校验：
 
 - `web.port` 必须是 1 到 65535 的整数。
 - `web.theme` 只能是 `light`、`dark` 或 `auto`。
@@ -66,5 +66,6 @@ auth:
 ## 相关页面
 
 - [Provider 配置](providers.md)
+- [应用配置](../usage/webui-settings.md)
 - [快速开始](../usage/quickstart.md)
 - [模型配置](../usage/webui-models.md)

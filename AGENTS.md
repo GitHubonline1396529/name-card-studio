@@ -61,7 +61,6 @@
 | 主题 | 位置 |
 |---|---|
 | 关于开发文档 | `docs/development/about-docs.md` |
-| 多用户改造计划 | `docs/development/multiuser-plan.md` |
 | 架构与数据流 | `docs/development/architecture.md` |
 | 编码规范 | `docs/development/coding-conventions.md` |
 | Git 与发布 | `docs/development/git-workflow.md` |
@@ -76,11 +75,14 @@
 | CLI 用法 | `docs/usage/cli.md` |
 | 部署与并发 | `docs/usage/deployment.md` |
 | 模块 | `docs/usage/modules.md` |
+| 账号与权限 | `docs/usage/auth.md` |
 | WebUI 概览 | `docs/usage/webui.md` |
-| 登录与用户 | `docs/usage/auth.md` |
 | 名片归档 | `docs/usage/webui-archive.md` |
 | 数据视图 | `docs/usage/webui-data-view.md` |
 | 模型配置 | `docs/usage/webui-models.md` |
+| 用户管理 | `docs/usage/webui-users.md` |
+| 应用配置 | `docs/usage/webui-settings.md` |
+| 业务逻辑 | `docs/business/index.md` |
 | 常见问题 | `docs/usage/troubleshooting.md` |
 
 ## 常用命令

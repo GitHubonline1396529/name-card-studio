@@ -11,7 +11,7 @@ python main.py batch --provider local   # 用指定 Provider 跑这一批
 python main.py batch --no-export        # 只识别，不生成 Excel
 python main.py export                   # 只导出 Excel
 python main.py migrate                  # 把 input/ 里的旧照片导入卡片库
-python main.py user init-su             # 初始化管理员 su（首次启动前必须执行）
+python main.py user init-su             # 初始化管理员 su (首次启动前必须执行)
 python main.py user create alice        # 创建普通用户，首次登录需改密
 python main.py user create bob --role admin
 python main.py user list                # 查看所有用户
@@ -52,11 +52,10 @@ python scripts/migrate_multiuser.py            # 升级到 schema_version 2
 
 约定如下：
 
-1. 登录名创建后不可修改，是微信标记与卡片归属的稳定键；只允许小写字母、数字、下划线和短横线，以字母开头，2 到 32 位。
-2. 密码至少 8 位，命令行通过 `getpass` 交互输入，不接受命令行参数，避免进入历史记录。
-3. 通过 `user create` 与 `user reset-password` 设置的密码是一次性的，用户下次登录必须先改密。
-4. `su` 不能被禁用、删除或降级；管理员只能管理普通用户。
-5. 禁用账号、软删除账号与重置密码都会立即注销该用户的全部会话。
+- 登录名创建后不可修改，是微信标记与卡片归属的稳定键。
+- 密码至少 8 位；命令行通过 `getpass` 交互输入，不接受命令行参数。
+- 通过 `user create` 与 `user reset-password` 设置的密码是一次性的，用户下次登录必须先改密。
+- 角色边界、禁用与软删除后的会话行为见[账号与权限](auth.md#角色)。
 
 ## 从单用户数据升级
 
@@ -68,6 +67,8 @@ python scripts/migrate_multiuser.py
 ```
 
 真实运行前会把 `data/cards/` 与 `data/index.json` 复制到 `data/backups/multiuser-<时间>/`，加 `--no-backup` 可以跳过。迁移会给旧卡补 `schema_version: 2`、`created_by = "su"`，把旧微信状态写到 `wechat_marks["su"]`，已复核卡补 `reviewer = "su"`。脚本可以重复运行，已迁移的卡片不会再次修改；旧字段保留，便于回滚。
+
+升级前先停掉 WebUI 并备份 `data/`。代码回滚、数据恢复与回滚期间的兼容行为见[部署与并发](deployment.md#升级与回滚)。
 
 ## 从旧版 `.env` 迁移
 

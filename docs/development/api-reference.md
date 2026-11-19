@@ -20,7 +20,7 @@
 | `GET` | `/api/auth/me` | 返回当前用户、CSRF token 与会话过期时间 |
 | `POST` | `/api/auth/password` | 凭当前密码修改密码，成功后轮换会话 |
 
-除登录接口外，所有 `/api/*` 请求都需要有效的会话 cookie；页面请求未登录时会 302 到 `/login`，API 请求返回 401。所有改变状态的请求（`POST`、`PATCH`、`PUT`、`DELETE`）必须带 `X-CSRF-Token` 头，值与 `/api/auth/me` 返回的 `csrf_token` 一致，否则返回 403。首次登录且 `must_change_password` 为真时，只能访问 `/api/auth/me`、`/api/auth/password` 与 `/api/auth/logout`。
+除登录接口外，所有 `/api/*` 请求都需要有效的会话 cookie；页面请求未登录时会 302 到 `/login`，API 请求返回 401。所有改变状态的请求 (`POST`、`PATCH`、`PUT`、`DELETE`) 必须带 `X-CSRF-Token` 头，值与 `/api/auth/me` 返回的 `csrf_token` 一致，否则返回 403。首次登录且 `must_change_password` 为真时，只能访问 `/api/auth/me`、`/api/auth/password` 与 `/api/auth/logout`。
 
 ### 用户管理
 

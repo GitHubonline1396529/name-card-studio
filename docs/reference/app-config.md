@@ -12,6 +12,8 @@
 | `web.theme` | `auto` | 默认主题，可选 `light`、`dark` 或 `auto`；浏览器里手动切换后以本地选择为准 |
 | `prompts.language` | `zh` | 提示词目录名，对应 `config/prompts/<language>/` |
 | `extraction.preferred_language` | `zh` | 字段语言偏好，同一字段有中英文写法时优先输出该语言；留空跟随 `prompts.language` |
+| `auth.session_ttl_hours` | `12` | 登录有效期（小时），范围 1 到 720；过期后需要重新登录 |
+| `auth.cookie_name` | `nco_session` | 浏览器保存 session 的 cookie 名称 |
 
 示例：
 
@@ -27,7 +29,13 @@ prompts:
 
 extraction:
   preferred_language: zh
+
+auth:
+  session_ttl_hours: 12
+  cookie_name: nco_session
 ```
+
+`auth.session_ttl_hours` 在读取时会被限制在 1 到 720 之间，非法值回落到 12。`auth.cookie_name` 为空时回落到 `nco_session`。登录相关配置只在启动时读取，修改后需要重启服务。
 
 `extraction.preferred_language` 目前支持 `zh` 与 `en`。取值无法识别时会关闭字段语言校验，并在日志里提示一次。
 

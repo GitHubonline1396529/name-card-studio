@@ -14,3 +14,9 @@ extraction:
   # 字段语言偏好：同一字段有中英文写法时优先输出该语言。
   # 支持 zh / en；留空则跟随 prompts.language。
   preferred_language: zh
+
+auth:
+  # 登录有效期（小时），过期后需要重新登录。
+  session_ttl_hours: 12
+  # 浏览器里保存 session 的 cookie 名称。
+  cookie_name: nco_session

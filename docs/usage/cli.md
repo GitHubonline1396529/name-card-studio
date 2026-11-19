@@ -11,6 +11,11 @@ python main.py batch --provider local   # 用指定 Provider 跑这一批
 python main.py batch --no-export        # 只识别，不生成 Excel
 python main.py export                   # 只导出 Excel
 python main.py migrate                  # 把 input/ 里的旧照片导入卡片库
+python main.py user init-su             # 初始化管理员 su（首次启动前必须执行）
+python main.py user create alice        # 创建普通用户，首次登录需改密
+python main.py user create bob --role admin
+python main.py user list                # 查看所有用户
+python main.py user reset-password bob  # 重置密码并强制下次改密
 ```
 
 `batch` 默认只处理 `ocr_done`、`stale`、`failed`、`ocr_pending`、`ocr_failed` 的卡，已 `done` 的直接复用。`collecting` 即待补图的卡会跳过，并在结尾提示数量；已复核的卡同样跳过，也会单独提示。
@@ -21,7 +26,7 @@ python main.py migrate                  # 把 input/ 里的旧照片导入卡片
 
 | 参数 | 说明 |
 |---|---|
-| `serve --host 0.0.0.0` | 允许局域网访问；当前没有鉴权，请确认网络可信 |
+| `serve --host 0.0.0.0` | 允许局域网访问；登录凭据会经过该网络，请确认已启用 HTTPS 或只在内网使用 |
 | `serve --no-open` | 启动后不自动打开浏览器 |
 | `batch --provider ID` | 指定 Provider；省略时按 `config/providers.yaml` 的优先级选择 |
 | `batch --llm ID` | 旧别名，仍可用；`off` 表示只用规则 |
@@ -29,6 +34,25 @@ python main.py migrate                  # 把 input/ 里的旧照片导入卡片
 | `batch --force` | 忽略已有结果，未复核卡全部重跑 |
 | `export -o 路径` | 指定导出文件路径 |
 | `migrate -i 目录` | 指定旧照片目录，子目录按一张卡处理 |
+
+## 用户与登录
+
+账号存放在 `data/auth.db`，与卡片库一起备份。`serve` 启动前会检查 `su` 是否已初始化，未初始化直接拒绝启动并提示命令。
+
+| 命令 | 说明 |
+|---|---|
+| `user init-su` | 交互输入两次密码，创建唯一的超级管理员 `su`；重复执行会报错 |
+| `user create 登录名` | 创建普通用户；加 `--role admin` 创建管理员，加 `--display-name` 设置显示名 |
+| `user list` | 列出用户名、角色、启用状态与是否需要首次改密 |
+| `user reset-password 登录名` | 重置密码，并注销该用户全部会话 |
+
+约定如下：
+
+1. 登录名创建后不可修改，是微信标记与卡片归属的稳定键；只允许小写字母、数字、下划线和短横线，以字母开头，2 到 32 位。
+2. 密码至少 8 位，命令行通过 `getpass` 交互输入，不接受命令行参数，避免进入历史记录。
+3. 通过 `user create` 与 `user reset-password` 设置的密码是一次性的，用户下次登录必须先改密。
+4. `su` 不能被禁用、删除或降级；管理员只能管理普通用户。
+5. 禁用账号、软删除账号与重置密码都会立即注销该用户的全部会话。
 
 ## 从旧版 `.env` 迁移
 

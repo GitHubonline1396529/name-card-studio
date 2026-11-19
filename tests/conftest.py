@@ -87,6 +87,7 @@ def isolated_config(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "TRASH_DIR", data_dir / "trash")
     monkeypatch.setattr(config, "TMP_DIR", data_dir / "tmp")
     monkeypatch.setattr(config, "INDEX_PATH", data_dir / "index.json")
+    monkeypatch.setattr(config, "AUTH_DB_PATH", data_dir / "auth.db")
     monkeypatch.setattr(config, "OUTPUT_DIR", output_dir)
     monkeypatch.setattr(config, "OCR_RAW_DIR", output_dir / "ocr_raw")
     monkeypatch.setattr(config, "ARCHIVE_DIR", output_dir / "archive")

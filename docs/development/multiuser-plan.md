@@ -343,10 +343,10 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 
 ### 阶段 1：认证底座
 
-- [ ] 新建 `src/auth/`，实现用户表、会话表与 scrypt 密码哈希。
-- [ ] 在 `src/config.py` 增加 `AUTH_DB_PATH` 与 `auth` 配置项。
-- [ ] 实现 `user init-su`、`user list`、`user reset-password` 命令行。
-- [ ] `serve` 启动时检查 `su` 是否已初始化，未初始化直接拒绝启动。
+- [x] 新建 `src/auth/`，实现用户表、会话表与 scrypt 密码哈希。
+- [x] 在 `src/config.py` 增加 `AUTH_DB_PATH` 与 `auth` 配置项。
+- [x] 实现 `user init-su`、`user list`、`user reset-password` 命令行。
+- [x] `serve` 启动时检查 `su` 是否已初始化，未初始化直接拒绝启动。
 - [ ] 实现 `require_user`、`require_admin`、`require_su` 依赖。
 - [ ] 实现 `/api/auth/login`、`/api/auth/logout`、`/api/auth/me`、`/api/auth/password`。
 - [ ] 新增 `/login` 页面，前端 `api()` 支持 401 跳转与 CSRF 头。

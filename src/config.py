@@ -88,6 +88,19 @@ class ExtractionConfig:
 
 
 @dataclass(frozen=True)
+class AuthConfig:
+    """Login and session settings.
+
+    Attributes:
+        session_ttl_hours: Lifetime of a server-side session in hours.
+        cookie_name: Name of the session cookie set by the WebUI.
+    """
+
+    session_ttl_hours: int = 12
+    cookie_name: str = "nco_session"
+
+
+@dataclass(frozen=True)
 class AppConfig:
     """Global application configuration loaded from `config/app.yaml`.
 
@@ -95,11 +108,13 @@ class AppConfig:
         web: WebUI settings.
         prompts: Prompt resource settings.
         extraction: Semantic field extraction settings.
+        auth: Login and session settings.
     """
 
     web: WebConfig = WebConfig()
     prompts: PromptConfig = PromptConfig()
     extraction: ExtractionConfig = ExtractionConfig()
+    auth: AuthConfig = AuthConfig()
 
     def effective_language(self) -> str:
         """Return the field language used for prompts and review checks.
@@ -153,10 +168,12 @@ def load_app_config(path: Path | None = None) -> AppConfig:
         web = data.get("web") or {}
         prompts = data.get("prompts") or {}
         extraction = data.get("extraction") or {}
+        auth = data.get("auth") or {}
         if (
             not isinstance(web, dict)
             or not isinstance(prompts, dict)
             or not isinstance(extraction, dict)
+            or not isinstance(auth, dict)
         ):
             continue
         try:
@@ -175,6 +192,12 @@ def load_app_config(path: Path | None = None) -> AppConfig:
         theme = str(web.get("theme") or "auto").strip().lower()
         if theme not in WEB_THEMES:
             theme = "auto"
+        try:
+            session_ttl = int(auth.get("session_ttl_hours", 12))
+        except (TypeError, ValueError):
+            session_ttl = 12
+        session_ttl = min(max(session_ttl, 1), 720)
+        cookie_name = str(auth.get("cookie_name") or "nco_session").strip()
         return AppConfig(
             web=WebConfig(
                 host=str(web.get("host") or "127.0.0.1"),
@@ -193,6 +216,10 @@ def load_app_config(path: Path | None = None) -> AppConfig:
                 )
                 .strip()
                 .lower()
+            ),
+            auth=AuthConfig(
+                session_ttl_hours=session_ttl,
+                cookie_name=cookie_name or "nco_session",
             ),
         )
     return DEFAULT_APP_CONFIG
@@ -217,6 +244,8 @@ TRASH_DIR = DATA_DIR / "trash"
 TMP_DIR = DATA_DIR / "tmp"
 ARCHIVE_DIR = OUTPUT_DIR / "archive"
 INDEX_PATH = DATA_DIR / "index.json"
+# 登录用户与 session；不进版本库，随 data/ 一起备份
+AUTH_DB_PATH = DATA_DIR / "auth.db"
 
 SUPPORTED_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 IMAGE_FORMAT_EXT = {

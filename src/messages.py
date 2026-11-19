@@ -113,6 +113,35 @@ LOCAL_SERVER_EXITED = "llama-server 启动后立即退出。日志：{path}\n{ta
 LOCAL_SERVER_TIMEOUT = (
     "等待本地模型就绪超时（{seconds:.0f}s）。日志：{path}\n{tail}"
 )
+AUTH_SU_NOT_INITIALIZED = (
+    "还没有初始化管理员 su，请先运行：python main.py user init-su"
+)
+AUTH_SU_EXISTS = "su 已存在，不能重复初始化"
+AUTH_USERNAME_INVALID = (
+    "用户名只能使用小写字母、数字、下划线和短横线，以字母开头，2 到 32 位"
+)
+AUTH_USERNAME_TAKEN = "用户名已存在：{username}"
+AUTH_USER_NOT_FOUND = "用户不存在"
+AUTH_DISPLAY_NAME_TOO_LONG = "显示名不能超过 {length} 个字符"
+AUTH_PASSWORD_TOO_SHORT = "密码至少 {length} 位"
+AUTH_PASSWORD_TOO_LONG = "密码不能超过 {length} 位"
+AUTH_PASSWORD_EMPTY = "密码不能为空"
+AUTH_PASSWORD_MISMATCH = "两次输入的密码不一致"
+AUTH_ROLE_INVALID = "角色不合法：{role}"
+AUTH_CREDENTIALS_INVALID = "用户名或密码错误"
+AUTH_CURRENT_PASSWORD_INVALID = "当前密码不正确"
+AUTH_USER_DISABLED = "账号已被禁用，请联系管理员"
+AUTH_SU_PROTECTED = "su 不能被禁用、删除或降级"
+AUTH_SESSION_INVALID = "登录已失效，请重新登录"
+AUTH_FORBIDDEN = "没有权限执行这个操作"
+AUTH_USER_CREATED = "已创建用户 {username}，首次登录需要修改密码"
+AUTH_USER_ROLE_CHANGED = "已把 {username} 的角色改为 {role}"
+AUTH_PASSWORD_RESET = "已重置 {username} 的密码，下次登录需要修改"
+AUTH_PASSWORD_CHANGED = "密码已修改"
+AUTH_SU_READY = "su 已初始化，现在可以启动服务"
+AUTH_USERS_EMPTY = "还没有任何用户"
+ROLE_LABELS = {"su": "超级管理员", "admin": "管理员", "user": "普通用户"}
+
 LOCAL_SERVER_NOT_LOCAL = "这个 Provider 不是本地 llama.cpp。"
 LOCAL_SERVER_ALREADY_RUNNING = "本地服务已经在运行。"
 LOCAL_SERVER_BUSY = "批量任务正在使用这个本地服务，暂时不能停止。"

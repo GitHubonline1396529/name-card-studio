@@ -107,6 +107,24 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ::: src.config.ensure_dirs
 
+### 认证
+
+`src.auth` 负责账号、密码哈希、服务端会话与角色判断。账号保存在 SQLite 的 `data/auth.db`，卡片数据仍只存 `meta.json`。
+
+::: src.auth.store.AuthStore
+
+::: src.auth.store.User
+
+::: src.auth.store.SessionInfo
+
+::: src.auth.passwords.hash_password
+
+::: src.auth.passwords.verify_password
+
+::: src.auth.permissions.can_manage_target
+
+::: src.auth.permissions.can_access_settings
+
 ### Provider
 
 `src.providers` 负责 `config/providers.yaml`、API Key 加密、优先级选择与厂商模板。

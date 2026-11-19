@@ -10,7 +10,8 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from . import config
+from . import config, messages
+from .auth.errors import AuthError
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -30,6 +31,9 @@ def build_parser() -> argparse.ArgumentParser:
             "  python main.py batch --force      忽略已有结果，全部重跑 LLM\n"
             "  python main.py export             只把现有结果导出成 Excel\n"
             "  python main.py migrate            把 input/ 旧照片导入卡片库\n"
+            "  python main.py user init-su       初始化管理员 su 的密码\n"
+            "  python main.py user create alice  创建普通用户\n"
+            "  python main.py user list          查看所有用户\n"
         ),
     )
     sub = parser.add_subparsers(dest="command")
@@ -94,6 +98,22 @@ def build_parser() -> argparse.ArgumentParser:
         "-v", "--verbose", action="store_true", help="输出调试日志"
     )
 
+    user = sub.add_parser("user", help="管理登录用户")
+    user_sub = user.add_subparsers(dest="user_command")
+    user_sub.add_parser("init-su", help="初始化管理员 su 的密码")
+    create = user_sub.add_parser("create", help="创建用户")
+    create.add_argument("username", help="登录名，创建后不能修改")
+    create.add_argument(
+        "--role",
+        choices=("user", "admin"),
+        default="user",
+        help="角色（默认普通用户）",
+    )
+    create.add_argument("--display-name", default="", help="显示名")
+    user_sub.add_parser("list", help="列出所有用户")
+    reset = user_sub.add_parser("reset-password", help="重置某个用户的密码")
+    reset.add_argument("username", help="登录名")
+
     return parser
 
 
@@ -111,13 +131,17 @@ def cmd_serve(args: argparse.Namespace) -> int:
     """Start the FastAPI WebUI with uvicorn."""
     import uvicorn
 
+    from .auth.store import AuthStore
     from .web import create_app
 
+    if not AuthStore().has_su():
+        print(messages.AUTH_SU_NOT_INITIALIZED)
+        return 2
     host = args.host
     if host not in {"127.0.0.1", "localhost"}:
         print(
-            f"⚠ 监听 {host}：局域网内任何人都能访问，"
-            "当前没有鉴权，请确认网络可信。"
+            f"监听 {host}：登录凭据会经过该网络，"
+            "请确认已启用 HTTPS 或只在内网使用。"
         )
     url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{args.port}/"
     print(f"名片归档 WebUI：{url}")
@@ -226,6 +250,86 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     return 0 if not stats["failed"] else 1
 
 
+def _prompt_password(confirm: bool = True) -> str:
+    """Read a password from the terminal, optionally asking twice.
+
+    Args:
+        confirm: Whether to ask for the password again and compare.
+
+    Returns:
+        The confirmed plain-text password.
+
+    Raises:
+        RuntimeError: If the password is empty or the two inputs differ.
+    """
+    from getpass import getpass
+
+    first = getpass("密码：")
+    if not first:
+        raise RuntimeError(messages.AUTH_PASSWORD_EMPTY)
+    if confirm and first != getpass("再输一次："):
+        raise RuntimeError(messages.AUTH_PASSWORD_MISMATCH)
+    return first
+
+
+def cmd_user(args: argparse.Namespace) -> int:
+    """Create accounts and manage passwords from the command line."""
+    from .auth.store import AuthStore
+
+    action = args.user_command
+    if not action:
+        print("用法：python main.py user {init-su|create|list|reset-password}")
+        return 2
+    store = AuthStore()
+
+    if action == "init-su":
+        if store.has_su():
+            print(messages.AUTH_SU_EXISTS)
+            return 1
+        store.create_user(
+            "su",
+            _prompt_password(),
+            role="su",
+            must_change_password=False,
+        )
+        print(messages.AUTH_SU_READY)
+        return 0
+
+    if action == "create":
+        user = store.create_user(
+            args.username,
+            _prompt_password(),
+            role=args.role,
+            display_name=args.display_name,
+            must_change_password=True,
+        )
+        print(messages.AUTH_USER_CREATED.format(username=user.username))
+        return 0
+
+    if action == "list":
+        users = store.list_users()
+        if not users:
+            print(messages.AUTH_USERS_EMPTY)
+            return 0
+        for user in users:
+            role = messages.ROLE_LABELS.get(user.role, user.role)
+            state = "启用" if user.is_active else "禁用"
+            change = "需要" if user.must_change_password else "否"
+            print(
+                f"{user.username}\t{role}\t{state}\t"
+                f"首次改密：{change}\t{user.created_at}"
+            )
+        return 0
+
+    if action == "reset-password":
+        user = store.get_user_by_username(args.username)
+        store.set_password(user.id, _prompt_password(), must_change=True)
+        print(messages.AUTH_PASSWORD_RESET.format(username=user.username))
+        return 0
+
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse arguments and dispatch to the matching command."""
     for stream in (sys.stdout, sys.stderr):
@@ -246,10 +350,11 @@ def main(argv: list[str] | None = None) -> int:
         "batch": cmd_batch,
         "export": cmd_export,
         "migrate": cmd_migrate,
+        "user": cmd_user,
     }
     try:
         return handlers[args.command](args)
-    except RuntimeError as exc:
+    except (RuntimeError, AuthError) as exc:
         print(f"错误：{exc}")
         return 2
     except KeyboardInterrupt:

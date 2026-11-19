@@ -442,14 +442,16 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 - [x] 文档补充单 worker、Caddy 反向代理与公网风险。
 - [x] 更新架构、数据格式、配置、CLI、WebUI、测试与 API 文档。
 - [x] 运行 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`。
-- [ ] 装了 commitizen 时运行 `cz check --rev-range HEAD~1..HEAD`，未安装不阻塞。
-- [ ] 按发布流程发 `0.2.0a1`：收口 `Unreleased`、递增 `pyproject.toml`、提交 `chore(release): 0.2.0a1`、打 annotated tag。
+- [x] 装了 commitizen 时运行 `cz check --rev-range HEAD~1..HEAD`，未安装不阻塞。
+- [x] 按发布流程发 `0.2.0a1`：收口 `Unreleased`、递增 `pyproject.toml`、提交 `chore(release): 0.2.0a1`、打 annotated tag。
 
 分支：`chore/hardening`，合并后按发布流程在 `main` 上发版。
 
 验收标准：四项检查全部通过；文档与实现一致；回滚步骤可用；`0.2.0a1` 标签指向通过检查的提交。
 
 阶段 6 记录 (2026-11-19)：任务表新增 `owner`，单卡 OCR、批量识别与导出都会记录发起人；任务轮询只允许发起人与管理员，其他账号返回 404。批量与导出仍共用一个占用槽位，第二个请求返回 400。新增[部署与并发](../usage/deployment.md)，说明单 worker、局域网、Caddy HTTPS 与公网风险；架构、API、CLI、WebUI、测试与 `AGENTS.md` 同步更新。任务线程与新增测试通过四项检查后提交。
+
+发版记录 (2026-11-19)：`0.2.0a1` 收口 `Unreleased`，四阶段与加固改动合入 `main`，打 annotated tag `v0.2.0a1`。后续问题按补丁号递增，数据格式仍由 `schema_version` 单独管理。
 
 ## 验收标准
 

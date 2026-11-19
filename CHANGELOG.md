@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.2.0a1] - 2026-11-19
+
 ### Added
 
 - 增加命令行账号管理：`user init-su`、`user create`、`user list` 与 `user reset-password`。

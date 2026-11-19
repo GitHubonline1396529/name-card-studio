@@ -22,6 +22,19 @@
 
 除登录接口外，所有 `/api/*` 请求都需要有效的会话 cookie；页面请求未登录时会 302 到 `/login`，API 请求返回 401。所有改变状态的请求（`POST`、`PATCH`、`PUT`、`DELETE`）必须带 `X-CSRF-Token` 头，值与 `/api/auth/me` 返回的 `csrf_token` 一致，否则返回 403。首次登录且 `must_change_password` 为真时，只能访问 `/api/auth/me`、`/api/auth/password` 与 `/api/auth/logout`。
 
+### 用户管理
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| `GET` | `/api/users` | admin、su | 账号列表，含角色、启用状态与最近登录时间 |
+| `POST` | `/api/users` | admin、su | 创建账号并返回一次性密码；只有 su 能指定 `role=admin` |
+| `PATCH` | `/api/users/{id}` | admin、su | 修改 `display_name` 或 `is_active`，管理员只能操作普通用户 |
+| `DELETE` | `/api/users/{id}` | admin、su | 软删除，效果是停用且登录名不能复用 |
+| `POST` | `/api/users/{id}/reset-password` | admin、su | 生成新的一次性密码并注销该用户全部会话 |
+| `POST` | `/api/users/{id}/role` | su | 在 `user` 与 `admin` 之间切换，`su` 自身受保护 |
+
+创建与重置接口返回的 `temporary_password` 只出现一次，对应账号会被标记 `must_change_password`。管理员不能操作其他管理员，`su` 不能被禁用、删除或降级。
+
 ### 卡片
 
 | 方法 | 路径 | 说明 |

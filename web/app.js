@@ -9,6 +9,7 @@ import {
   refreshProviderSelect,
 } from "./models.js";
 import { initTheme } from "./theme.js";
+import { initUsersView, refreshUsersView } from "./users.js";
 
 const state = {
   cards: [],
@@ -21,6 +22,7 @@ const state = {
 };
 
 const VIEWS = ["archive", "data", "models"];
+const MANAGER_ROLES = new Set(["su", "admin"]);
 const SIDEBAR_KEY = "name-card-ocr.sidebar-expanded";
 let activeView = "archive";
 
@@ -757,6 +759,7 @@ function showView(name, { updateHash = true } = {}) {
   $("#view-archive").classList.toggle("hidden", view !== "archive");
   $("#view-data").classList.toggle("hidden", view !== "data");
   $("#view-models").classList.toggle("hidden", view !== "models");
+  $("#view-users").classList.toggle("hidden", view !== "users");
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
@@ -767,6 +770,10 @@ function showView(name, { updateHash = true } = {}) {
   if (view === "models") {
     closeDetail();
     refreshModelsView();
+  }
+  if (view === "users") {
+    closeDetail();
+    refreshUsersView();
   }
   if (updateHash && location.hash !== `#${view}`) {
     history.replaceState(null, "", `#${view}`);
@@ -892,6 +899,15 @@ function bindAccount() {
     openPasswordDialog({ forced: true });
     return;
   }
+  const isManager = MANAGER_ROLES.has(me.user.role);
+  $("#nav-users").classList.toggle("hidden", !isManager);
+  if (isManager) {
+    VIEWS.push("users");
+    initUsersView({
+      isSu: me.user.role === "su",
+      currentUsername: me.user.username,
+    });
+  }
   let stats = {};
   try {
     stats = await api("/api/stats");
@@ -913,6 +929,10 @@ function bindAccount() {
     if (isWatching()) return;
     if (activeView === "models") {
       await refreshModelsView();
+      return;
+    }
+    if (activeView === "users") {
+      await refreshUsersView();
       return;
     }
     if (activeView === "data") {

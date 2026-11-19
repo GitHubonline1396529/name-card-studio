@@ -146,6 +146,8 @@ AUTH_PASSWORD_BODY_INVALID = "密码请求格式不正确"
 AUTH_CSRF_INVALID = "请求校验失败，请刷新页面后重试"
 AUTH_PASSWORD_CHANGE_REQUIRED = "首次登录需要先修改密码"
 AUTH_LOGGED_OUT = "已退出登录"
+AUTH_USER_BODY_INVALID = "用户信息请求格式不正确"
+AUTH_USER_DELETED = "已停用用户 {username}，历史数据保留"
 ROLE_LABELS = {"su": "超级管理员", "admin": "管理员", "user": "普通用户"}
 
 LOCAL_SERVER_NOT_LOCAL = "这个 Provider 不是本地 llama.cpp。"

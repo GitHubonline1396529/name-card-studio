@@ -17,7 +17,13 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import config, messages
-from ..auth import AuthError, AuthForbidden, AuthStore, AuthUnauthorized
+from ..auth import (
+    AuthError,
+    AuthForbidden,
+    AuthNotFound,
+    AuthStore,
+    AuthUnauthorized,
+)
 from ..core.errors import CardError, CardNotFound
 from ..core.status import STATUS_PROCESSING, STATUS_STALE
 from ..llm.local_server import LocalServerManager
@@ -39,6 +45,7 @@ from .routes import batch as batch_routes
 from .routes import cards as card_routes
 from .routes import pages as page_routes
 from .routes import providers as provider_routes
+from .routes import users as user_routes
 from .security import (
     PASSWORD_CHANGE_ALLOWED,
     SAFE_METHODS,
@@ -166,6 +173,10 @@ def _build_app() -> FastAPI:
     async def _forbidden(_: Request, exc: AuthForbidden):
         return JSONResponse({"detail": str(exc)}, status_code=403)
 
+    @app.exception_handler(AuthNotFound)
+    async def _auth_not_found(_: Request, exc: AuthNotFound):
+        return JSONResponse({"detail": str(exc)}, status_code=404)
+
     @app.exception_handler(AuthError)
     async def _auth_bad_request(_: Request, exc: AuthError):
         return JSONResponse({"detail": str(exc)}, status_code=400)
@@ -204,6 +215,7 @@ def _build_app() -> FastAPI:
     app.include_router(card_routes.build_router(ctx))
     app.include_router(batch_routes.build_router(ctx))
     app.include_router(provider_routes.build_router(ctx))
+    app.include_router(user_routes.build_router(ctx))
 
     if WEB_DIR.exists():
         app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")

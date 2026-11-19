@@ -31,6 +31,7 @@ nav:
           - 名片归档: usage/webui-archive.md
           - 数据视图: usage/webui-data-view.md
           - 模型配置: usage/webui-models.md
+      - 登录与用户: usage/auth.md
       - 命令行: usage/cli.md
       - 常见问题: usage/troubleshooting.md
   - 参考:

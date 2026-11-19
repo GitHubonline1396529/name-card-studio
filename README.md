@@ -130,6 +130,7 @@ python -m mkdocs serve
 | 快速开始 | [docs/usage/quickstart.md](docs/usage/quickstart.md) |
 | 模块 | [docs/usage/modules.md](docs/usage/modules.md) |
 | WebUI 概览 | [docs/usage/webui.md](docs/usage/webui.md) |
+| 登录与用户 | [docs/usage/auth.md](docs/usage/auth.md) |
 | 名片归档 | [docs/usage/webui-archive.md](docs/usage/webui-archive.md) |
 | 数据视图 | [docs/usage/webui-data-view.md](docs/usage/webui-data-view.md) |
 | 模型配置 | [docs/usage/webui-models.md](docs/usage/webui-models.md) |

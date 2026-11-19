@@ -76,6 +76,7 @@
 | CLI 用法 | `docs/usage/cli.md` |
 | 模块 | `docs/usage/modules.md` |
 | WebUI 概览 | `docs/usage/webui.md` |
+| 登录与用户 | `docs/usage/auth.md` |
 | 名片归档 | `docs/usage/webui-archive.md` |
 | 数据视图 | `docs/usage/webui-data-view.md` |
 | 模型配置 | `docs/usage/webui-models.md` |

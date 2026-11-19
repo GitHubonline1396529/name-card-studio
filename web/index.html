@@ -68,6 +68,12 @@
       <path d="M2 9h2" /><path d="M2 15h2" />
       <path d="M20 9h2" /><path d="M20 15h2" />
     </symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </symbol>
     <symbol id="icon-monitor" viewBox="0 0 24 24">
       <rect width="20" height="14" x="2" y="3" rx="2" />
       <line x1="8" x2="16" y1="21" y2="21" />
@@ -111,6 +117,10 @@
         <button class="nav-item" data-view="models" aria-label="模型配置" title="模型配置">
           <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-cpu"></use></svg></span>
           <span class="nav-label">模型配置</span>
+        </button>
+        <button id="nav-users" class="nav-item hidden" data-view="users" aria-label="用户管理" title="用户管理">
+          <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"></use></svg></span>
+          <span class="nav-label">用户管理</span>
         </button>
       </nav>
       <div class="sidebar-foot">
@@ -232,6 +242,24 @@
           </section>
         </main>
       </section>
+
+      <section id="view-users" class="view users-view hidden">
+        <header class="topbar">
+          <div class="topbar-main">
+            <div class="view-title">
+              <h1>用户管理</h1>
+              <p>管理员只能管理普通用户；只有 su 能任命管理员与修改角色</p>
+            </div>
+            <div class="actions">
+              <button id="btn-user-new" class="btn primary">新建用户</button>
+              <button id="btn-user-refresh" class="btn ghost">刷新</button>
+            </div>
+          </div>
+        </header>
+        <main class="users-main">
+          <div id="user-list" class="user-list"></div>
+        </main>
+      </section>
     </div>
   </div>
 
@@ -291,6 +319,63 @@
         </footer>
       </div>
     </form>
+  </div>
+
+  <div id="user-dialog" class="modal hidden" aria-hidden="true">
+    <form id="user-form" class="modal-card user-modal" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title">
+      <header class="modal-head">
+        <div>
+          <h2 id="user-dialog-title">新建用户</h2>
+          <p class="muted">保存后会生成一次性密码，请转交给本人。</p>
+        </div>
+        <button id="user-dialog-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
+      </header>
+      <div class="user-form-body">
+        <label class="form-field">
+          <span>登录名</span>
+          <input id="user-username" autocomplete="off" required>
+        </label>
+        <label class="form-field">
+          <span>显示名（可选）</span>
+          <input id="user-display" autocomplete="off">
+        </label>
+        <label class="form-field hidden" id="user-role-field">
+          <span>角色</span>
+          <select id="user-role">
+            <option value="user">普通用户</option>
+            <option value="admin">管理员</option>
+          </select>
+        </label>
+        <p class="form-note">登录名只能使用小写字母、数字、下划线与短横线，以字母开头，2 到 32 位，创建后不能修改。</p>
+        <div id="user-error" class="form-error hidden"></div>
+        <footer class="modal-actions">
+          <button type="button" id="user-cancel" class="btn">取消</button>
+          <button type="submit" class="btn primary">创建</button>
+        </footer>
+      </div>
+    </form>
+  </div>
+
+  <div id="temp-dialog" class="modal hidden" aria-hidden="true">
+    <div class="modal-card user-modal" role="dialog" aria-modal="true" aria-labelledby="temp-dialog-title">
+      <header class="modal-head">
+        <div>
+          <h2 id="temp-dialog-title">一次性密码</h2>
+          <p class="muted" id="temp-dialog-note"></p>
+        </div>
+        <button id="temp-dialog-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
+      </header>
+      <div class="user-form-body">
+        <div class="temp-password-row">
+          <input id="temp-password" readonly>
+          <button id="temp-copy" class="btn" type="button">复制</button>
+        </div>
+        <p class="form-note">密码只显示这一次。对方首次登录后必须先改成自己的密码。</p>
+        <footer class="modal-actions">
+          <button id="temp-done" class="btn primary" type="button">知道了</button>
+        </footer>
+      </div>
+    </div>
   </div>
 
   <aside id="detail" class="detail hidden" aria-hidden="true">

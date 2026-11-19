@@ -29,7 +29,10 @@ def public_user(user: User) -> dict:
         "label": user.label,
         "role": user.role,
         "role_label": messages.ROLE_LABELS.get(user.role, user.role),
+        "is_active": user.is_active,
         "must_change_password": user.must_change_password,
+        "created_at": user.created_at,
+        "last_login_at": user.last_login_at,
     }
 
 

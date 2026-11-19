@@ -322,13 +322,24 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 
 ### 阶段 0：准备与基线
 
-- [ ] 完整备份 `data/` 与 `input/`，记录备份路径、压缩文件名与恢复步骤。
-- [ ] 记录四项检查结果（`ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`），与 `git-workflow.md` 的基线表互相参照。
-- [ ] 确认 `main` 干净，`git ls-files` 不含 `data/`、真实照片与运行时配置。
+- [x] 完整备份 `data/` 与 `input/`，记录备份路径、压缩文件名与恢复步骤。
+- [x] 记录四项检查结果（`ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`），与 `git-workflow.md` 的基线表互相参照。
+- [x] 确认 `main` 干净，`git ls-files` 不含 `data/`、真实照片与运行时配置。
 - [ ] 确认代码归属与提交身份，避免托管前混用公司邮箱与个人邮箱。
-- [ ] 在 `git-workflow.md` 的 scope 建议列表中补充 `auth` 与 `settings`。
+- [x] 在 `git-workflow.md` 的 scope 建议列表中补充 `auth` 与 `settings`。
 
-验收标准：数据有可恢复备份；四项检查结果有记录；`main` 干净且敏感路径审计通过。
+阶段 0 记录 (2026-11-19)：
+
+| 项目 | 结果 |
+|---|---|
+| 备份 | 与项目同级的 `name_card_ocr-backups/2026-11-19-phase0/`，`data.zip` 219.1 MB、`input.zip` 22.7 MB |
+| 格式 | `ruff format --check` 通过，109 个文件 |
+| Lint | `ruff check` 输出 `All checks passed!` |
+| 测试 | `pytest` 152 passed、1 deselected |
+| 文档 | `mkdocs build --strict` 通过 |
+| 仓库 | `main` 干净；`git ls-files` 不含 `data/`、`models/`、`site/`、真实照片与运行时配置，仅保留 `input/.gitkeep` 占位；`git check-ignore` 对上述路径均命中 |
+
+验收标准：数据有可恢复备份；四项检查结果有记录；`main` 干净且敏感路径审计通过。代码归属仍待确认，但不阻塞本地开发。
 
 ### 阶段 1：认证底座
 

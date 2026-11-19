@@ -82,7 +82,7 @@ type(scope): short description
 | `style` | 仅格式调整，不改变逻辑 |
 | `revert` | 回滚某次提交 |
 
-`scope` 建议限定在项目模块内：`web`、`api`、`storage`、`pipeline`、`llm`、`providers`、`export`、`cli`、`config`、`docs`、`deps`、`tests`、`repo`。跨模块改动可以不写 scope。
+`scope` 建议限定在项目模块内：`web`、`api`、`auth`、`storage`、`pipeline`、`llm`、`providers`、`export`、`cli`、`config`、`settings`、`docs`、`deps`、`tests`、`repo`。跨模块改动可以不写 scope。
 
 ### 正文
 

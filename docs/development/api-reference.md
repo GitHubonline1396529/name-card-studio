@@ -51,8 +51,8 @@
 | `DELETE` | `/api/cards/{card_id}` | 删除卡片，移入 `data/trash/` |
 | `POST` | `/api/cards/{card_id}/images` | 给已有卡片补图 |
 | `DELETE` | `/api/cards/{card_id}/images/{sha}` | 删除单张图片 |
-| `POST` | `/api/cards/{card_id}/ocr` | 对单张卡触发 OCR |
-| `POST` | `/api/cards/{card_id}/reprocess` | 重新识别 OCR 文字 |
+| `POST` | `/api/cards/{card_id}/ocr` | 对单张卡触发 OCR 与字段抽取 |
+| `POST` | `/api/cards/{card_id}/reprocess` | 强制重识别 OCR 文字并重新抽取字段 |
 | `GET` | `/api/cards/{card_id}/thumb/{sha}` | 缩略图，JPEG 且可缓存 |
 | `GET` | `/api/cards/{card_id}/image/{sha}` | 原图 |
 
@@ -65,6 +65,8 @@
 `PATCH /api/cards/{card_id}/fields` 接受 `{"entries": [{"name": "张伟", "company": "..."}]}`。每项只需带要修改的字段，数组长度必须与现有 `entries` 一致，只接受 `config.FIELDS` 中的字段。内部键 `entry_index`、`confidence` 与复核元数据会保留。已复核卡返回 400，更新成功后返回完整详情。
 
 `PATCH /api/cards/{card_id}/review` 接受 `{"reviewed": true}` 或 `{"reviewed": false}`。卡片没有 `entries` 时不能标记为已复核。标记已复核会记录当前用户为 `reviewer`，切回未复核会清空。已复核后，`needs_review` 与 `review_reasons` 在 API 中按空处理，原始原因仍保存在 `meta.json`；切回未复核后自动恢复。已复核卡的 `/ocr` 与 `/reprocess` 返回 400。
+
+`POST /api/cards/{card_id}/ocr` 与 `/reprocess` 都返回 `{"job": "<id>"}`，任务结果包含 `card_id`、最终 `status`、`llm`、`rules_only` 与 `ocr_saved`。两者都先完成 OCR 再抽取字段；`/reprocess` 会忽略 OCR 缓存重新识别图片，`/ocr` 优先复用缓存。OCR 文本在抽取开始前写入 `combined.txt`，字段抽取失败时不会丢失。body 可带 `{"provider": "<id>"}`，`auto` 或留空按优先级选择，`off` 只用规则抽取。
 
 二维码接口的 `entry_pos` 是 `entries` 数组下标，从 0 开始；`qr_pos` 是 `qr_wx` 按行拆分后的下标。下标越界或卡片没有二维码时返回 404。
 
@@ -80,7 +82,7 @@
 
 `/api/batch/extract` 的 `export` 默认 `true`，保持旧调用方的行为；WebUI 的「识别字段」传 `false`，只把字段写回 `meta.json`。已复核卡在普通批量与 `force=true` 下都会跳过，汇总里的 `skipped_reviewed` 记录跳过数量。
 
-批量与导出共用同一个占用槽位，已有任务运行时新请求返回 400。任务记录的 `owner` 是发起人的登录名；`GET /api/jobs/{job_id}` 只允许发起人或 `admin` / `su` 读取，其余账号得到 404，避免泄露任务是否存在。单卡片 OCR 任务也记录发起人。
+批量与导出共用同一个占用槽位，已有任务运行时新请求返回 400。任务记录的 `owner` 是发起人的登录名；`GET /api/jobs/{job_id}` 只允许发起人或 `admin` / `su` 读取，其余账号得到 404，避免泄露任务是否存在。单卡片的 OCR 与字段抽取任务也记录发起人。
 
 ### 模型配置
 

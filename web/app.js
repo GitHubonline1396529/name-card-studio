@@ -361,7 +361,7 @@ function renderDetail(card) {
         const heading = entries.length > 1 ? `<p class="entry-label">第 ${idx + 1} 条</p>` : "";
         return `${heading}<table class="table" data-entry-index="${idx}"><tbody>${rows}</tbody></table>`;
       }).join("")
-    : '<p class="muted">还没有识别字段。先点顶部“识别字段”，或补图后重新识别。</p>';
+    : '<p class="muted">还没有识别字段。点下方「识别文字与字段」开始识别。</p>';
 
   const reasons = !reviewed && (card.review_reasons || []).length
     ? `<ul class="reasons">${card.review_reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>`
@@ -421,7 +421,7 @@ function renderDetail(card) {
 
   const actions = [];
   if (images.length) {
-    const label = images.length < 2 ? "直接识别" : "重新识别";
+    const label = entries.length ? "重新识别" : "识别文字与字段";
     actions.push(`<button class="btn primary" data-act="ocr"${reviewed ? " disabled" : ""}>${label}</button>`);
     if (images.length < 2) actions.push(`<button class="btn" data-act="add">补图</button>`);
   }
@@ -458,14 +458,16 @@ function renderDetail(card) {
       if (act === "ocr") {
         if (card.reviewed) return;
         try {
-          const useReprocess = card.status !== "collecting";
-          const url = useReprocess
-            ? `/api/cards/${card.id}/reprocess`
-            : `/api/cards/${card.id}/ocr`;
-          const res = await api(url, { method: "POST" });
+          const res = await api(`/api/cards/${card.id}/reprocess`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ provider: selectedProvider() }),
+          });
           const result = await finishJob(res.job);
-          if (result?.status) {
-            toast(useReprocess ? "已重新识别文字，记得执行「识别字段」" : "文字识别完成", "ok");
+          if (result?.ocr_saved === false) {
+            toast("图片没有识别出文字，请换更清晰的照片", "err");
+          } else if (result) {
+            toast("已重新识别文字与字段", "ok");
           }
         } catch (err) {
           toast(`识别失败：${err.message}`, "err");

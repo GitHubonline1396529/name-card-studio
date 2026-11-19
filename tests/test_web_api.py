@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import io
+import time
 
 import numpy as np
 from PIL import Image
 
 from src.auth.store import AuthStore
 from src.pipeline import qr
+from src.services.card_service import CardService
 from src.storage.card_store import CardStore
 from webclient import make_web_client
 
@@ -343,6 +345,94 @@ def test_reprocess_rejects_reviewed_card(
     response = _make_client().post(f"/api/cards/{card_id}/reprocess")
 
     assert response.status_code == 400
+
+
+def _wait_job(client, job_id: str, timeout: float = 10.0) -> dict:
+    """Poll a background job until it finishes or the timeout expires."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["state"] in {"done", "error"}:
+            return job
+        time.sleep(0.02)
+    raise AssertionError(f"job {job_id} did not finish")
+
+
+def _stub_ocr(service, card_id: str, text: str) -> None:
+    """Replace OCR with a writer that only stores combined text."""
+    service.store.save_combined_text(card_id, text)
+    meta = service.store.get(card_id)
+    meta["status"] = "ocr_done"
+    meta["single_confirmed"] = True
+    service.store.save(meta)
+
+
+def test_reprocess_runs_ocr_and_extraction(
+    card_store: CardStore,
+    image_bytes: bytes,
+    sample_text: str,
+    monkeypatch,
+) -> None:
+    """The detail reprocess action refreshes OCR text and writes fields."""
+    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+    card_id = meta["id"]
+
+    def fake_ocr(self, cid, force=False, confirm_single=False):
+        _stub_ocr(self, cid, sample_text)
+        return self.store.get(cid)
+
+    monkeypatch.setattr(CardService, "run_ocr_for_card", fake_ocr)
+    monkeypatch.setattr(
+        CardService, "_ensure_llm", lambda self, provider: (None, "off")
+    )
+
+    client = _make_client()
+    response = client.post(f"/api/cards/{card_id}/reprocess")
+
+    assert response.status_code == 200
+    job = _wait_job(client, response.json()["job"])
+    assert job["state"] == "done", job
+    assert job["result"]["rules_only"] is True
+    assert job["result"]["ocr_saved"] is True
+
+    fresh = card_store.get(card_id)
+    assert fresh["status"] == "done"
+    assert fresh["entries"][0]["name"] == "张伟"
+    assert fresh["entries"][0]["mobile"] == "13800138000"
+
+
+def test_reprocess_keeps_ocr_text_when_extraction_fails(
+    card_store: CardStore,
+    image_bytes: bytes,
+    sample_text: str,
+    monkeypatch,
+) -> None:
+    """A failed field pass must not discard the OCR text."""
+    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+    card_id = meta["id"]
+
+    def fake_ocr(self, cid, force=False, confirm_single=False):
+        _stub_ocr(self, cid, sample_text)
+        return self.store.get(cid)
+
+    def boom(self, cid, extractor):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(CardService, "run_ocr_for_card", fake_ocr)
+    monkeypatch.setattr(
+        CardService, "_ensure_llm", lambda self, provider: (None, "off")
+    )
+    monkeypatch.setattr(CardService, "_extract_card", boom)
+
+    client = _make_client()
+    response = client.post(f"/api/cards/{card_id}/reprocess")
+
+    assert response.status_code == 200
+    job = _wait_job(client, response.json()["job"])
+    assert job["state"] == "error"
+    assert "boom" in job["error"]
+    assert card_store.load_combined_text(card_id) == sample_text
+    assert card_store.get(card_id)["status"] == "failed"
 
 
 def test_card_qr_returns_decodable_png(

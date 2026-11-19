@@ -22,6 +22,7 @@ from ..deps import (
     attach_access,
     card_detail,
     queue_ocr,
+    queue_recognize,
     read_uploads,
 )
 from ..security import current_user
@@ -36,6 +37,25 @@ async def _json_object(request: Request, error: str) -> dict:
     if not isinstance(body, dict):
         raise CardError(error)
     return body
+
+
+async def _optional_json(request: Request) -> dict:
+    """Return a JSON object body, or an empty dict when absent or invalid."""
+    try:
+        body = await request.json()
+    except Exception:
+        return {}
+    return body if isinstance(body, dict) else {}
+
+
+def _provider_from_body(body: dict) -> tuple[str | None, bool]:
+    """Map a request body to a provider argument and a use-LLM flag."""
+    selected = str(body.get("provider") or "").strip()
+    if selected == "off":
+        return None, False
+    if selected in ("", "auto"):
+        return None, True
+    return selected, True
 
 
 def _card_payload(
@@ -253,29 +273,40 @@ def build_router(ctx: AppContext) -> APIRouter:
     @router.post("/api/cards/{card_id}/ocr")
     async def run_ocr(card_id: str, request: Request):
         actor = current_user(request)
+        body = await _optional_json(request)
+        provider, use_llm = _provider_from_body(body)
         meta = ctx.store.get(card_id)
         if meta.get("reviewed"):
             raise CardError(messages.CARD_REVIEWED_CANNOT_OCR)
         if not meta.get("images"):
             raise CardError(messages.CARD_HAS_NO_IMAGES)
         return {
-            "job": queue_ocr(
-                ctx, card_id, confirm_single=True, owner=actor.username
+            "job": queue_recognize(
+                ctx,
+                card_id,
+                provider=provider,
+                use_llm=use_llm,
+                owner=actor.username,
             )
         }
 
     @router.post("/api/cards/{card_id}/reprocess")
     async def reprocess(card_id: str, request: Request):
         actor = current_user(request)
+        body = await _optional_json(request)
+        provider, use_llm = _provider_from_body(body)
         meta = ctx.store.get(card_id)
         if meta.get("reviewed"):
             raise CardError(messages.CARD_REVIEWED_CANNOT_OCR)
+        if not meta.get("images"):
+            raise CardError(messages.CARD_HAS_NO_IMAGES)
         return {
-            "job": queue_ocr(
+            "job": queue_recognize(
                 ctx,
                 card_id,
-                force=True,
-                confirm_single=True,
+                force_ocr=True,
+                provider=provider,
+                use_llm=use_llm,
                 owner=actor.username,
             )
         }

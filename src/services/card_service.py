@@ -16,6 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .. import config, messages
+from ..core.errors import CardError
 from ..core.fs import sha256_file
 from ..core.status import (
     STATUS_DONE,
@@ -40,6 +41,9 @@ log = logging.getLogger(__name__)
 
 # RapidOCR 不是线程安全的，全局串行
 _OCR_LOCK = threading.Lock()
+
+# `_extractor` 与 `_llm_cfg` 是实例级共享状态，批量与单卡任务必须串行切换
+_LLM_LOCK = threading.Lock()
 
 
 def _qr_codes_from_dict(data: dict | None) -> list[qr_engine.QRCode]:
@@ -302,6 +306,100 @@ class CardService:
                 self._extractor.close()
             self._extractor = None
 
+    def extract_card(
+        self,
+        card_id: str,
+        *,
+        force_ocr: bool = False,
+        provider: str | None = None,
+        use_llm: bool = True,
+        progress: Callable[[dict], None] | None = None,
+    ) -> dict:
+        """Re-run OCR and field extraction for one card.
+
+        OCR text is written to disk before the LLM pass starts, so a failed or
+        unavailable model never discards the recognised text.
+
+        Args:
+            card_id: Card to process.
+            force_ocr: Ignore cached OCR results and recognise images again.
+            provider: Provider ID or alias; `None` uses priority order.
+            use_llm: When false, only rule extraction runs.
+            progress: Optional callback receiving progress payloads.
+
+        Returns:
+            A summary with the final status, the LLM label and whether only
+            rule extraction ran.
+
+        Raises:
+            CardError: If the card is reviewed or has no images.
+        """
+        meta = self.store.get(card_id)
+        if meta.get("reviewed"):
+            raise CardError(messages.CARD_REVIEWED_CANNOT_OCR)
+        if not meta.get("images"):
+            raise CardError(messages.CARD_HAS_NO_IMAGES)
+
+        report = progress or (lambda payload: None)
+        report(
+            {
+                "stage": "ocr",
+                "message": "识别图片文字…",
+                "card_id": card_id,
+            }
+        )
+        meta = self.run_ocr_for_card(
+            card_id, force=force_ocr, confirm_single=True
+        )
+        # 复核可能在 OCR 期间打开，不能再用新结果覆盖已确认的字段
+        if self.store.get(card_id).get("reviewed"):
+            raise CardError(messages.CARD_REVIEWED_CANNOT_OCR)
+        summary = {
+            "card_id": card_id,
+            "status": meta.get("status", ""),
+            "llm": "off",
+            "rules_only": True,
+            "ocr_saved": meta.get("status") != STATUS_OCR_FAILED,
+            "errors": [],
+        }
+        if not summary["ocr_saved"]:
+            return summary
+
+        report(
+            {
+                "stage": "llm",
+                "message": "抽取字段…",
+                "card_id": card_id,
+            }
+        )
+        try:
+            with _LLM_LOCK:
+                extractor = None
+                llm_label = "off"
+                if use_llm:
+                    try:
+                        extractor, llm_label = self._ensure_llm(provider)
+                    except Exception as exc:
+                        log.warning(
+                            "%s LLM unavailable, using heuristics: %s",
+                            card_id,
+                            exc,
+                        )
+                        summary["errors"].append(f"LLM 不可用：{exc}")
+                try:
+                    self._extract_card(card_id, extractor)
+                finally:
+                    self._close_llm()
+        except Exception as exc:
+            log.exception("Field extraction failed: %s", card_id)
+            self._mark_failed(card_id, f"字段抽取失败：{exc}")
+            raise
+
+        summary["llm"] = llm_label
+        summary["rules_only"] = extractor is None
+        summary["status"] = self.store.get(card_id).get("status", "")
+        return summary
+
     def batch_extract(
         self,
         force: bool = False,
@@ -353,12 +451,15 @@ class CardService:
             return summary
 
         batch.run_ocr_stage(self, targets, summary, report)
-        processed_ids = batch.run_llm_stage(
-            self, targets, summary, report, provider, use_llm
-        )
+        with _LLM_LOCK:
+            try:
+                processed_ids = batch.run_llm_stage(
+                    self, targets, summary, report, provider, use_llm
+                )
+            finally:
+                self._close_llm()
         summary["processed"] = len(processed_ids)
         summary["failed"] = batch.failed_count(self, targets)
-        self._close_llm()
 
         if export:
             batch.run_export_stage(self, summary, report)

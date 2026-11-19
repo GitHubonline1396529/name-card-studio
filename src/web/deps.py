@@ -142,6 +142,40 @@ def queue_ocr(
     return ctx.jobs.submit("ocr", task, card_id=card_id, owner=owner)
 
 
+def queue_recognize(
+    ctx: AppContext,
+    card_id: str,
+    force_ocr: bool = False,
+    provider: str | None = None,
+    use_llm: bool = True,
+    owner: str = "",
+) -> str:
+    """Queue the combined OCR and field extraction job for one card.
+
+    Args:
+        ctx: Shared application context.
+        card_id: Card to process.
+        force_ocr: Ignore cached OCR results and recognise images again.
+        provider: Provider ID or alias; `None` uses priority order.
+        use_llm: When false, only rule extraction runs.
+        owner: Login name that started the job.
+
+    Returns:
+        The job ID used for polling.
+    """
+
+    def task(progress):
+        return ctx.service.extract_card(
+            card_id,
+            force_ocr=force_ocr,
+            provider=provider,
+            use_llm=use_llm,
+            progress=progress,
+        )
+
+    return ctx.jobs.submit("recognize", task, card_id=card_id, owner=owner)
+
+
 def read_uploads(
     files: list[UploadFile], limit: int
 ) -> list[tuple[bytes, str]]:

@@ -1,6 +1,6 @@
 # 多用户网页服务改造计划
 
-本页是当前项目的多用户改造总计划。它记录已确认的产品决策、目标架构、分阶段任务、验收标准与回滚步骤。实施时以本页的 TODO 清单为准，完成一项勾选一项；[待办](todo.md) 只保留仍在进行的高层条目。
+本页是当前项目的多用户改造总计划。它记录已确认的产品决策、目标架构、分阶段任务、验收标准与回滚步骤。改造遵守[Git 与发布](git-workflow.md)的分支判定表：代码、文档与 `CHANGELOG.md` 在短分支上同批提交，squash 合并进 `main`。实施时以本页的 TODO 清单为准，完成一项勾选一项；[待办](todo.md) 只保留仍在进行的高层条目。
 
 ## 背景与目标
 
@@ -261,26 +261,74 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 5. 性质筛选继续使用卡片级 `nature`。
 6. 第一版继续在浏览器内过滤；卡片量明显增长后再迁到服务端分页与查询。
 
+## Git 分支与提交策略
+
+仓库已于 2026-11-18 启用 Git，`main` 的首次提交为 `chore: initial import`，标签为 `v0.1.0a1`。本计划的工作全部命中[Git 与发布](git-workflow.md)中“必须先开分支”的类别，因此不在 `main` 上直接开发。
+
+### 分支切分
+
+| 分支 | 阶段 | 主要范围 |
+|---|---|---|
+| `feat/auth-core` | 1a | 认证库、scrypt、会话、CLI 与依赖 |
+| `feat/auth-web` | 1b | 登录页、路由保护、401 处理、CSRF |
+| `feat/users` | 2 | 用户 CRUD、角色、强制改密、权限矩阵测试 |
+| `feat/card-marks` | 3a | `schema_version: 2`、`wechat_marks`、`reviewer`、迁移脚本 |
+| `feat/card-ownership` | 3b | `created_by`、删除权限、canonical 与 `can_delete` |
+| `feat/export-marks` | 4a | Excel 列、汇总聚合、上传者列 |
+| `feat/data-view-scope` | 4b | 我的 / 团队筛选、重复徽标、按钮状态 |
+| `feat/settings` | 5 | 应用配置接口与页面、Provider 权限拆分 |
+| `chore/hardening` | 6 | 任务归属、导出串行化、限流、部署文档 |
+
+阶段 1 与阶段 3 各拆成两半，因为两处都有“可以独立通过检查”的边界：认证库与 CLI 可以先合，登录页再合；标记与复核可以先合，归属与重复判定再合。整段压成一个提交会让回退连带丢掉已经验证过的部分。
+
+### 合并与撤销
+
+1. 分支内可以多次 WIP 提交，合并前 squash 成一个 `main` 提交。
+2. 合并后 `main` 保持四项检查全绿，一个阶段对应一次 `git revert`。
+3. 代码、文档、`CHANGELOG.md` 与本页勾选必须在同一次 squash 里，否则撤销代码后文档仍宣称功能存在。
+4. 合并使用 `--ff-only` 或 `--squash`，不产生 merge commit。
+5. 不在阶段边界打标签，标签只用于发版；阶段进度由 `git log --oneline` 与本页勾选体现。
+6. 装了 commitizen 时，合并后在 `main` 上跑 `cz check --rev-range HEAD~1..HEAD`；未安装不阻塞合并。
+
+### 版本与更新日志
+
+1. 每个阶段往 `CHANGELOG.md` 的 `Unreleased` 写条目，条目用中文，标识符保留英文。
+2. `schema_version: 2`、Excel 删除“微信联系状态”与新增四个销售员列都是破坏性变更，对应提交标题带 `!`，正文写 `BREAKING CHANGE:` 并指向 `scripts/migrate_multiuser.py`。
+3. 阶段 6 结束后发 `0.2.0a1`：`Unreleased` 收口补日期、递增 `pyproject.toml`、提交 `chore(release): 0.2.0a1`、打 annotated tag。
+4. 应用版本与 `schema_version` 独立演进，前者跟 `pyproject.toml`，后者只跟数据格式。
+5. 把 `auth`、`settings` 补进 `git-workflow.md` 的 scope 建议列表，属于纯文档改动，可直接进 `main`。
+
+### 每次合并的前置条件
+
+| 项目 | 要求 |
+|---|---|
+| 质量 | `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict` 全绿 |
+| 前端 | 涉及 `web/` 的阶段手动走查上传、标记、筛选、删除 |
+| 日志 | `CHANGELOG.md` 的 `Unreleased` 已写入对应条目 |
+| 追溯 | 本页对应条目已勾选，相关文档已同步 |
+| 提交 | 标题符合 Conventional Commits；破坏性变更带 `!` 与 `BREAKING CHANGE` |
+
 ## 开发计划
 
-| 阶段 | 目标 | 主要范围 | 验收 |
+| 阶段 | 目标 | 分支 | 验收 |
 |---|---|---|---|
-| 0 | 准备与基线 | 备份、基线检查、回滚方案 | 有可恢复备份与基线记录 |
-| 1 | 认证底座 | 认证库、CLI、session、登录页、路由保护 | 未登录全 401，`su` 能登录 |
-| 2 | 用户管理与权限 | 用户 CRUD、角色、重置密码、强制改密 | 权限矩阵逐项通过 |
-| 3 | 数据模型与迁移 | 微信标记、复核员、归属字段、重复判定、迁移脚本 | 迁移可回滚，标记、复核与归属正确 |
-| 4 | 导出与筛选 | Excel 列、上传者、重复徽标、团队汇总、我的 / 团队筛选 | 导出与筛选符合约定 |
-| 5 | 配置模块 | 应用配置页、Provider 权限拆分 | 普通用户不能改配置 |
-| 6 | 加固与文档 | CSRF、任务归属、部署说明、测试与文档 | 四项检查全绿 |
+| 0 | 准备与基线 | 无，直接进 `main` | 有可恢复备份与基线记录 |
+| 1 | 认证底座 | `feat/auth-core`、`feat/auth-web` | 未登录全 401，`su` 能登录 |
+| 2 | 用户管理与权限 | `feat/users` | 权限矩阵逐项通过 |
+| 3 | 数据模型与迁移 | `feat/card-marks`、`feat/card-ownership` | 迁移可回滚，标记、复核与归属正确 |
+| 4 | 导出与筛选 | `feat/export-marks`、`feat/data-view-scope` | 导出与筛选符合约定 |
+| 5 | 配置模块 | `feat/settings` | 普通用户不能改配置 |
+| 6 | 加固与文档 | `chore/hardening` | 四项检查全绿，发布 `0.2.0a1` |
 
 ### 阶段 0：准备与基线
 
-- [ ] 完整备份 `data/`、`config/`、`src/`、`web/`、`tests/`，并记录备份路径。
-- [ ] 如果决定启用 git，初始化仓库并提交当前基线；如果不启用，至少保留带日期的压缩备份。
-- [ ] 记录改造前的 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict` 结果。
-- [ ] 确认 `data/` 的备份与恢复步骤，确保迁移失败可以整体回滚。
+- [ ] 完整备份 `data/` 与 `input/`，记录备份路径、压缩文件名与恢复步骤。
+- [ ] 记录四项检查结果（`ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`），与 `git-workflow.md` 的基线表互相参照。
+- [ ] 确认 `main` 干净，`git ls-files` 不含 `data/`、真实照片与运行时配置。
+- [ ] 确认代码归属与提交身份，避免托管前混用公司邮箱与个人邮箱。
+- [ ] 在 `git-workflow.md` 的 scope 建议列表中补充 `auth` 与 `settings`。
 
-验收标准：存在可恢复备份；改造前质量检查结果有记录；迁移回滚步骤可执行。
+验收标准：数据有可恢复备份；四项检查结果有记录；`main` 干净且敏感路径审计通过。
 
 ### 阶段 1：认证底座
 
@@ -294,6 +342,9 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 - [ ] 给现有业务路由加登录保护，收紧 `/api/docs` 与 `/api/openapi.json`。
 - [ ] 增加登录失败限流、session 过期、Secure cookie 与反向代理头处理。
 - [ ] 补认证测试：未登录 401、登录成功、登出、会话失效、限流。
+- [ ] 往 `CHANGELOG.md` 的 `Unreleased` 写登录、退出与路由保护条目。
+
+分支：`feat/auth-core` 负责认证库、CLI 与权限依赖，`feat/auth-web` 负责登录页、路由保护与 CSRF，分两次 squash 合并。
 
 验收标准：未登录只能访问登录页与静态资源；`su` 能登录；现有测试统一加登录夹具后全部通过。
 
@@ -305,6 +356,9 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 - [ ] 禁用、软删除、改密后立即失效该用户全部 session。
 - [ ] 侧边栏按角色显示用户管理入口，普通用户不可见也调不通。
 - [ ] 补权限矩阵测试。
+- [ ] 往 `CHANGELOG.md` 写用户管理与角色条目。
+
+分支：`feat/users`，合并前手动走查用户管理与角色切换。
 
 验收标准：权限矩阵逐项通过；普通用户访问用户管理 API 返回 403。
 
@@ -323,6 +377,9 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 - [ ] 新增 `scripts/migrate_multiuser.py`，支持 `--dry-run`、备份与幂等。
 - [ ] 迁移已复核卡时补 `reviewer = "su"`，迁移旧微信状态到 `wechat_marks["su"]`，旧卡补 `created_by = "su"`。
 - [ ] 补测试：A、B 两个用户独立标记、切换与未标记、复核员覆盖与清空、归属删除、重复例外、迁移幂等。
+- [ ] 往 `CHANGELOG.md` 写微信标记、复核员与归属条目，数据格式变更标 `BREAKING CHANGE`。
+
+分支：`feat/card-marks` 负责 v2 字段、标记、复核与迁移脚本，`feat/card-ownership` 负责归属、重复判定与删除权限，分两次 squash 合并；迁移脚本必须先跑 `--dry-run`。
 
 验收标准：迁移 dry-run 可回滚；不同用户标记互不影响；取消复核后 `reviewer` 为空；非卡主删卡返回 403，非 canonical 重复卡可删。
 
@@ -335,6 +392,9 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 - [ ] 归档详情展示上传者、复核员与重复状态。
 - [ ] 筛选逻辑适配“未标记”的两种口径。
 - [ ] 补导出与筛选测试。
+- [ ] 在 `CHANGELOG.md` 的 `Removed` 与 `Changed` 写 Excel 列变化，标题与正文标 `BREAKING CHANGE`。
+
+分支：`feat/export-marks` 负责 Excel 列与聚合，`feat/data-view-scope` 负责筛选与前端状态，分两次 squash 合并；前端部分手动走查。
 
 验收标准：Excel 列顺序符合约定；同一张卡在两种口径下筛选结果正确；无标记卡在团队口径为未标记；删除按钮与服务端权限一致。
 
@@ -345,6 +405,9 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 - [ ] Provider 管理读写权限拆分，普通用户只读列表。
 - [ ] 侧边栏按角色显示配置入口。
 - [ ] 补配置权限与写回测试。
+- [ ] 往 `CHANGELOG.md` 写应用配置页与 Provider 权限拆分条目。
+
+分支：`feat/settings`，合并前手动走查配置保存与普通用户只读状态。
 
 验收标准：普通用户不能改配置；管理员保存后 YAML 注释与未知字段保留。
 
@@ -356,8 +419,12 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 - [ ] 文档补充单 worker、Caddy 反向代理与公网风险。
 - [ ] 更新架构、数据格式、配置、CLI、WebUI、测试与 API 文档。
 - [ ] 运行 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`。
+- [ ] 装了 commitizen 时运行 `cz check --rev-range HEAD~1..HEAD`，未安装不阻塞。
+- [ ] 按发布流程发 `0.2.0a1`：收口 `Unreleased`、递增 `pyproject.toml`、提交 `chore(release): 0.2.0a1`、打 annotated tag。
 
-验收标准：四项检查全部通过；文档与实现一致；回滚步骤可用。
+分支：`chore/hardening`，合并后按发布流程在 `main` 上发版。
+
+验收标准：四项检查全部通过；文档与实现一致；回滚步骤可用；`0.2.0a1` 标签指向通过检查的提交。
 
 ## 验收标准
 
@@ -369,24 +436,42 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 | 导出 | 列顺序、聚合单元格、复核员与上传者列符合约定 |
 | 迁移 | dry-run、备份、幂等与回滚均可用 |
 | 并发 | 单 worker 下任务、导出与 OCR 不互相踩踏 |
+| 分支 | 每个阶段对应一个 squash 提交，均可一次 `revert` 撤销；标签只用于发版 |
 | 质量 | `ruff`、`pytest`、`mkdocs build --strict` 全部通过 |
 
 ## 迁移与回滚
 
-1. 停止 WebUI，确认没有正在运行的批量任务或导出任务。
-2. 备份 `data/`，至少包含 `cards/`、`index.json` 与未来的 `auth.db`。
+迁移步骤：
+
+1. 停止 WebUI，确认没有正在运行的批量任务或导出任务，并确认 `main` 处于已通过检查的提交。
+2. 备份 `data/`，至少包含 `cards/`、`index.json` 与未来的 `auth.db`；`data/` 不进版本库，这份备份是唯一退路。
 3. 运行 `python scripts/migrate_multiuser.py --dry-run`，核对将要迁移的卡片数量。
 4. 运行迁移，确认每张卡写入 `schema_version: 2`、`created_by` 与 v2 标记字段。
 5. 启动服务，用 `su` 登录，抽查已复核卡、旧微信状态、旧卡归属与新标记。
 6. 保留备份直到新版本稳定。
 
-回滚时停止服务，恢复 `data/` 备份与旧代码。迁移脚本不删除旧 `wechat_contact` 字段，旧代码会忽略 `created_by` 等新增字段，因此仍能读取卡片数据。
+### 代码回滚
+
+1. 每个阶段在 `main` 上是一个 squash 提交，回滚使用 `git revert <sha>`；需要边改边验证时开 `fix/rollback-<sha>` 短分支，验证后再合并。
+2. 撤销只影响代码，不改写工作区外的 `data/`，也不重写已经存在的历史。
+3. 回滚到 `v0.1.0a1` 后旧代码仍能读写 v2 卡片：`CardStore.save()` 读取磁盘上的完整字典后整体写回，不做字段白名单，因此 `created_by`、`wechat_marks`、`reviewer` 与 `schema_version` 会被原样保留。
+4. 例外有两点：回滚期间新建的卡片不带 `wechat_marks`，重新升级后需要补跑一次增量迁移；回滚期间产生的标记在旧版本不可见，升级后恢复可见。
+
+### 数据回滚
+
+1. `data/` 不进版本库，`git revert` 无法恢复卡片数据，必须依赖阶段 0 的备份。
+2. 恢复顺序为：停止服务 → 备份现有 `data/` 作为现场 → 解压迁移前备份 → 校验 `index.json` 与卡片数量 → 启动服务。
+3. `data/auth.db` 与卡片库一起恢复；回滚到旧代码后该文件可以保留，旧版本不会读取它。
 
 ## 风险与缓解
 
 | 风险 | 影响 | 缓解 |
 |---|---|---|
-| 当前仓库没有启用 git | 大改造难以回退 | 改造前按[Git 与发布](git-workflow.md)初始化仓库，或做完整压缩备份 |
+| 分支规则只能靠自查 | `main` 出现越界提交或 WIP | 合并前对照[判定表](git-workflow.md#分支与合并)；本地可选 hook；托管后补分支保护 |
+| 阶段合并成多个提交 | 无法一次 `revert` | 每个阶段合并前 squash；`git log --oneline` 自查 |
+| `data/` 备份未完成 | 迁移失败无法恢复 | 阶段 0 优先执行，迁移前复查备份存在且可解压 |
+| 误解代码回滚的范围 | 以为 `revert` 能恢复卡片数据 | 回滚文档区分代码与数据两层；迁移前备份与恢复演练 |
+| CHANGELOG 漏更新 | 用户不知道行为变化，下游表格突变 | 与代码、文档同批提交；阶段验收检查 `Unreleased` |
 | 现有 API 测试全部依赖无鉴权 | 测试会大面积失败 | 先加统一登录夹具，不用测试模式跳过鉴权 |
 | 单 worker 限制 | 无法横向扩容 | 第一版明确单进程；任务、锁与 session 都按单进程设计 |
 | Excel 列顺序是兼容约定 | 下游表格可能失效 | 同步更新导出测试、数据格式文档与使用说明 |
@@ -400,7 +485,7 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 
 ## 待确认与后续
 
-- [ ] 是否在改造前按[Git 与发布](git-workflow.md)启用 git。
+- [ ] 是否在阶段 4 结束后先发一次 `0.2.0a1`，还是等阶段 6 一次发。
 - [ ] 是否在未来增加逐图上传者与补图者撤回能力。
 - [ ] 是否需要卡片归属转移功能，用于离职用户留下的卡片。
 - [ ] 是否在后续版本增加审计表与只读审计页面。
@@ -425,7 +510,9 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 | `docs/usage/webui-settings.md` | 新增应用配置页面 |
 | `docs/usage/deployment.md` | 新增 Caddy 反向代理与公网风险说明 |
 | `docs/development/api-reference.md` | 增加 `src.auth`、`src.core.duplicates` 与 `src.core.ownership` 等模块引用 |
+| `docs/development/git-workflow.md` | scope 建议列表补充 `auth` 与 `settings` |
 | `docs/development/todo.md` | 保留高层进行中条目并链接本页 |
+| `CHANGELOG.md` | 每阶段写 `Unreleased` 条目，阶段 4 标 `BREAKING CHANGE` |
 | `AGENTS.md` | 更新项目结构与快速索引 |
 | `README.md` | 更新多用户启动步骤 |
 | `mkdocs.yml` | 登记新增页面 |
@@ -433,6 +520,7 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 ## 相关页面
 
 - [待办](todo.md)：当前未完成事项与维护约定。
+- [Git 与发布](git-workflow.md)：分支判定、提交规范、版本、发布与回滚纪律。
 - [架构与数据流](architecture.md)：现有分层与数据流。
 - [数据格式](../reference/data-format.md)：`meta.json` 与 Excel 字段说明。
 - [全局配置](../reference/app-config.md)：`config/app.yaml` 的现有配置项。

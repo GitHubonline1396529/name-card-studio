@@ -96,6 +96,17 @@ def isolated_config(tmp_path, monkeypatch):
         config, "LLM_CACHE_PATH", output_dir / ".llm_cache.json"
     )
     monkeypatch.setattr(config, "INPUT_DIR", tmp_path / "input")
+    # Saving settings rewrites these in-process globals; snapshot them so a
+    # test that calls the settings API cannot leak values into later tests.
+    for name in (
+        "APP_CONFIG",
+        "WEB_HOST",
+        "WEB_PORT",
+        "WEB_AUTO_OPEN",
+        "PROMPT_LANG",
+        "PREFERRED_LANGUAGE",
+    ):
+        monkeypatch.setattr(config, name, getattr(config, name))
     config.ensure_dirs()
     return config
 

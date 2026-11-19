@@ -43,6 +43,17 @@ python -m pytest -m slow
 | `tests/test_auth.py` | 密码哈希、账号与会话存储、角色权限矩阵、禁用与改密后的会话失效 |
 | `tests/test_cli_user.py` | `user init-su`、`create`、`list`、`reset-password` 与 `serve` 启动检查 |
 | `tests/test_web_auth.py` | 登录页、会话 cookie、401/403、CSRF、登出、改密轮换、首次改密与登录限流 |
+| `tests/test_users_api.py` | 用户列表、创建、一次性密码、软删除、角色矩阵与管理员边界 |
+| `tests/test_web_settings.py` | 应用配置读写、YAML 注释与未知字段保留、非法值、配置权限与 Provider 读写拆分 |
+
+## 手动走查
+
+前端没有自动化测试框架，改动交互后至少走一遍这些路径：
+
+1. 数据视图把微信口径切到「我的」与「团队」，确认团队口径按整卡汇总命中，全部为空时才算未标记。
+2. 打开一张卡片的详情，确认上传者、复核员、团队标记汇总与重复徽标可见；普通用户在他人卡片上只看到可删除的重复卡按钮。
+3. 用 `admin` 登录打开「应用配置」，保存端口与语言，确认 `config/app.yaml` 里注释还在，语言类改动立即生效，端口重启后生效。
+4. 用普通用户登录，确认侧边栏没有「应用配置」，模型配置只能查看；直接调用 `/api/settings/app` 与 Provider 写接口应返回 403。
 
 ## 命名
 

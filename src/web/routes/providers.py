@@ -22,6 +22,7 @@ from ...providers import (
 from ...providers.models import ProviderRecord, fingerprint_key
 from ...providers.secrets import key_hint
 from ..deps import AppContext
+from ..security import require_admin
 
 PROVIDER_FIELDS = {
     "id",
@@ -204,6 +205,7 @@ def build_router(ctx: AppContext) -> APIRouter:
 
     @router.post("/api/providers")
     async def create_provider(request: Request):
+        require_admin(request)
         body = await body_of(request)
         data = _payload(body, ctx)
         data.setdefault("type", "openai")
@@ -212,6 +214,7 @@ def build_router(ctx: AppContext) -> APIRouter:
 
     @router.put("/api/providers/{provider_id}")
     async def update_provider(provider_id: str, request: Request):
+        require_admin(request)
         body = await body_of(request)
         current = ctx.providers.get(provider_id)
         data = _payload(body, ctx, current)
@@ -219,7 +222,8 @@ def build_router(ctx: AppContext) -> APIRouter:
         return {"provider": public(record)}
 
     @router.delete("/api/providers/{provider_id}")
-    async def delete_provider(provider_id: str):
+    async def delete_provider(provider_id: str, request: Request):
+        require_admin(request)
         current = ctx.providers.get(provider_id)
         if current.is_local:
             with contextlib.suppress(Exception):
@@ -230,6 +234,7 @@ def build_router(ctx: AppContext) -> APIRouter:
 
     @router.post("/api/providers/order")
     async def reorder_providers(request: Request):
+        require_admin(request)
         body = await body_of(request)
         ids = body.get("ids")
         if not isinstance(ids, list):
@@ -238,7 +243,8 @@ def build_router(ctx: AppContext) -> APIRouter:
         return {"providers": [public(record) for record in records]}
 
     @router.post("/api/providers/{provider_id}/encrypt-key")
-    async def encrypt_key(provider_id: str):
+    async def encrypt_key(provider_id: str, request: Request):
+        require_admin(request)
         if not ctx.secret_box.available:
             raise CardError(messages.PROVIDER_ENCRYPTION_UNAVAILABLE)
         record = ctx.providers.encrypt_key(provider_id)
@@ -246,6 +252,7 @@ def build_router(ctx: AppContext) -> APIRouter:
 
     @router.post("/api/providers/{provider_id}/key")
     async def set_provider_key(provider_id: str, request: Request):
+        require_admin(request)
         body = await body_of(request)
         encrypt = body.get("encrypt", True) is not False
         if encrypt and not ctx.secret_box.available:
@@ -268,12 +275,14 @@ def build_router(ctx: AppContext) -> APIRouter:
         }
 
     @router.delete("/api/providers/{provider_id}/key")
-    async def clear_provider_key(provider_id: str):
+    async def clear_provider_key(provider_id: str, request: Request):
+        require_admin(request)
         record = ctx.providers.clear_key(provider_id)
         return {"provider": public(record)}
 
     @router.post("/api/providers/{provider_id}/test")
-    async def test_provider(provider_id: str):
+    async def test_provider(provider_id: str, request: Request):
+        require_admin(request)
         record = ctx.providers.get(provider_id)
         result = _probe_record(record, ctx)
         ctx.provider_health[provider_id] = result
@@ -281,6 +290,7 @@ def build_router(ctx: AppContext) -> APIRouter:
 
     @router.post("/api/providers/test-all")
     async def test_all(request: Request):
+        require_admin(request)
         body = await body_of(request)
         ids = body.get("ids")
         records = ctx.providers.load()
@@ -303,7 +313,8 @@ def build_router(ctx: AppContext) -> APIRouter:
         }
 
     @router.get("/api/providers/{provider_id}/models")
-    async def provider_models(provider_id: str):
+    async def provider_models(provider_id: str, request: Request):
+        require_admin(request)
         record = ctx.providers.get(provider_id)
         try:
             cfg = record.to_llm_config(ctx.providers.secret_box)
@@ -319,6 +330,7 @@ def build_router(ctx: AppContext) -> APIRouter:
 
     @router.post("/api/providers/models/preview")
     async def preview_models(request: Request):
+        require_admin(request)
         body = await body_of(request)
         provider_type = str(body.get("type") or "openai").strip()
         if provider_type == "llama_cpp":
@@ -363,7 +375,8 @@ def build_router(ctx: AppContext) -> APIRouter:
         return data
 
     @router.post("/api/providers/{provider_id}/local/start")
-    async def local_start(provider_id: str):
+    async def local_start(provider_id: str, request: Request):
+        require_admin(request)
         ctx.providers.get(provider_id)
         try:
             return ctx.local_servers.start(provider_id, wait=False)
@@ -371,7 +384,8 @@ def build_router(ctx: AppContext) -> APIRouter:
             raise CardError(redact_text(str(exc))) from exc
 
     @router.post("/api/providers/{provider_id}/local/stop")
-    async def local_stop(provider_id: str):
+    async def local_stop(provider_id: str, request: Request):
+        require_admin(request)
         ctx.providers.get(provider_id)
         if ctx.jobs.batch_job and ctx.jobs.is_running(ctx.jobs.batch_job):
             raise CardError(messages.LOCAL_SERVER_BUSY)
@@ -381,7 +395,8 @@ def build_router(ctx: AppContext) -> APIRouter:
             raise CardError(redact_text(str(exc))) from exc
 
     @router.post("/api/providers/{provider_id}/local/restart")
-    async def local_restart(provider_id: str):
+    async def local_restart(provider_id: str, request: Request):
+        require_admin(request)
         ctx.providers.get(provider_id)
         if ctx.jobs.batch_job and ctx.jobs.is_running(ctx.jobs.batch_job):
             raise CardError(messages.LOCAL_SERVER_BUSY)
@@ -399,7 +414,8 @@ def build_router(ctx: AppContext) -> APIRouter:
             raise CardError(redact_text(str(exc))) from exc
 
     @router.get("/api/providers/{provider_id}/local/logs")
-    async def local_logs(provider_id: str, tail: int = 4000):
+    async def local_logs(provider_id: str, request: Request, tail: int = 4000):
+        require_admin(request)
         ctx.providers.get(provider_id)
         return {"log": ctx.local_servers.logs(provider_id, tail=tail)}
 

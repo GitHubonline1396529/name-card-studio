@@ -39,11 +39,11 @@
 | `src/pipeline/` | 预处理、OCR、二维码、规则抽取、合并 |
 | `src/llm/` | Provider 调用、缓存与本地 llama.cpp 管理 |
 | `src/providers/` | YAML 配置、加密、优先级选择与模板 |
-| `src/services/` | 业务编排，含 OCR、批量抽取、迁移 |
+| `src/services/` | 业务编排，含 OCR、批量抽取、迁移与应用配置读写 |
 | `src/export/` | Excel 样式、重复检测、行写入 |
 | `src/exporter.py` | Excel 导出入口 |
 | `src/web/` | FastAPI 应用、任务队列、路由与数据视图接口 |
-| `web/` | 前端静态文件，含归档、数据视图与模型配置 |
+| `web/` | 前端静态文件，含归档、数据视图、模型配置、用户管理与应用配置 |
 | `config/*.default.yaml` | 全局与 Provider 默认配置，入库 |
 | `config/providers.example.yaml` | Provider 完整注释模板，入库 |
 | `config/prompts/` | LLM 提示词，按语言分目录 |

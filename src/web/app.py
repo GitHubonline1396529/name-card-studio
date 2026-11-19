@@ -45,6 +45,7 @@ from .routes import batch as batch_routes
 from .routes import cards as card_routes
 from .routes import pages as page_routes
 from .routes import providers as provider_routes
+from .routes import settings as settings_routes
 from .routes import users as user_routes
 from .security import (
     PASSWORD_CHANGE_ALLOWED,
@@ -215,6 +216,7 @@ def _build_app() -> FastAPI:
     app.include_router(card_routes.build_router(ctx))
     app.include_router(batch_routes.build_router(ctx))
     app.include_router(provider_routes.build_router(ctx))
+    app.include_router(settings_routes.build_router())
     app.include_router(user_routes.build_router(ctx))
 
     if WEB_DIR.exists():

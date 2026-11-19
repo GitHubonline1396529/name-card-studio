@@ -1,15 +1,16 @@
 # WebUI 概览
 
-桌面端 WebUI 左侧是固定侧边栏，标题为「名片管理」，窄屏下变为顶部导航。侧边栏包含三个业务模块，管理员与 `su` 还会看到一个「用户管理」入口：
+桌面端 WebUI 左侧是固定侧边栏，标题为「名片管理」，窄屏下变为顶部导航。侧边栏包含三个业务模块；管理员与 `su` 还会看到「用户管理」与「应用配置」入口：
 
 | 模块 | 用途 | 说明 |
 |---|---|---|
 | 名片归档 | 上传、识别与复核 | 拖入 1~2 张图建卡，本地 OCR 后按需批量调用 LLM，详情里可编辑字段并标记复核 |
 | 数据视图 | 浏览与导出 | 按关键词与固定字段筛选，查看字段、微信二维码、维护跟进状态并导出 Excel |
-| 模型配置 | 管理 Provider | 增删改、排序、加密密钥与启停本地 llama.cpp |
+| 模型配置 | 管理 Provider | 增删改、排序、加密密钥与启停本地 llama.cpp；普通用户只能查看列表 |
 | 用户管理 | 管理账号 | 仅 `admin` 与 `su` 可见；创建用户、重置一次性密码、停用与修改角色 |
+| 应用配置 | 修改全局配置 | 仅 `admin` 与 `su` 可见；写回 `config/app.yaml`，普通用户看不到入口也调不通接口 |
 
-模块通过 URL 哈希 `#archive`、`#data` 与 `#models` 切换，刷新页面会停留在当前模块。三个模块的分工见[模块](modules.md)，模块内的详细操作分别见[名片归档](webui-archive.md)、[数据视图](webui-data-view.md)与[模型配置](webui-models.md)。
+模块通过 URL 哈希 `#archive`、`#data`、`#models`、`#users` 与 `#settings` 切换，刷新页面会停留在当前模块。各自的操作说明见[名片归档](webui-archive.md)、[数据视图](webui-data-view.md)、[模型配置](webui-models.md)与[全局配置](../reference/app-config.md#webui-编辑)。
 
 导航项使用内联 SVG 图标，图标来自 Lucide，采用 ISC 许可证，允许商用。侧边栏默认收起为窄图标栏，左下角的按钮可以展开侧边栏；展开状态保存在浏览器 `localStorage` 中。窄屏布局会强制显示完整导航，不显示收起按钮。
 
@@ -41,7 +42,8 @@
 
 - [名片归档](webui-archive.md)：拖拽上传、补图、卡片详情、字段编辑、复核与批量识别。
 - [数据视图](webui-data-view.md)：列表浏览、筛选、字段详情、微信二维码、跟进状态与导出 Excel。
-- [模型配置](webui-models.md)：Provider 优先级、密钥加密与本地 llama.cpp。
+- [模型配置](webui-models.md)：Provider 优先级、密钥加密与本地 llama.cpp；普通用户只读。
+- [全局配置](../reference/app-config.md#webui-编辑)：管理员在页面里修改监听地址、语言与会话参数。
 
 ## 相关页面
 

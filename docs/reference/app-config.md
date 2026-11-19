@@ -35,13 +35,24 @@ auth:
   cookie_name: nco_session
 ```
 
-`auth.session_ttl_hours` 在读取时会被限制在 1 到 720 之间，非法值回落到 12。`auth.cookie_name` 为空时回落到 `nco_session`。登录相关配置只在启动时读取，修改后需要重启服务。
+`auth.session_ttl_hours` 在读取时会被限制在 1 到 720 之间，非法值回落到 12。`auth.cookie_name` 为空时回落到 `nco_session`。保存后，`session_ttl_hours` 立即作用于新登录的会话；修改 `cookie_name` 会让当前浏览器立即失去会话，需要重新登录。`web.host` 与 `web.port` 只在启动时读取，修改后需要重启服务。
 
 `extraction.preferred_language` 目前支持 `zh` 与 `en`。取值无法识别时会关闭字段语言校验，并在日志里提示一次。
 
 `web.theme` 只提供安装级默认值：浏览器里手动切换主题后，选择会覆盖它并保存在 `localStorage`。取值无法识别时回落到 `auto`，即跟随操作系统。
 
 语言偏好只在识别时生效：修改配置后，已有卡片需要重新识别或「全部重跑」才会应用新的偏好与复核结果。中英文写法同时出现时，能确定对应关系的字段会被替换成偏好语言并标为需复核；对应关系不唯一时保留原值，只追加复核原因。原文没有该字段的偏好语言写法时保持原值，也不会额外提示。
+
+## WebUI 编辑
+
+管理员与 `su` 可以在侧边栏的「应用配置」页面修改上表中的全部字段。保存时直接写回 `config/app.yaml`，保留文件里的注释、键顺序与未知字段；只有四项已知配置会被校验：
+
+- `web.port` 必须是 1 到 65535 的整数。
+- `web.theme` 只能是 `light`、`dark` 或 `auto`。
+- `prompts.language` 与 `extraction.preferred_language` 只能使用小写字母、数字、下划线与连字符，后者可以留空。
+- `auth.session_ttl_hours` 必须是 1 到 720 的整数，`auth.cookie_name` 只能包含字母、数字、下划线、点与连字符。
+
+保存成功后，提示词语言、字段语言偏好与新会话有效期立即生效；监听地址与端口需要重启服务。普通用户看不到配置入口，直接调用接口会返回 403。
 
 ## 加载规则
 

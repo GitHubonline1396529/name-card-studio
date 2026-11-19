@@ -44,6 +44,7 @@ const state = {
   localServed: [],
   bound: false,
   fastTimer: null,
+  readOnly: false,
 };
 
 function value(id) {
@@ -122,10 +123,10 @@ function rowTemplate(provider) {
     }" data-select="${provider.id}">
       <div class="provider-row-priority">
         <b>${provider.order}</b>
-        <div class="provider-row-moves">
+        ${state.readOnly ? "" : `<div class="provider-row-moves">
           <button class="icon-btn mini" data-move="up" data-id="${provider.id}" title="上移" aria-label="上移">↑</button>
           <button class="icon-btn mini" data-move="down" data-id="${provider.id}" title="下移" aria-label="下移">↓</button>
-        </div>
+        </div>`}
       </div>
       <div class="provider-row-main">
         <div class="provider-row-top">
@@ -141,7 +142,7 @@ function rowTemplate(provider) {
           ${provider.enabled ? "" : '<span class="type-badge">已禁用</span>'}
         </div>
       </div>
-      <label class="switch" title="启用或禁用">
+      <label class="switch" title="启用或禁用"${state.readOnly ? ' hidden' : ""}>
         <input type="checkbox" data-toggle="${provider.id}" ${
           provider.enabled ? "checked" : ""
         }>
@@ -172,6 +173,15 @@ function renderList() {
 function renderBanner() {
   const banner = $("#model-banner");
   if (!banner) return;
+  if (state.readOnly) {
+    banner.classList.remove("hidden");
+    banner.innerHTML = `
+      <div class="banner-row">
+        <span class="muted">当前账号只能查看 Provider 列表，编辑、密钥与本地服务由管理员操作。</span>
+      </div>
+    `;
+    return;
+  }
   const plain = state.providers.filter((item) => item.key_mode === "plain").length;
   if (!plain) {
     banner.innerHTML = "";
@@ -233,7 +243,7 @@ function detailHead(provider, isNew) {
       </div>
       <div class="provider-detail-actions">
         ${
-          isNew
+          isNew || state.readOnly
             ? ""
             : '<button type="button" class="btn" data-action="test">测试连接</button><button type="button" class="btn danger" data-action="delete">删除</button>'
         }
@@ -423,7 +433,7 @@ function formBody(provider, isNew) {
       ${cloudSection(provider)}
       ${localSection(provider)}
       ${advancedSection(provider)}
-      <div class="provider-form-actions">
+      <div class="provider-form-actions"${state.readOnly ? ' hidden' : ""}>
         <button type="submit" class="btn primary">保存</button>
         <button type="button" class="btn" data-action="cancel">${
           isNew ? "重置" : "取消修改"
@@ -450,6 +460,7 @@ function renderDetail(provider, { isNew = false } = {}) {
   renderKeyRow(provider);
   updateLocalStatus();
   renderLocalHint();
+  lockForm();
   state.snapshot = JSON.stringify(captureForm());
   clearError();
   renderList();
@@ -464,7 +475,11 @@ function showEmptyDetail() {
   $("#provider-detail").innerHTML = `
     <div class="provider-empty">
       <h3>选择左侧 Provider</h3>
-      <p>查看和编辑连接、密钥、参数与本地服务；也可以点「新增 Provider」。</p>
+      <p>${
+        state.readOnly
+          ? "当前账号只能查看 Provider 列表。"
+          : "查看和编辑连接、密钥、参数与本地服务；也可以点「新增 Provider」。"
+      }</p>
     </div>
   `;
 }
@@ -498,20 +513,24 @@ function renderKeyRow(provider) {
   const label = pending ? "待保存" : KEY_LABELS[mode] || mode;
   const kind = pending ? "plain" : mode;
   const hint = provider?.key_hint || "";
-  const buttons = [
-    `<button type="button" class="btn mini" data-action="set-key">${
-      mode === "none" && !pending ? "设置 API Key" : "修改 API Key"
-    }</button>`,
-  ];
-  if (mode !== "none" || pending) {
-    buttons.push(
-      '<button type="button" class="btn mini ghost" data-action="clear-key">清除</button>',
-    );
-  }
-  if (mode === "plain" && state.encryption.available) {
-    buttons.push(
-      '<button type="button" class="btn mini ghost" data-action="encrypt-key">加密现有密钥</button>',
-    );
+  const buttons = state.readOnly
+    ? []
+    : [
+        `<button type="button" class="btn mini" data-action="set-key">${
+          mode === "none" && !pending ? "设置 API Key" : "修改 API Key"
+        }</button>`,
+      ];
+  if (!state.readOnly) {
+    if (mode !== "none" || pending) {
+      buttons.push(
+        '<button type="button" class="btn mini ghost" data-action="clear-key">清除</button>',
+      );
+    }
+    if (mode === "plain" && state.encryption.available) {
+      buttons.push(
+        '<button type="button" class="btn mini ghost" data-action="encrypt-key">加密现有密钥</button>',
+      );
+    }
   }
   box.innerHTML = `
     <span class="key-badge ${esc(kind)}">${esc(label)}</span>
@@ -618,12 +637,22 @@ function updateLocalStatus() {
   setDisabled(buttons.stop, !running || local.external);
   setDisabled(buttons.restart, false);
   setDisabled(buttons.logs, false);
+  lockForm();
 }
 
 function setDisabled(el, disabled) {
   if (!el) return;
   el.disabled = Boolean(disabled);
   el.classList.toggle("disabled", Boolean(disabled));
+}
+
+function lockForm() {
+  if (!state.readOnly) return;
+  const pane = $("#provider-detail");
+  if (!pane) return;
+  pane
+    .querySelectorAll("input, select, textarea, button")
+    .forEach((el) => setDisabled(el, true));
 }
 
 function captureForm() {
@@ -699,6 +728,7 @@ async function openProvider(id) {
 }
 
 function openNewProvider() {
+  if (state.readOnly) return;
   if (!confirmDiscard()) return;
   state.formMode = "new";
   state.selectedId = null;
@@ -730,6 +760,7 @@ function renderNewDetail() {
 
 async function saveProvider(event) {
   event.preventDefault();
+  if (state.readOnly) return;
   clearError();
   let payload;
   try {
@@ -772,6 +803,7 @@ async function saveProvider(event) {
 }
 
 async function moveProvider(id, direction) {
+  if (state.readOnly) return;
   const ids = state.providers.map((item) => item.id);
   const index = ids.indexOf(id);
   const next = direction === "up" ? index - 1 : index + 1;
@@ -1061,6 +1093,7 @@ function bindList() {
     if (row) openProvider(row.dataset.select);
   });
   $("#provider-list").addEventListener("change", (event) => {
+    if (state.readOnly) return;
     const toggle = event.target.closest("[data-toggle]");
     if (toggle) toggleProvider(toggle.dataset.toggle, toggle.checked);
   });
@@ -1194,6 +1227,7 @@ export async function refreshModelsView() {
         renderKeyRow(provider);
         updateLocalStatus();
         renderLocalHint();
+        lockForm();
       }
     }
     refreshProviderSelect(data);
@@ -1243,7 +1277,10 @@ function maybeFastPoll() {
   }, 2000);
 }
 
-export function initModelsView() {
+export function initModelsView({ isAdmin = true } = {}) {
+  state.readOnly = !isAdmin;
+  $("#btn-provider-new").classList.toggle("hidden", state.readOnly);
+  $("#btn-provider-probe").classList.toggle("hidden", state.readOnly);
   if (state.bound) return;
   state.bound = true;
   bindList();

@@ -105,7 +105,18 @@
 
 Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `api_key_enc`。
 
+只有 `GET /api/providers`、`GET /api/providers/local/catalog` 与 `GET /api/providers/{provider_id}/local/status` 对普通用户开放；其余 Provider 接口都需要 `admin` 或 `su`，普通用户调用返回 403。
+
 路径字段统一脱敏：`model_path` 与 `exe` 保留可编辑原值，列表展示用 `model_path_display` 和 `exe_display`；接口不返回 `config_path`、`log_path` 或 `exe` 的解析结果，本地日志回传前也会去掉项目根目录。规则见[部署信息与路径脱敏](coding-conventions.md#部署信息与路径脱敏)。
+
+### 应用配置
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| `GET` | `/api/settings/app` | 读取 `config/app.yaml` 的有效配置，需要 admin 或 su |
+| `PUT` | `/api/settings/app` | 校验并写回配置，返回 `settings` 与 `restart_required` |
+
+`PUT` 接受 `web`、`prompts`、`extraction` 与 `auth` 的任意子集，未提交的字段保持原值。写入使用 ruamel round-trip，保留注释、键顺序与未知字段；非法值返回 400，提示文案在 `src/messages.py`。保存后进程内的 `APP_CONFIG`、`PROMPT_LANG` 与 `PREFERRED_LANGUAGE` 立即刷新，监听地址与端口要重启才生效。
 
 ### 错误约定
 
@@ -302,9 +313,13 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ### 业务编排
 
-`src.services.card_service` 编排 OCR、批量 LLM、导出与旧照片迁移。批量流程的阶段实现位于 `src/services/batch.py`。
+`src.services.card_service` 编排 OCR、批量 LLM、导出与旧照片迁移。批量流程的阶段实现位于 `src/services/batch.py`；`src/services/settings.py` 负责应用配置的校验与写回。
 
 ::: src.services.card_service.CardService
+
+::: src.services.settings.load_settings
+
+::: src.services.settings.save_settings
 
 ### Excel 导出
 

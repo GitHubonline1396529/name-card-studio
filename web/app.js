@@ -10,6 +10,7 @@ import {
 } from "./models.js";
 import { initTheme } from "./theme.js";
 import { initUsersView, refreshUsersView } from "./users.js";
+import { initSettingsView, refreshSettingsView } from "./settings.js";
 
 const state = {
   cards: [],
@@ -773,6 +774,7 @@ function showView(name, { updateHash = true } = {}) {
   $("#view-data").classList.toggle("hidden", view !== "data");
   $("#view-models").classList.toggle("hidden", view !== "models");
   $("#view-users").classList.toggle("hidden", view !== "users");
+  $("#view-settings").classList.toggle("hidden", view !== "settings");
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
@@ -787,6 +789,10 @@ function showView(name, { updateHash = true } = {}) {
   if (view === "users") {
     closeDetail();
     refreshUsersView();
+  }
+  if (view === "settings") {
+    closeDetail();
+    refreshSettingsView();
   }
   if (updateHash && location.hash !== `#${view}`) {
     history.replaceState(null, "", `#${view}`);
@@ -914,12 +920,14 @@ function bindAccount() {
   }
   const isManager = MANAGER_ROLES.has(me.user.role);
   $("#nav-users").classList.toggle("hidden", !isManager);
+  $("#nav-settings").classList.toggle("hidden", !isManager);
   if (isManager) {
-    VIEWS.push("users");
+    VIEWS.push("users", "settings");
     initUsersView({
       isSu: me.user.role === "su",
       currentUsername: me.user.username,
     });
+    initSettingsView();
   }
   let stats = {};
   try {
@@ -935,7 +943,7 @@ function bindAccount() {
       openArchiveDetail(id);
     },
   });
-  initModelsView();
+  initModelsView({ isAdmin: isManager });
   await refresh();
   await refreshProviderSelect();
   const initial = location.hash.replace("#", "");

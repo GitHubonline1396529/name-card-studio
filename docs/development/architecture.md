@@ -14,11 +14,11 @@
 | `src/pipeline/` | 预处理、OCR、二维码、规则抽取、合并 |
 | `src/providers/` | YAML 配置、加密、优先级选择与模板 |
 | `src/llm/` | Provider 调用、限流、缓存与本地 llama.cpp 管理 |
-| `src/services/` | 业务编排，含 OCR、批量抽取、迁移 |
+| `src/services/` | 业务编排，含 OCR、批量抽取、迁移与应用配置读写 |
 | `src/export/` | Excel 样式、重复检测、行写入 |
 | `src/exporter.py` | Excel 导出入口 |
 | `src/web/` | FastAPI 应用、任务队列、路由与数据视图接口 |
-| `web/` | 前端静态文件，含归档、数据视图与模型配置 |
+| `web/` | 前端静态文件，含归档、数据视图、模型配置与用户管理 |
 
 依赖方向是 `web → services → pipeline/llm/storage → core`，`providers` 被 `llm`、`services` 与 `web` 共享。`pipeline` 与 `storage` 互不依赖，`core` 不依赖任何业务包。
 
@@ -63,6 +63,14 @@
 4. 自动选择按数组顺序遍历启用的 Provider，云端请求 `/models`，本地检查 `/health` 与文件。
 5. 本地 llama.cpp 由 `LocalServerManager` 独立管理，WebUI 可以随时启动、停止、重启和查看日志。
 6. 应用启动不拉起本地服务；应用退出按 `stop_on_exit` 停止本程序启动的进程。
+7. 普通用户只能读 Provider 列表、本地目录与本地状态；其余接口在服务端要求 admin 或 `su`。
+
+## 应用配置数据流
+
+1. 管理员进入 `#settings`，`GET /api/settings/app` 返回 `config/app.yaml` 合并默认值后的 `web`、`prompts`、`extraction` 与 `auth`。
+2. 保存时 `PUT /api/settings/app` 校验已知字段，再用 ruamel round-trip 写回运行时文件，注释、键顺序与未知键原样保留。
+3. 写盘成功后刷新进程内的 `APP_CONFIG`、`PROMPT_LANG`、`PREFERRED_LANGUAGE` 与 WebUI 绑定值；监听地址与端口在下次启动时生效。
+4. 提示词语言与字段语言偏好立即作用于新的识别任务，已有卡片仍需重新识别或「全部重跑」。
 
 ## 关键约束
 

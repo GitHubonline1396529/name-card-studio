@@ -421,16 +421,18 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 
 ### 阶段 5：配置模块
 
-- [ ] 实现 `GET /api/settings/app` 与 `PUT /api/settings/app`，用 ruamel 保留 YAML 注释。
-- [ ] 新增应用配置页面，覆盖 web、prompts、extraction 与 auth。
-- [ ] Provider 管理读写权限拆分，普通用户只读列表。
-- [ ] 侧边栏按角色显示配置入口。
-- [ ] 补配置权限与写回测试。
-- [ ] 往 `CHANGELOG.md` 写应用配置页与 Provider 权限拆分条目。
+- [x] 实现 `GET /api/settings/app` 与 `PUT /api/settings/app`，用 ruamel 保留 YAML 注释。
+- [x] 新增应用配置页面，覆盖 web、prompts、extraction 与 auth。
+- [x] Provider 管理读写权限拆分，普通用户只读列表。
+- [x] 侧边栏按角色显示配置入口。
+- [x] 补配置权限与写回测试。
+- [x] 往 `CHANGELOG.md` 写应用配置页与 Provider 权限拆分条目。
 
 分支：`feat/settings`，合并前手动走查配置保存与普通用户只读状态。
 
 验收标准：普通用户不能改配置；管理员保存后 YAML 注释与未知字段保留。
+
+阶段 5 记录 (2026-11-19)：新增 `src/services/settings.py`，用 ruamel round-trip 读 `config/app.yaml`，只校验已知字段，其余内容原样写回；保存后刷新进程内的 `APP_CONFIG`、`PROMPT_LANG`、`PREFERRED_LANGUAGE` 与监听设置。`/api/settings/app` 的读写都需要 admin 或 `su`。Provider 路由按方法拆分：列表、本地目录与本地状态可读，新增、更新、删除、排序、密钥、测试、模型列表与本地服务控制需要管理员；`web/models.js` 以只读模式渲染普通用户的列表与详情。配置页、侧边栏入口与相关文档同批更新。
 
 ### 阶段 6：加固与文档
 

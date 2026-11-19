@@ -66,6 +66,17 @@ NO_EXCEL_YET = "还没有导出过 Excel，请到「数据视图」点「导出 
 
 FRONTEND_MISSING = "前端文件缺失"
 SERVER_ERROR = "服务器错误：{error}"
+SETTINGS_BODY_INVALID = "配置请求格式不正确"
+SETTINGS_HOST_INVALID = "监听地址不能为空"
+SETTINGS_PORT_INVALID = "端口必须是 1 到 65535 的整数"
+SETTINGS_BOOLEAN_INVALID = "布尔配置项必须是 true 或 false"
+SETTINGS_THEME_INVALID = "主题必须是 light、dark 或 auto"
+SETTINGS_LANGUAGE_INVALID = "语言只能使用小写字母、数字、下划线与连字符"
+SETTINGS_SESSION_TTL_INVALID = "登录有效期必须是 1 到 720 的整数"
+SETTINGS_COOKIE_NAME_INVALID = (
+    "Cookie 名称只能包含字母、数字、下划线、点与连字符"
+)
+SETTINGS_SAVE_FAILED = "保存配置失败：{error}"
 
 LLM_NOT_CONFIGURED = (
     "没有可用的模型配置，请到「模型配置」添加 Provider，或启用本地 llama.cpp。"

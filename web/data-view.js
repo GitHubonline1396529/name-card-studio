@@ -81,6 +81,7 @@ const state = {
   detailSeq: 0,
   detailCard: null,
   onOpenArchive: null,
+  scope: "my",
   relationshipOptions: {
     wechat_contact: [...RELATIONSHIP_FALLBACK.wechat_contact],
     nature: [...RELATIONSHIP_FALLBACK.nature],
@@ -99,9 +100,13 @@ export function initDataView(options = {}) {
   if (Array.isArray(options.relationshipOptions?.wechat_contact)) {
     state.relationshipOptions.wechat_contact =
       options.relationshipOptions.wechat_contact;
+  } else if (Array.isArray(options.wechatMarkOptions)) {
+    state.relationshipOptions.wechat_contact = options.wechatMarkOptions;
   }
   if (Array.isArray(options.relationshipOptions?.nature)) {
     state.relationshipOptions.nature = options.relationshipOptions.nature;
+  } else if (Array.isArray(options.natureOptions)) {
+    state.relationshipOptions.nature = options.natureOptions;
   }
 
   $("#data-search").addEventListener("input", (event) => {
@@ -113,6 +118,11 @@ export function initDataView(options = {}) {
     if (item) openEntry(item.dataset.cardId);
   });
   $("#data-detail").addEventListener("click", async (event) => {
+    const remove = event.target.closest("[data-delete-card]");
+    if (remove) {
+      await deleteCard(remove.dataset.deleteCard);
+      return;
+    }
     const relationship = event.target.closest("[data-rel-field][data-rel-value]");
     if (relationship) {
       await saveRelationship(
@@ -143,6 +153,13 @@ export function initDataView(options = {}) {
     toggleFilterPanel();
   });
   $("#data-filter-panel").addEventListener("click", (event) => {
+    const scope = event.target.closest("[data-mark-scope]");
+    if (scope) {
+      state.scope = scope.dataset.markScope === "team" ? "team" : "my";
+      renderFilterPanel();
+      applyFilters();
+      return;
+    }
     const option = event.target.closest(
       "[data-filter-group][data-filter-value]",
     );
@@ -220,8 +237,11 @@ function filteredCards() {
     const hay = [
       card.id,
       card.label,
-      card.wechat_contact,
+      card.my_wechat_contact,
       card.nature,
+      card.created_by,
+      card.reviewer,
+      ...Object.values(card.wechat_mark_summary || {}).flat(),
       ...(card.entries || []).flatMap((entry) => [
         entry.name,
         entry.company,
@@ -234,6 +254,21 @@ function filteredCards() {
   });
 }
 
+export function markMatchesScope(card, status, scope) {
+  if (scope === "team") {
+    const summary = card.wechat_mark_summary || {};
+    if (status === "未标记") {
+      return !Object.values(summary).some((users) => users?.length);
+    }
+    return Boolean(summary[status]?.length);
+  }
+  return (card.my_wechat_contact || "未标记") === status;
+}
+
+function wechatStatusForKey(card, status) {
+  return markMatchesScope(card, status, state.scope);
+}
+
 function matchesFilters(card) {
   const filters = state.filters;
   if (
@@ -244,7 +279,9 @@ function matchesFilters(card) {
   }
   if (
     filters.wechat_contact.size &&
-    !filters.wechat_contact.has(card.wechat_contact || "未标记")
+    ![...filters.wechat_contact].some((status) =>
+      wechatStatusForKey(card, status),
+    )
   ) {
     return false;
   }
@@ -318,13 +355,14 @@ function itemHtml(card) {
   if (card.nature && card.nature !== "未标记") {
     tags.push(`<span class="tag nature">${esc(card.nature)}</span>`);
   }
-  const wechatTag = WECHAT_CONTACT_TAGS[card.wechat_contact];
+  const wechatTag = WECHAT_CONTACT_TAGS[card.my_wechat_contact];
   if (wechatTag) {
     tags.push(
       `<span class="tag ${wechatTag.className}">${wechatTag.label}</span>`,
     );
   }
   if (entry.has_qr) tags.push('<span class="tag">微信二维码</span>');
+  if (card.is_duplicate) tags.push('<span class="tag dup">重复卡</span>');
   const active = card.id === state.selectedId ? "active" : "";
   return `
     <button class="data-item ${active}" data-card-id="${card.id}">
@@ -357,18 +395,33 @@ async function openEntry(cardId) {
 
 function renderDetail(card) {
   const entries = card.entries || [];
+  const metaBits = [];
+  if (card.created_by) metaBits.push(`上传者 ${esc(card.created_by)}`);
+  if (card.reviewed) {
+    metaBits.push(card.reviewer ? `复核员 ${esc(card.reviewer)}` : "已复核");
+  } else {
+    metaBits.push("未复核");
+  }
+  if (card.created_at) metaBits.push(`创建于 ${esc(shortTime(card.created_at))}`);
+  const duplicateBadge = card.is_duplicate
+    ? `<span class="badge dup" title="与 ${esc(card.duplicate_of)} 重复">重复卡</span>`
+    : "";
   const head = `
     <header class="data-detail-head">
       <div class="data-detail-title">
         <h2>${esc(displayName(card))}</h2>
         <p class="muted">${esc(displayCompany(card))}</p>
+        <p class="data-meta">${metaBits.join(" · ")}</p>
         <button class="id-copy" data-copy="${card.id}" title="点击复制 ID">ID ${card.id}</button>
       </div>
       <div class="data-detail-side">
+        ${card.can_delete ? `<button class="btn danger" data-delete-card="${card.id}">删除卡片</button>` : ""}
         <button class="btn data-archive-link" data-open-archive="${card.id}">在名片归档中查看</button>
         <div class="data-detail-badges">
           <span class="badge" data-status="${esc(card.status)}">${esc(card.status_label || card.status)}</span>
+          ${card.reviewed ? '<span class="badge reviewed">已复核</span>' : ""}
           ${card.needs_review ? '<span class="badge review">需复核</span>' : ""}
+          ${duplicateBadge}
         </div>
       </div>
     </header>
@@ -405,24 +458,28 @@ function renderDetail(card) {
 }
 
 function relationshipSection(card) {
-  const wechat = card.wechat_contact || "未标记";
+  const mine = card.my_wechat_contact || "未标记";
   const nature = card.nature || "未标记";
   return `
     <section class="data-entry relationship-card">
       <div class="data-entry-head">
         <h3>跟进状态</h3>
-        <span class="muted">手动标记，重跑识别不会丢失</span>
+        <span class="muted">我的标记独立保存，重跑识别不会丢失</span>
       </div>
       <div class="choice-row">
-        <span class="choice-label">微信联系</span>
+        <span class="choice-label">我的微信</span>
         <div class="choice-group">
           ${choiceButtons(
             card.id,
             "wechat_contact",
             state.relationshipOptions.wechat_contact,
-            wechat,
+            mine,
           )}
         </div>
+      </div>
+      <div class="mark-summary">
+        <span class="choice-label">团队汇总</span>
+        ${markSummaryHtml(card)}
       </div>
       <div class="choice-row">
         <span class="choice-label">性质</span>
@@ -439,6 +496,23 @@ function relationshipSection(card) {
   `;
 }
 
+function markSummaryHtml(card) {
+  const summary = card.wechat_mark_summary || {};
+  const rows = state.relationshipOptions.wechat_contact
+    .filter((status) => status !== "未标记")
+    .filter((status) => summary[status]?.length)
+    .map(
+      (status) => `
+        <span class="mark-summary-row">
+          <b>${esc(status)}</b>
+          ${summary[status].map((user) => esc(user)).join("、")}
+        </span>
+      `,
+    );
+  if (!rows.length) return '<span class="muted">还没有人标记这张卡</span>';
+  return `<div class="mark-summary-list">${rows.join("")}</div>`;
+}
+
 function choiceButtons(cardId, field, options, current) {
   return options
     .map(
@@ -452,40 +526,107 @@ function choiceButtons(cardId, field, options, current) {
     .join("");
 }
 
+function currentMark(card, field) {
+  if (field === "wechat_contact") return card.my_wechat_contact || "未标记";
+  return card[field] || "未标记";
+}
+
+function applyCardFields(target, source) {
+  if (!target || !source) return;
+  [
+    "created_by",
+    "reviewed",
+    "reviewer",
+    "needs_review",
+    "is_duplicate",
+    "duplicate_of",
+    "can_delete",
+    "my_wechat_contact",
+    "wechat_contact",
+    "wechat_mark_summary",
+    "nature",
+  ].forEach((key) => {
+    if (key in source) target[key] = source[key];
+  });
+}
+
 async function saveRelationship(cardId, field, value) {
   if (!cardId) return;
   const card = state.cards.find((item) => item.id === cardId);
-  if (!card || (card[field] || "未标记") === value) return;
-  const previous = card[field];
-  card[field] = value;
-  if (state.detailCard?.id === cardId) state.detailCard[field] = value;
+  if (!card || currentMark(card, field) === value) return;
+  const previous = currentMark(card, field);
+  if (field === "wechat_contact") {
+    card.my_wechat_contact = value;
+    card.wechat_contact = value;
+  } else {
+    card[field] = value;
+  }
+  if (state.detailCard?.id === cardId) {
+    if (field === "wechat_contact") {
+      state.detailCard.my_wechat_contact = value;
+      state.detailCard.wechat_contact = value;
+    } else {
+      state.detailCard[field] = value;
+    }
+  }
   paintRelationship();
   renderList();
   try {
-    const data = await api(`/api/cards/${cardId}/relationship`, {
+    const url =
+      field === "wechat_contact"
+        ? `/api/cards/${cardId}/wechat-mark`
+        : `/api/cards/${cardId}/nature`;
+    const body =
+      field === "wechat_contact" ? { status: value } : { nature: value };
+    const data = await api(url, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ [field]: value }),
+      body: JSON.stringify(body),
     });
     if (data?.card) {
-      card.wechat_contact = data.card.wechat_contact;
-      card.nature = data.card.nature;
+      applyCardFields(card, data.card);
       if (state.detailCard?.id === cardId) {
-        state.detailCard.wechat_contact = data.card.wechat_contact;
-        state.detailCard.nature = data.card.nature;
+        state.detailCard = data.card;
+        const pane = $("#data-detail");
+        const top = pane.scrollTop;
+        renderDetail(data.card);
+        pane.scrollTop = top;
       }
-      paintRelationship();
-      renderList();
     }
     toast("已保存", "ok");
   } catch (err) {
-    card[field] = previous;
-    if (state.detailCard?.id === cardId) {
-      state.detailCard[field] = previous;
+    if (field === "wechat_contact") {
+      card.my_wechat_contact = previous;
+      card.wechat_contact = previous;
+      if (state.detailCard?.id === cardId) {
+        state.detailCard.my_wechat_contact = previous;
+        state.detailCard.wechat_contact = previous;
+      }
+    } else {
+      card[field] = previous;
+      if (state.detailCard?.id === cardId) state.detailCard[field] = previous;
     }
     paintRelationship();
     renderList();
     toast(`保存失败：${err.message}`, "err");
+  }
+}
+
+async function deleteCard(cardId) {
+  if (!cardId) return;
+  if (!confirm("删除后进入回收站（data/trash），确定？")) return;
+  try {
+    await api(`/api/cards/${cardId}`, { method: "DELETE" });
+    state.cards = state.cards.filter((item) => item.id !== cardId);
+    if (state.selectedId === cardId) {
+      state.selectedId = null;
+      state.detailCard = null;
+    }
+    renderList();
+    await ensureSelection();
+    toast("已移入回收站", "ok");
+  } catch (err) {
+    toast(`删除失败：${err.message}`, "err");
   }
 }
 
@@ -494,8 +635,7 @@ function paintRelationship() {
   if (!card) return;
   $("#data-detail").querySelectorAll("[data-rel-field]").forEach((button) => {
     const active =
-      (card[button.dataset.relField] || "未标记") ===
-      button.dataset.relValue;
+      currentMark(card, button.dataset.relField) === button.dataset.relValue;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });
@@ -510,6 +650,7 @@ function renderFilterPanel() {
       return `
         <div class="filter-group">
           <div class="filter-group-label">${group.label}</div>
+          ${group.key === "wechat_contact" ? scopeSwitchHtml() : ""}
           <div class="filter-options">
             ${options
               .map(
@@ -539,6 +680,20 @@ function groupOptions(group) {
     return state.relationshipOptions.wechat_contact;
   }
   return group.options || [];
+}
+
+function scopeSwitchHtml() {
+  const button = (value, label) => `
+    <button class="scope-btn ${state.scope === value ? "active" : ""}"
+      type="button" data-mark-scope="${value}"
+      aria-pressed="${state.scope === value}">${label}</button>
+  `;
+  return `
+    <div class="scope-switch" role="group" aria-label="微信标记筛选口径">
+      ${button("my", "我的")}
+      ${button("team", "团队")}
+    </div>
+  `;
 }
 
 function normalizeOptions(options) {
@@ -656,6 +811,10 @@ function cell(key, value) {
 function displayName(card) {
   const entry = (card.entries || [])[0] || {};
   return entry.name || card.label || "未识别";
+}
+
+function shortTime(value) {
+  return String(value || "").slice(0, 16).replace("T", " ");
 }
 
 function displayCompany(card) {

@@ -102,6 +102,7 @@ def test_update_wechat_mark_persists_per_user(
     assert card["my_wechat_contact"] == "已加"
     assert card["wechat_contact"] == "已加"
     assert card["wechat_mark_summary"]["已加"] == ["su"]
+    assert card["entries"][0]["name"] == "张伟"
     stored = card_store.get(card_id)
     assert stored["wechat_marks"]["su"]["status"] == "已加"
     assert stored["wechat_contact"] == "未标记"

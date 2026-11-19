@@ -110,14 +110,14 @@ def build_router(ctx: AppContext) -> APIRouter:
         actor = current_user(request)
         body = await _json_object(request, messages.WECHAT_MARK_BODY_INVALID)
         ctx.store.set_wechat_mark(card_id, actor.username, body.get("status"))
-        return {"card": _card_payload(ctx, card_id, actor)}
+        return {"card": _card_payload(ctx, card_id, actor, detail=True)}
 
     @router.patch("/api/cards/{card_id}/nature")
     async def update_nature(card_id: str, request: Request):
         actor = current_user(request)
         body = await _json_object(request, messages.RELATIONSHIP_BODY_INVALID)
         ctx.store.set_nature(card_id, body.get("nature"))
-        return {"card": _card_payload(ctx, card_id, actor)}
+        return {"card": _card_payload(ctx, card_id, actor, detail=True)}
 
     @router.patch("/api/cards/{card_id}/relationship")
     async def update_relationship(card_id: str, request: Request):
@@ -135,7 +135,7 @@ def build_router(ctx: AppContext) -> APIRouter:
             touched = True
         if not touched:
             raise CardError(messages.RELATIONSHIP_NO_FIELDS)
-        return {"card": _card_payload(ctx, card_id, actor)}
+        return {"card": _card_payload(ctx, card_id, actor, detail=True)}
 
     @router.patch("/api/cards/{card_id}/fields")
     async def update_fields(card_id: str, request: Request):

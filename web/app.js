@@ -298,6 +298,7 @@ function cardHtml(card) {
         <div class="card-sub">${shortId(card.id)} · ${images.length} 图 · ${esc(fmtTime(card.created_at))}</div>
         <div class="card-foot">
           ${badgeFor(card)}
+          ${card.is_duplicate ? '<span class="badge dup">重复</span>' : ""}
           ${card.needs_review ? '<span class="badge review">需复核</span>' : ""}
         </div>
       </div>
@@ -344,7 +345,7 @@ function renderDetail(card) {
   const images = card.images || [];
   const shots = images.map((img, idx) => `
     <div class="shot">
-      ${images.length > 1 ? `<button class="shot-del" data-del-image="${esc(img.sha256)}" title="删除这张图" aria-label="删除这张图">×</button>` : ""}
+      ${images.length > 1 && card.can_delete ? `<button class="shot-del" data-del-image="${esc(img.sha256)}" title="删除这张图" aria-label="删除这张图">×</button>` : ""}
       <img src="${img.image_url}" alt="" data-open="${img.image_url}">
       <div class="shot-meta"><span>图 ${idx + 1} · ${esc(img.original_name || "")}</span><span>${img.ocr_status === "done" ? `OCR ${(img.ocr_mean || 0).toFixed(2)}` : "未识别"}</span></div>
       <pre>${esc(img.ocr_text || "（还没有文字）")}</pre>
@@ -376,14 +377,24 @@ function renderDetail(card) {
       notices.push(`<div class="notice err">${esc(err)}</div>`);
     });
   }
+  if (card.is_duplicate) {
+    notices.push(`<div class="notice">重复卡：最早的同组卡片是 ${esc(card.duplicate_of)}。</div>`);
+  }
 
   const llm = card.llm || {};
   const llmLine = llm.model
     ? `${esc(llm.model)} · ${esc(llm.backend || "")} · ${esc(llm.prompt_version || "")}`
     : "尚未调用 LLM";
+  const reviewerLine = card.reviewed
+    ? (card.reviewer || "未记录")
+    : "未复核";
 
   $("#detail-body").innerHTML = `
     ${notices.join("")}
+    <div class="section">
+      <h3>归属</h3>
+      <p class="muted">上传者 ${esc(card.created_by || "未知")} · 复核员 ${esc(reviewerLine)}</p>
+    </div>
     <div class="section">
       <h3>图片（${images.length}/2）</h3>
       <div class="shots">${shots || '<p class="muted">还没有图片</p>'}</div>
@@ -413,7 +424,9 @@ function renderDetail(card) {
     actions.push(`<button class="btn primary" data-act="ocr"${reviewed ? " disabled" : ""}>${label}</button>`);
     if (images.length < 2) actions.push(`<button class="btn" data-act="add">补图</button>`);
   }
-  actions.push(`<button class="btn danger" data-act="delete">删除卡片</button>`);
+  if (card.can_delete) {
+    actions.push(`<button class="btn danger" data-act="delete">删除卡片</button>`);
+  }
   actions.push(`<button class="btn ghost" data-act="close">关闭</button>`);
   actions.push(reviewToggleHtml(card));
 
@@ -915,6 +928,8 @@ function bindAccount() {
   } catch (_) { /* ignore */ }
   initDataView({
     relationshipOptions: stats.relationship_options,
+    wechatMarkOptions: stats.wechat_mark_options,
+    natureOptions: stats.nature_options,
     onOpenArchive: (id) => {
       showView("archive");
       openArchiveDetail(id);

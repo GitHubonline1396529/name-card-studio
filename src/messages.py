@@ -140,6 +140,12 @@ AUTH_PASSWORD_RESET = "已重置 {username} 的密码，下次登录需要修改
 AUTH_PASSWORD_CHANGED = "密码已修改"
 AUTH_SU_READY = "su 已初始化，现在可以启动服务"
 AUTH_USERS_EMPTY = "还没有任何用户"
+AUTH_LOGIN_BODY_INVALID = "登录请求格式不正确"
+AUTH_LOGIN_RATE_LIMITED = "尝试次数过多，请 {seconds} 秒后再试"
+AUTH_PASSWORD_BODY_INVALID = "密码请求格式不正确"
+AUTH_CSRF_INVALID = "请求校验失败，请刷新页面后重试"
+AUTH_PASSWORD_CHANGE_REQUIRED = "首次登录需要先修改密码"
+AUTH_LOGGED_OUT = "已退出登录"
 ROLE_LABELS = {"su": "超级管理员", "admin": "管理员", "user": "普通用户"}
 
 LOCAL_SERVER_NOT_LOCAL = "这个 Provider 不是本地 llama.cpp。"

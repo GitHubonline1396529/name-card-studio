@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from fastapi import UploadFile
 
 from .. import messages
+from ..auth import AuthStore
 from ..core.errors import CardError, TooManyImages
 from ..core.status import STATUS_OCR_PENDING, STATUS_STALE
 from ..llm.local_server import LocalServerManager
@@ -14,6 +15,7 @@ from ..providers import ProviderStore, SecretBox
 from ..services.card_service import CardService
 from ..storage.card_store import CardStore
 from .jobs import JobManager
+from .security import LoginLimiter
 
 
 @dataclass
@@ -26,6 +28,8 @@ class AppContext:
     providers: ProviderStore
     local_servers: LocalServerManager
     secret_box: SecretBox
+    auth: AuthStore
+    login_limiter: LoginLimiter
     ocr_statuses: frozenset[str]
     provider_health: dict[str, dict]
 
@@ -37,6 +41,7 @@ def make_context(
     providers: ProviderStore,
     local_servers: LocalServerManager,
     secret_box: SecretBox,
+    auth: AuthStore,
 ):
     """Build the shared context with the default OCR status set."""
     return AppContext(
@@ -46,6 +51,8 @@ def make_context(
         providers=providers,
         local_servers=local_servers,
         secret_box=secret_box,
+        auth=auth,
+        login_limiter=LoginLimiter(),
         ocr_statuses=frozenset({STATUS_OCR_PENDING, STATUS_STALE}),
         provider_health={},
     )

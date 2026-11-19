@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN" data-theme-default="__APP_THEME__">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · 名片归档</title>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var pref = null;
+      try {
+        pref = localStorage.getItem("name-card-ocr.theme");
+      } catch (_) { /* ignore */ }
+      if (pref !== "light" && pref !== "dark" && pref !== "auto") {
+        pref = root.dataset.themeDefault || "auto";
+      }
+      if (pref !== "light" && pref !== "dark") pref = "auto";
+      var dark =
+        pref === "dark" ||
+        (pref === "auto" &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches);
+      root.dataset.theme = dark ? "dark" : "light";
+      root.dataset.themePref = pref;
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-body">
+  <main class="login-shell">
+    <section class="login-card">
+      <div class="login-brand">
+        <span class="logo">名片</span>
+        <div>
+          <h1>名片管理</h1>
+          <p>本地 OCR · 按需 LLM</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="login-form">
+        <p id="login-lead" class="login-lead">请使用管理员分配的账号登录。</p>
+        <label class="form-field">
+          <span>用户名</span>
+          <input id="login-username" name="username" autocomplete="username" required autofocus>
+        </label>
+        <label class="form-field">
+          <span>密码</span>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <div id="login-error" class="form-error hidden"></div>
+        <button type="submit" class="btn primary login-submit">登录</button>
+      </form>
+
+      <form id="password-form" class="login-form hidden">
+        <p id="password-lead" class="login-lead"></p>
+        <label class="form-field">
+          <span>新密码</span>
+          <input id="new-password" type="password" autocomplete="new-password" required>
+        </label>
+        <label class="form-field">
+          <span>再输一次</span>
+          <input id="confirm-password" type="password" autocomplete="new-password" required>
+        </label>
+        <p class="form-note">密码至少 8 位。修改后需要用新密码重新登录其他设备。</p>
+        <div id="password-error" class="form-error hidden"></div>
+        <button type="submit" class="btn primary login-submit">保存并进入</button>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/static/login.js"></script>
+</body>
+</html>

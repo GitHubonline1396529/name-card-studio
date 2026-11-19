@@ -19,7 +19,8 @@ python -m pytest -m slow
 
 | 文件 | 覆盖内容 |
 |---|---|
-| `tests/conftest.py` | 临时 `data/`、`output/`、`config/` 与密钥目录，图片夹具、样例名片文本 |
+| `tests/conftest.py` | 临时 `data/`、`output/`、`config/`、`data/auth.db` 与密钥目录，图片夹具、样例名片文本 |
+| `tests/webclient.py` | 已登录的 `TestClient` 辅助，自动初始化 `su` 并带上 CSRF 头 |
 | `tests/card_factory.py` | 合成名片、透视拍照模拟、生成图片与标注 |
 | `tests/test_card_factory.py` | 二维码生成与解码、卡片渲染、拍照确定性、数据集写出 |
 | `tests/test_qr.py` | 二维码分类、扫描汇总、写回字段 |
@@ -36,6 +37,9 @@ python -m pytest -m slow
 | `tests/test_migration_script.py` | 旧 `.env` 一次性迁移、dry-run、备份与删除 |
 | `tests/test_qr_image.py` | 微信链接生成二维码 PNG 并可解码 |
 | `tests/test_web_api.py` | 数据视图列表字段、跟进状态 PATCH、字段编辑 PATCH、复核 PATCH、统计选项、二维码接口与 404 分支 |
+| `tests/test_auth.py` | 密码哈希、账号与会话存储、角色权限矩阵、禁用与改密后的会话失效 |
+| `tests/test_cli_user.py` | `user init-su`、`create`、`list`、`reset-password` 与 `serve` 启动检查 |
+| `tests/test_web_auth.py` | 登录页、会话 cookie、401/403、CSRF、登出、改密轮换、首次改密与登录限流 |
 
 ## 命名
 

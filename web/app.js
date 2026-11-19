@@ -1,6 +1,6 @@
 /* 名片归档前端：拖拽上传、卡片网格、详情、批量进度 */
 
-import { $, api, esc, fmtTime, shortId, toast } from "./shared.js";
+import { $, api, esc, fmtTime, setCsrfToken, shortId, toast } from "./shared.js";
 import { initDataView, refreshDataView } from "./data-view.js";
 import { isWatching, watchJob } from "./jobs.js";
 import {
@@ -782,11 +782,116 @@ function bindSidebar() {
   });
 }
 
+/* ------------------------------------------------------------------ 账号 */
+const ROLE_LABELS = { su: "超级管理员", admin: "管理员", user: "普通用户" };
+
+function renderAccount(user) {
+  $("#user-name").textContent = user.label || user.username;
+  $("#user-role").textContent = ROLE_LABELS[user.role] || user.role;
+  $("#user-name").title = user.username;
+}
+
+async function logout() {
+  try {
+    await api("/api/auth/logout", { method: "POST" });
+  } catch (_) { /* ignore */ }
+  location.replace("/login");
+}
+
+function passwordError(message) {
+  const el = $("#pw-error");
+  if (!message) {
+    el.classList.add("hidden");
+    return;
+  }
+  el.textContent = message;
+  el.classList.remove("hidden");
+}
+
+function openPasswordDialog({ forced = false } = {}) {
+  const dialog = $("#password-dialog");
+  dialog.dataset.forced = forced ? "1" : "";
+  dialog.classList.remove("hidden");
+  dialog.setAttribute("aria-hidden", "false");
+  $("#password-hint").textContent = forced
+    ? "首次登录需要先修改密码，修改后才能继续使用。"
+    : "修改后其他设备上的登录会立即失效。";
+  $("#pw-cancel").classList.toggle("hidden", forced);
+  $("#pw-current").value = "";
+  $("#pw-new").value = "";
+  $("#pw-confirm").value = "";
+  passwordError("");
+  $("#pw-current").focus();
+}
+
+function closePasswordDialog() {
+  const dialog = $("#password-dialog");
+  if (dialog.dataset.forced === "1") return;
+  dialog.classList.add("hidden");
+  dialog.setAttribute("aria-hidden", "true");
+}
+
+async function submitPassword(event) {
+  event.preventDefault();
+  passwordError("");
+  const current = $("#pw-current").value;
+  const next = $("#pw-new").value;
+  const confirm = $("#pw-confirm").value;
+  if (!current) return passwordError("请输入当前密码");
+  if (next.length < 8) return passwordError("新密码至少 8 位");
+  if (next !== confirm) return passwordError("两次输入的新密码不一致");
+  const button = $("#password-form button[type='submit']");
+  button.disabled = true;
+  try {
+    const res = await api("/api/auth/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password: current, new_password: next }),
+    });
+    setCsrfToken(res.csrf_token);
+    renderAccount(res.user);
+    toast("密码已修改", "ok");
+    if ($("#password-dialog").dataset.forced === "1") {
+      location.reload();
+      return;
+    }
+    closePasswordDialog();
+  } catch (err) {
+    passwordError(err.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function bindAccount() {
+  $("#btn-logout").addEventListener("click", logout);
+  $("#btn-password").addEventListener("click", () => openPasswordDialog());
+  $("#password-form").addEventListener("submit", submitPassword);
+  $("#pw-cancel").addEventListener("click", closePasswordDialog);
+  $("#password-close").addEventListener("click", closePasswordDialog);
+  $("#password-dialog").addEventListener("click", (event) => {
+    if (event.target.id === "password-dialog") closePasswordDialog();
+  });
+}
+
 /* ------------------------------------------------------------------ 启动 */
 (async function boot() {
   initTheme();
   initSidebarToggle();
   bindSidebar();
+  bindAccount();
+  let me;
+  try {
+    me = await api("/api/auth/me");
+  } catch (_) {
+    return;
+  }
+  setCsrfToken(me.csrf_token);
+  renderAccount(me.user);
+  if (me.user.must_change_password) {
+    openPasswordDialog({ forced: true });
+    return;
+  }
   let stats = {};
   try {
     stats = await api("/api/stats");

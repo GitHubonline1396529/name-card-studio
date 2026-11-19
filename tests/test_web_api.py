@@ -5,12 +5,11 @@ from __future__ import annotations
 import io
 
 import numpy as np
-from fastapi.testclient import TestClient
 from PIL import Image
 
 from src.pipeline import qr
 from src.storage.card_store import CardStore
-from src.web.app import create_app
+from webclient import make_web_client
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 WECHAT_LINK = "https://u.wechat.com/EJ3kL9mNpQ2rS8tUvWxY"
@@ -33,8 +32,8 @@ def _seed_card(card_store: CardStore, image_bytes: bytes) -> tuple[str, dict]:
     return meta["id"], meta
 
 
-def _make_client() -> TestClient:
-    return TestClient(create_app())
+def _make_client():
+    return make_web_client()
 
 
 def test_index_and_view_modules_are_served(isolated_config) -> None:

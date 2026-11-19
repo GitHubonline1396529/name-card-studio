@@ -2,9 +2,9 @@
 
 ## 项目状态
 
-本项目目前是 alpha 阶段的内部自用工具，最初为一次大规模名片整理任务而开发。当前面向单人、单机、本地部署；接口、数据格式与配置在 0.x 阶段都可能变化。多用户与权限改造仍在计划中，见[多用户改造计划](docs/development/multiuser-plan.md)。
+本项目目前是 alpha 阶段的内部自用工具，最初为一次大规模名片整理任务而开发。当前面向几人到十几人的小团队、单机部署；登录与角色底座已经就位，用户管理与按用户的销售标记仍在改造中，见[多用户改造计划](docs/development/multiuser-plan.md)。
 
-本项目不是通用企业名片系统，当前没有多用户登录、权限与审计能力。
+本项目不是通用企业名片系统，暂不提供审计日志与细粒度数据权限。
 
 ## 项目背景
 
@@ -39,13 +39,14 @@
 |---|---|---|
 | 个人或小团队一次性整理大量名片 | 适合 | 本地 OCR、按需 LLM、Excel 导出 |
 | 数据必须留在本机 | 适合 | 图片与二维码不出本机 |
-| 需要多用户登录、权限与审计 | 暂不适合 | 当前是单机单用户 |
+| 需要多用户登录、权限与审计 | 部分适合 | 已有登录与三级角色，用户管理界面与审计仍在改造 |
 | 需要厂商 SLA 或云端协作 | 不适合 | 自部署、按需维护 |
 
 ## 当前限制
 
-- 单机单用户，默认只监听 `127.0.0.1`，没有登录、权限与审计。
-- `data/` 需要自行备份；Excel 不能反向恢复原图。
+- 默认只监听 `127.0.0.1`；跨机访问需要自己配置 HTTPS 反向代理，登录凭据不应走明文网络。
+- 用户管理目前只能通过命令行；卡片归属、按用户的销售标记与团队筛选仍在改造中。
+- `data/` 需要自行备份，`data/auth.db` 也在其中；Excel 不能反向恢复原图。
 - OCR 与字段抽取质量取决于图片质量、Provider 与提示词。
 - 0.x 阶段不承诺数据格式、HTTP 接口与配置的向后兼容。
 - Windows 是主要开发与验证环境，Linux 与 macOS 未充分验证。
@@ -74,14 +75,17 @@
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1  # macOS / Linux 用 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python main.py user init-su   # 首次启动前设置管理员 su 的密码
 python main.py
 ```
 
 首次启动会生成 `config/app.yaml` 与 `config/providers.yaml`。在「模型配置」里添加 Provider，或直接编辑 `config/providers.yaml`。旧版本升级运行一次 `python scripts/migrate_env_to_yaml.py`。
 
+`python main.py user create 登录名` 可以添加普通用户，`python main.py user list` 查看全部账号，细节见[命令行](docs/usage/cli.md#用户与登录)。
+
 `python` 是简写，指 `.venv` 内的解释器；没激活虚拟环境时换成 `.\.venv\Scripts\python.exe`，细节见[快速开始](docs/usage/quickstart.md)。
 
-默认打开 <http://127.0.0.1:8765/>，交互式 API 文档在 <http://127.0.0.1:8765/api/docs>。
+默认打开 <http://127.0.0.1:8765/>，未登录时先进入登录页；登录后的交互式 API 文档在 <http://127.0.0.1:8765/api/docs>。
 
 ## 常用命令
 
@@ -93,6 +97,10 @@ python main.py batch --force           # 全部重跑 LLM
 python main.py batch --provider local  # 用指定 Provider 跑这一批
 python main.py export                  # 只导出 Excel
 python main.py migrate                 # 把 input/ 里的旧照片导入卡片库
+python main.py user init-su            # 初始化管理员 su
+python main.py user create alice       # 创建普通用户
+python main.py user list               # 查看所有用户
+python main.py user reset-password bob # 重置密码并强制下次改密
 ```
 
 ## 版本与更新
@@ -149,6 +157,7 @@ python -m mkdocs serve
 | `src/version.py` | 从 `pyproject.toml` 读取版本 |
 | `src/messages.py` | 后端用户可见提示 |
 | `src/cli.py` | 子命令实现 |
+| `src/auth/` | 账号、scrypt 密码哈希、SQLite 会话与角色判断 |
 | `src/core/` | 异常、状态、ID、时间、文件、文本与二维码生成工具 |
 | `src/storage/` | 卡片库，含 `meta.json`、索引、缩略图、回收站 |
 | `src/pipeline/` | 预处理、OCR、二维码、规则抽取、合并 |

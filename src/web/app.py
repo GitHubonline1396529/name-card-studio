@@ -10,12 +10,14 @@ from __future__ import annotations
 import logging
 import threading
 from contextlib import asynccontextmanager
+from urllib.parse import quote
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import config, messages
+from ..auth import AuthError, AuthForbidden, AuthStore, AuthUnauthorized
 from ..core.errors import CardError, CardNotFound
 from ..core.status import STATUS_PROCESSING, STATUS_STALE
 from ..llm.local_server import LocalServerManager
@@ -32,10 +34,20 @@ from ..storage.card_store import CardStore
 from ..version import get_version
 from .deps import make_context
 from .jobs import JobManager
+from .routes import auth as auth_routes
 from .routes import batch as batch_routes
 from .routes import cards as card_routes
 from .routes import pages as page_routes
 from .routes import providers as provider_routes
+from .security import (
+    PASSWORD_CHANGE_ALLOWED,
+    SAFE_METHODS,
+    SESSION_ATTR,
+    USER_ATTR,
+    csrf_matches,
+    is_public_path,
+    resolve_session,
+)
 
 log = logging.getLogger(__name__)
 
@@ -56,13 +68,20 @@ def _warmup() -> None:
 def _build_app() -> FastAPI:
     """Create the application, its stores, routes and error handlers."""
     store = CardStore()
+    auth_store = AuthStore()
     secret_box = SecretBox()
     providers = ProviderStore(secret_box=secret_box)
     local_servers = LocalServerManager(providers)
     service = CardService(store, local_servers, providers)
     jobs = JobManager()
     ctx = make_context(
-        store, service, jobs, providers, local_servers, secret_box
+        store,
+        service,
+        jobs,
+        providers,
+        local_servers,
+        secret_box,
+        auth_store,
     )
 
     @asynccontextmanager
@@ -90,7 +109,67 @@ def _build_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    # ------------------------------------------------------------ 登录保护
+    @app.middleware("http")
+    async def _auth_guard(request: Request, call_next):
+        path = request.url.path
+        session = resolve_session(request, auth_store)
+        setattr(request.state, SESSION_ATTR, session)
+        setattr(request.state, USER_ATTR, session.user if session else None)
+
+        if session and path == "/login" and request.method in SAFE_METHODS:
+            return RedirectResponse("/", status_code=302)
+        if is_public_path(path):
+            return await call_next(request)
+        if session is None:
+            if path.startswith("/api/"):
+                return JSONResponse(
+                    {"detail": messages.AUTH_SESSION_INVALID},
+                    status_code=401,
+                )
+            if request.method in SAFE_METHODS:
+                target = path
+                if request.url.query:
+                    target = f"{path}?{request.url.query}"
+                return RedirectResponse(
+                    f"/login?next={quote(target, safe='')}",
+                    status_code=302,
+                )
+            return JSONResponse(
+                {"detail": messages.AUTH_SESSION_INVALID}, status_code=401
+            )
+
+        if path.startswith("/api/"):
+            if (
+                session.user.must_change_password
+                and path not in PASSWORD_CHANGE_ALLOWED
+            ):
+                return JSONResponse(
+                    {"detail": messages.AUTH_PASSWORD_CHANGE_REQUIRED},
+                    status_code=403,
+                )
+            if request.method not in SAFE_METHODS and not csrf_matches(
+                request, session
+            ):
+                return JSONResponse(
+                    {"detail": messages.AUTH_CSRF_INVALID},
+                    status_code=403,
+                )
+        return await call_next(request)
+
     # ------------------------------------------------------------ 错误处理
+    @app.exception_handler(AuthUnauthorized)
+    async def _unauthorized(_: Request, exc: AuthUnauthorized):
+        return JSONResponse({"detail": str(exc)}, status_code=401)
+
+    @app.exception_handler(AuthForbidden)
+    async def _forbidden(_: Request, exc: AuthForbidden):
+        return JSONResponse({"detail": str(exc)}, status_code=403)
+
+    @app.exception_handler(AuthError)
+    async def _auth_bad_request(_: Request, exc: AuthError):
+        return JSONResponse({"detail": str(exc)}, status_code=400)
+
     @app.exception_handler(CardNotFound)
     async def _not_found(_: Request, exc: CardNotFound):
         return JSONResponse({"detail": str(exc)}, status_code=404)
@@ -121,6 +200,7 @@ def _build_app() -> FastAPI:
 
     # ------------------------------------------------------------ 路由
     app.include_router(page_routes.build_router())
+    app.include_router(auth_routes.build_router(ctx))
     app.include_router(card_routes.build_router(ctx))
     app.include_router(batch_routes.build_router(ctx))
     app.include_router(provider_routes.build_router(ctx))

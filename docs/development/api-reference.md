@@ -9,6 +9,19 @@
 - Swagger UI：<http://127.0.0.1:8765/api/docs>
 - OpenAPI JSON：<http://127.0.0.1:8765/api/openapi.json>
 
+文档路径也需要登录；未登录访问会先跳转到 `/login`。
+
+### 认证
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| `POST` | `/api/auth/login` | 用用户名与密码登录，成功后在响应里设置会话 cookie 并返回 CSRF token |
+| `POST` | `/api/auth/logout` | 注销当前会话并清除 cookie |
+| `GET` | `/api/auth/me` | 返回当前用户、CSRF token 与会话过期时间 |
+| `POST` | `/api/auth/password` | 凭当前密码修改密码，成功后轮换会话 |
+
+除登录接口外，所有 `/api/*` 请求都需要有效的会话 cookie；页面请求未登录时会 302 到 `/login`，API 请求返回 401。所有改变状态的请求（`POST`、`PATCH`、`PUT`、`DELETE`）必须带 `X-CSRF-Token` 头，值与 `/api/auth/me` 返回的 `csrf_token` 一致，否则返回 403。首次登录且 `must_change_password` 为真时，只能访问 `/api/auth/me`、`/api/auth/password` 与 `/api/auth/logout`。
+
 ### 卡片
 
 | 方法 | 路径 | 说明 |
@@ -87,6 +100,9 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 | `CardError` | 400 | 用户输入或当前状态不允许，例如图片超限、OCR 进行中删除 |
 | `ProviderValidationError` / `ProviderConfigError` / `ProviderUnavailable` | 400 | Provider 配置无效或没有可用模型 |
 | `ProviderNotFound` | 404 | Provider ID 不存在 |
+| `AuthUnauthorized` | 401 | 没有有效会话，需要重新登录 |
+| `AuthForbidden` | 403 | 已登录但无权执行，或 CSRF token 不匹配 |
+| `AuthError` | 400 | 账号、密码或角色参数不合法 |
 | 其他异常 | 500 | 未预期错误，返回 `{"detail": "服务器错误：..."}` |
 
 响应体统一为 `{"detail": "中文提示"}`，提示文案集中在 `src/messages.py`。
@@ -124,6 +140,18 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 ::: src.auth.permissions.can_manage_target
 
 ::: src.auth.permissions.can_access_settings
+
+### Web 安全
+
+`src.web.security` 负责解析会话 cookie、校验 CSRF、写 hardened cookie 与登录限流；`src.web.app` 的中间件在进入业务路由之前完成这些检查。
+
+::: src.web.security.LoginLimiter
+
+::: src.web.security.current_user
+
+::: src.web.security.require_admin
+
+::: src.web.security.require_su
 
 ### Provider
 

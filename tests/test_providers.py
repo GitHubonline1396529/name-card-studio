@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-from fastapi.testclient import TestClient
 
 from src.providers import selection
 from src.providers.models import (
@@ -11,7 +10,7 @@ from src.providers.models import (
     ProviderUnavailable,
     ProviderValidationError,
 )
-from src.web.app import create_app
+from webclient import make_web_client
 
 
 def test_default_store_creates_disabled_local(provider_store) -> None:
@@ -175,7 +174,7 @@ def test_selection_explicit_failure_raises(provider_store, monkeypatch) -> None:
 
 def test_provider_api_does_not_leak_keys(isolated_config) -> None:
     """Create and update providers without returning key material."""
-    client = TestClient(create_app())
+    client = make_web_client()
     response = client.post(
         "/api/providers",
         json={
@@ -215,7 +214,7 @@ def test_provider_api_does_not_leak_keys(isolated_config) -> None:
 
 def test_models_view_module_is_served(isolated_config) -> None:
     """Serve the model configuration frontend module."""
-    client = TestClient(create_app())
+    client = make_web_client()
 
     assert client.get("/static/models.js").status_code == 200
 
@@ -342,7 +341,7 @@ def test_duplicate_local_endpoint_and_model_are_rejected(
 
 def test_key_endpoints_set_and_clear(isolated_config) -> None:
     """Persist a key through the dedicated endpoint and clear it again."""
-    client = TestClient(create_app())
+    client = make_web_client()
     created = client.post(
         "/api/providers",
         json={
@@ -394,7 +393,7 @@ def test_model_preview_uses_draft_key(isolated_config, monkeypatch) -> None:
         return _FakeResponse([{"id": "m1"}, {"id": "m2"}])
 
     monkeypatch.setattr(provider_routes.requests, "get", fake_get)
-    client = TestClient(create_app())
+    client = make_web_client()
     response = client.post(
         "/api/providers/models/preview",
         json={
@@ -412,7 +411,7 @@ def test_model_preview_uses_draft_key(isolated_config, monkeypatch) -> None:
 
 def test_model_preview_requires_base_url(isolated_config) -> None:
     """Reject a cloud preview without a base URL."""
-    client = TestClient(create_app())
+    client = make_web_client()
     response = client.post(
         "/api/providers/models/preview",
         json={"type": "openai"},
@@ -444,7 +443,7 @@ def test_provider_payloads_never_include_local_paths(
     isolated_config, tmp_path
 ) -> None:
     """Keep absolute model paths out of the provider and catalog payloads."""
-    client = TestClient(create_app())
+    client = make_web_client()
     secret = tmp_path / "private" / "m.gguf"
     created = client.post(
         "/api/providers",

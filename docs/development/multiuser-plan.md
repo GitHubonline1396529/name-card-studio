@@ -4,7 +4,7 @@
 
 ## 背景与目标
 
-当前项目是本机单用户 WebUI：没有登录，所有 API 公开，微信联系和性质都写在卡片级 `meta.json`，任务队列与 Excel 导出是全局单例。改造目标是把它变成一个可多人同时使用的网页服务，同时保留现有 OCR、LLM、二维码与导出管线。
+改造开始时项目是本机单用户 WebUI：没有登录，所有 API 公开，微信联系和性质都写在卡片级 `meta.json`，任务队列与 Excel 导出是全局单例。改造目标是把它变成一个可多人同时使用的网页服务，同时保留现有 OCR、LLM、二维码与导出管线。
 
 本期目标：
 
@@ -48,6 +48,8 @@
 | D16 | 重复项动态判定 | 按手机号、邮箱、姓名+公司实时计算 canonical，不落盘 |
 
 ## 现状与影响面
+
+下表记录改造开始时的状态，已完成项以各阶段的勾选与记录为准。
 
 | 模块 | 现状 | 改造内容 |
 |---|---|---|
@@ -347,15 +349,17 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 - [x] 在 `src/config.py` 增加 `AUTH_DB_PATH` 与 `auth` 配置项。
 - [x] 实现 `user init-su`、`user list`、`user reset-password` 命令行。
 - [x] `serve` 启动时检查 `su` 是否已初始化，未初始化直接拒绝启动。
-- [ ] 实现 `require_user`、`require_admin`、`require_su` 依赖。
-- [ ] 实现 `/api/auth/login`、`/api/auth/logout`、`/api/auth/me`、`/api/auth/password`。
-- [ ] 新增 `/login` 页面，前端 `api()` 支持 401 跳转与 CSRF 头。
-- [ ] 给现有业务路由加登录保护，收紧 `/api/docs` 与 `/api/openapi.json`。
-- [ ] 增加登录失败限流、session 过期、Secure cookie 与反向代理头处理。
-- [ ] 补认证测试：未登录 401、登录成功、登出、会话失效、限流。
-- [ ] 往 `CHANGELOG.md` 的 `Unreleased` 写登录、退出与路由保护条目。
+- [x] 实现 `require_user`、`require_admin`、`require_su` 依赖。
+- [x] 实现 `/api/auth/login`、`/api/auth/logout`、`/api/auth/me`、`/api/auth/password`。
+- [x] 新增 `/login` 页面，前端 `api()` 支持 401 跳转与 CSRF 头。
+- [x] 给现有业务路由加登录保护，收紧 `/api/docs` 与 `/api/openapi.json`。
+- [x] 增加登录失败限流、session 过期、Secure cookie 与反向代理头处理。
+- [x] 补认证测试：未登录 401、登录成功、登出、会话失效、限流。
+- [x] 往 `CHANGELOG.md` 的 `Unreleased` 写登录、退出与路由保护条目。
 
 分支：`feat/auth-core` 负责认证库、CLI 与权限依赖，`feat/auth-web` 负责登录页、路由保护与 CSRF，分两次 squash 合并。
+
+阶段 1b 记录 (2026-11-19)：登录保护放在 `src/web/app.py` 的单一中间件里，页面未登录跳转 `/login`，API 返回 401，写请求统一校验 `X-CSRF-Token`。首次登录强制改密由 `must_change_password` 在服务端拦截，前端在登录页完成改密后跳回原地址。业务测试统一改用 `tests/webclient.py` 的已登录客户端。
 
 验收标准：未登录只能访问登录页与静态资源；`su` 能登录；现有测试统一加登录夹具后全部通过。
 

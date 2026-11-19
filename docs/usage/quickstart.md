@@ -72,13 +72,25 @@ python scripts/migrate_env_to_yaml.py
 
 没有 Provider 也能启动，批量任务会降级为规则结果；只想用规则、全程不出网时加 `--no-llm`。
 
+## 初始化管理员
+
+首次启动前必须先设置唯一的管理员 `su`，否则 `serve` 会拒绝启动：
+
+```powershell
+python main.py user init-su
+```
+
+按提示输入两次密码，至少 8 位。之后可以用 `python main.py user create 登录名` 添加普通用户，细节见[命令行](cli.md#用户与登录)。
+
+账号保存在 `data/auth.db`，与卡片库一起备份。忘记 `su` 密码时，用 `python main.py user reset-password su` 重置；重置会注销该用户全部会话，并要求下次登录改密。
+
 ## 启动
 
 ```powershell
 python main.py
 ```
 
-默认监听 `127.0.0.1:8765` 并自动打开 <http://127.0.0.1:8765/>，Swagger 文档在 <http://127.0.0.1:8765/api/docs>。换端口用 `python main.py serve --port 8800`，不想自动开浏览器加 `--no-open`。
+默认监听 `127.0.0.1:8765` 并自动打开 <http://127.0.0.1:8765/>，未登录时先进入登录页。登录后的 Swagger 文档在 <http://127.0.0.1:8765/api/docs>，同样需要会话。换端口用 `python main.py serve --port 8800`，不想自动开浏览器加 `--no-open`。
 
 ## 命令写法
 

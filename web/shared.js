@@ -23,6 +23,11 @@ export function fmtTime(iso) {
 }
 
 let toastTimer = null;
+let csrfToken = "";
+
+export function setCsrfToken(token) {
+  csrfToken = token || "";
+}
 
 export function toast(message, kind = "") {
   const el = $("#toast");
@@ -33,7 +38,19 @@ export function toast(message, kind = "") {
 }
 
 export async function api(path, options = {}) {
-  const res = await fetch(path, options);
+  const method = (options.method || "GET").toUpperCase();
+  const headers = new Headers(options.headers || {});
+  if (csrfToken && !["GET", "HEAD", "OPTIONS"].includes(method)) {
+    headers.set("X-CSRF-Token", csrfToken);
+  }
+  const res = await fetch(path, { ...options, headers });
+  if (res.status === 401) {
+    const here = location.pathname + location.search + location.hash;
+    if (!location.pathname.startsWith("/login")) {
+      location.replace(`/login?next=${encodeURIComponent(here)}`);
+    }
+    throw new Error("登录已失效");
+  }
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
     try {

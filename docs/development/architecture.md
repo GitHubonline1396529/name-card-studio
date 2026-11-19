@@ -8,6 +8,7 @@
 | `src/config.py` | 路径、字段、阈值与 `config/app.yaml` 加载 |
 | `src/messages.py` | 后端用户可见提示的唯一来源 |
 | `src/cli.py` | 子命令实现 |
+| `src/auth/` | 账号、密码哈希、服务端会话与角色判断 |
 | `src/core/` | 异常、状态、复核状态、ID、时间、文件、文本与二维码生成工具 |
 | `src/storage/` | 卡片库，含 `meta.json`、索引、缩略图、回收站 |
 | `src/pipeline/` | 预处理、OCR、二维码、规则抽取、合并 |

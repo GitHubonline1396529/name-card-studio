@@ -436,18 +436,20 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 
 ### 阶段 6：加固与文档
 
-- [ ] CSRF 覆盖所有写请求。
-- [ ] 任务增加 `owner`，`GET /api/jobs/{id}` 做归属检查。
-- [ ] 批量任务与导出串行化，给出明确的占用提示。
-- [ ] 文档补充单 worker、Caddy 反向代理与公网风险。
-- [ ] 更新架构、数据格式、配置、CLI、WebUI、测试与 API 文档。
-- [ ] 运行 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`。
+- [x] CSRF 覆盖所有写请求。
+- [x] 任务增加 `owner`，`GET /api/jobs/{id}` 做归属检查。
+- [x] 批量任务与导出串行化，给出明确的占用提示。
+- [x] 文档补充单 worker、Caddy 反向代理与公网风险。
+- [x] 更新架构、数据格式、配置、CLI、WebUI、测试与 API 文档。
+- [x] 运行 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`。
 - [ ] 装了 commitizen 时运行 `cz check --rev-range HEAD~1..HEAD`，未安装不阻塞。
 - [ ] 按发布流程发 `0.2.0a1`：收口 `Unreleased`、递增 `pyproject.toml`、提交 `chore(release): 0.2.0a1`、打 annotated tag。
 
 分支：`chore/hardening`，合并后按发布流程在 `main` 上发版。
 
 验收标准：四项检查全部通过；文档与实现一致；回滚步骤可用；`0.2.0a1` 标签指向通过检查的提交。
+
+阶段 6 记录 (2026-11-19)：任务表新增 `owner`，单卡 OCR、批量识别与导出都会记录发起人；任务轮询只允许发起人与管理员，其他账号返回 404。批量与导出仍共用一个占用槽位，第二个请求返回 400。新增[部署与并发](../usage/deployment.md)，说明单 worker、局域网、Caddy HTTPS 与公网风险；架构、API、CLI、WebUI、测试与 `AGENTS.md` 同步更新。任务线程与新增测试通过四项检查后提交。
 
 ## 验收标准
 
@@ -508,7 +510,7 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 
 ## 待确认与后续
 
-- [ ] 是否在阶段 4 结束后先发一次 `0.2.0a1`，还是等阶段 6 一次发。
+- [x] 发布节奏定为阶段 6 一次发 `0.2.0a1`，阶段 4 后不单独发版。
 - [ ] 是否在未来增加逐图上传者与补图者撤回能力。
 - [ ] 是否需要卡片归属转移功能，用于离职用户留下的卡片。
 - [ ] 是否在后续版本增加审计表与只读审计页面。
@@ -528,10 +530,10 @@ ID | 字段... | 性质 | 已加销售员 | 待通过销售员 | 已拒绝销售
 | `docs/usage/webui.md` | 增加登录、退出、用户管理与配置入口 |
 | `docs/usage/webui-data-view.md` | 增加我的 / 团队筛选、上传者与重复徽标说明 |
 | `docs/usage/webui-archive.md` | 增加上传者、复核员、重复徽标与删除权限展示 |
-| `docs/usage/troubleshooting.md` | 增加登录、密码、会话与删除权限问题 |
+| `docs/usage/troubleshooting.md` | 增加登录、密码、会话、应用配置与删除权限问题 |
 | `docs/usage/auth.md` | 新增登录、退出、改密与用户管理页面 |
-| `docs/usage/webui-settings.md` | 新增应用配置页面 |
-| `docs/usage/deployment.md` | 新增 Caddy 反向代理与公网风险说明 |
+| `docs/reference/app-config.md` | 增加 WebUI 编辑、校验与生效范围 |
+| `docs/usage/deployment.md` | 新增单 worker、Caddy 反向代理与公网风险说明 |
 | `docs/development/api-reference.md` | 增加 `src.auth`、`src.core.duplicates` 与 `src.core.ownership` 等模块引用 |
 | `docs/development/git-workflow.md` | scope 建议列表补充 `auth` 与 `settings` |
 | `docs/development/todo.md` | 保留高层进行中条目并链接本页 |

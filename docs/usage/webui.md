@@ -49,4 +49,5 @@
 
 - [快速开始](quickstart.md)：安装依赖与启动 WebUI。
 - [命令行](cli.md)：不经过页面直接批量识别或导出。
+- [部署与并发](deployment.md)：单 worker、局域网、Caddy 与公网风险。
 - [API 参考](../development/api-reference.md)：浏览器使用的 HTTP 接口与 Python API。

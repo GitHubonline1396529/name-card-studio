@@ -37,6 +37,8 @@ python scripts/migrate_multiuser.py            # 升级到 schema_version 2
 | `export -o 路径` | 指定导出文件路径 |
 | `migrate -i 目录` | 指定旧照片目录，子目录按一张卡处理 |
 
+`serve` 固定单进程，后台任务、登录限流与导出占用都保存在进程内存里。不要自行改用多 worker 或多实例，部署约束见[部署与并发](deployment.md)。
+
 ## 用户与登录
 
 账号存放在 `data/auth.db`，与卡片库一起备份。`serve` 启动前会检查 `su` 是否已初始化，未初始化直接拒绝启动并提示命令。

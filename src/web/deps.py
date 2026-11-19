@@ -126,6 +126,7 @@ def queue_ocr(
     card_id: str,
     force: bool = False,
     confirm_single: bool = False,
+    owner: str = "",
 ) -> str:
     """Queue an OCR job for one card and return the job ID."""
 
@@ -138,7 +139,7 @@ def queue_ocr(
         )
         return {"card_id": card_id, "status": meta.get("status", "")}
 
-    return ctx.jobs.submit("ocr", task, card_id=card_id)
+    return ctx.jobs.submit("ocr", task, card_id=card_id, owner=owner)
 
 
 def read_uploads(

@@ -80,6 +80,8 @@
 
 `/api/batch/extract` 的 `export` 默认 `true`，保持旧调用方的行为；WebUI 的「识别字段」传 `false`，只把字段写回 `meta.json`。已复核卡在普通批量与 `force=true` 下都会跳过，汇总里的 `skipped_reviewed` 记录跳过数量。
 
+批量与导出共用同一个占用槽位，已有任务运行时新请求返回 400。任务记录的 `owner` 是发起人的登录名；`GET /api/jobs/{job_id}` 只允许发起人或 `admin` / `su` 读取，其余账号得到 404，避免泄露任务是否存在。单卡片 OCR 任务也记录发起人。
+
 ### 模型配置
 
 | 方法 | 路径 | 说明 |

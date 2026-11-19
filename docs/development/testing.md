@@ -45,6 +45,7 @@ python -m pytest -m slow
 | `tests/test_web_auth.py` | 登录页、会话 cookie、401/403、CSRF、登出、改密轮换、首次改密与登录限流 |
 | `tests/test_users_api.py` | 用户列表、创建、一次性密码、软删除、角色矩阵与管理员边界 |
 | `tests/test_web_settings.py` | 应用配置读写、YAML 注释与未知字段保留、非法值、配置权限与 Provider 读写拆分 |
+| `tests/test_web_jobs.py` | 任务归属检查、管理员可见性、批量与导出占用、未知任务 404 |
 
 ## 手动走查
 

@@ -2,7 +2,7 @@
 
 ## 项目状态
 
-本项目目前是 alpha 阶段的内部自用工具，最初为一次大规模名片整理任务而开发。当前面向几人到十几人的小团队、单机部署；登录与角色底座已经就位，用户管理与按用户的销售标记仍在改造中，见[多用户改造计划](docs/development/multiuser-plan.md)。
+本项目目前是 alpha 阶段的内部自用工具，最初为一次大规模名片整理任务而开发。当前面向几人到十几人的小团队、单机部署；登录、三级角色、用户管理、按用户的销售标记与团队筛选均已就位，见[多用户改造计划](docs/development/multiuser-plan.md)。
 
 本项目不是通用企业名片系统，暂不提供审计日志与细粒度数据权限。
 
@@ -39,13 +39,14 @@
 |---|---|---|
 | 个人或小团队一次性整理大量名片 | 适合 | 本地 OCR、按需 LLM、Excel 导出 |
 | 数据必须留在本机 | 适合 | 图片与二维码不出本机 |
-| 需要多用户登录、权限与审计 | 部分适合 | 已有登录与三级角色，用户管理界面与审计仍在改造 |
+| 需要多用户登录、权限与审计 | 部分适合 | 已有登录、三级角色与按用户的销售标记；暂不提供审计日志 |
 | 需要厂商 SLA 或云端协作 | 不适合 | 自部署、按需维护 |
 
 ## 当前限制
 
 - 默认只监听 `127.0.0.1`；跨机访问需要自己配置 HTTPS 反向代理，登录凭据不应走明文网络。
-- 用户管理目前只能通过命令行；卡片归属、按用户的销售标记与团队筛选仍在改造中。
+- 必须单 worker 运行；任务表、批量占用与登录限流都在进程内存里，部署约束见[部署与并发](docs/usage/deployment.md)。
+- 用户管理可通过命令行或 WebUI 完成；应用配置可由管理员在 WebUI 修改，也可直接编辑 `config/app.yaml`。
 - `data/` 需要自行备份，`data/auth.db` 也在其中；Excel 不能反向恢复原图。
 - OCR 与字段抽取质量取决于图片质量、Provider 与提示词。
 - 0.x 阶段不承诺数据格式、HTTP 接口与配置的向后兼容。
@@ -53,7 +54,7 @@
 
 ## 项目简介
 
-以**网页归档**为核心入口：拖入 1~2 张名片照片，按首图 SHA256 建卡片目录，立即在本地做 OCR 并把文本落盘；平时不调用 LLM，只有点「识别字段」时才批量抽取语义字段。内置左侧边栏与三个模块：「名片归档」负责上传、识别、字段编辑与复核，「数据视图」按公司、姓名与主营业务浏览数据并导出 Excel，「模型配置」管理云端 Provider 与本地 llama.cpp。侧边栏导航带图标，默认收起为窄图标栏，点击左下角按钮展开。
+以**网页归档**为核心入口：拖入 1~2 张名片照片，按首图 SHA256 建卡片目录，立即在本地做 OCR 并把文本落盘；平时不调用 LLM，只有点「识别字段」时才批量抽取语义字段。内置左侧边栏与三个业务模块：「名片归档」负责上传、识别、字段编辑与复核，「数据视图」按公司、姓名与主营业务浏览数据并导出 Excel，「模型配置」管理云端 Provider 与本地 llama.cpp。管理员与 `su` 还会看到「用户管理」与「应用配置」。侧边栏导航带图标，默认收起为窄图标栏，点击左下角按钮展开。
 
 整个流程分两条路径，互不阻塞：
 
@@ -67,7 +68,7 @@
 - **联系方式用正则**：手机、座机、传真、邮箱、网址、微信由规则确定性提取，LLM 不覆盖。
 - **语义字段要 grounding**：姓名、公司、部门、职位、地址必须能在 OCR 原文找到依据，找不到就丢弃并标记复核。
 - **图片和二维码不出本机**：只有 OCR 文本会发给云端模型，微信二维码在本地按链接重新生成。
-- **跟进状态与识别结果分离**：性质与微信联系写在 `meta.json` 顶层，重跑识别不会覆盖。
+- **跟进状态与识别结果分离**：性质是卡片级单值，微信联系状态按用户独立，重跑识别不会覆盖。
 
 ## 快速开始
 
@@ -135,6 +136,7 @@ python -m mkdocs serve
 | 数据视图 | [docs/usage/webui-data-view.md](docs/usage/webui-data-view.md) |
 | 模型配置 | [docs/usage/webui-models.md](docs/usage/webui-models.md) |
 | 命令行 | [docs/usage/cli.md](docs/usage/cli.md) |
+| 部署与并发 | [docs/usage/deployment.md](docs/usage/deployment.md) |
 | 数据格式 | [docs/reference/data-format.md](docs/reference/data-format.md) |
 | Provider 配置 | [docs/reference/providers.md](docs/reference/providers.md) |
 | 全局配置 | [docs/reference/app-config.md](docs/reference/app-config.md) |
@@ -164,11 +166,11 @@ python -m mkdocs serve
 | `src/pipeline/` | 预处理、OCR、二维码、规则抽取、合并 |
 | `src/providers/` | YAML 配置、加密、优先级选择与模板 |
 | `src/llm/` | Provider 调用、缓存与本地 llama.cpp 管理 |
-| `src/services/` | 业务编排，含 OCR、批量抽取、迁移 |
+| `src/services/` | 业务编排，含 OCR、批量抽取、迁移与应用配置读写 |
 | `src/export/` | Excel 样式、重复检测、行写入 |
 | `src/exporter.py` | Excel 导出入口 |
-| `src/web/` | FastAPI 应用、任务队列、路由与数据视图接口 |
-| `web/` | 前端静态文件，含归档、数据视图与模型配置 |
+| `src/web/` | FastAPI 应用、任务队列、路由、任务归属与数据视图接口 |
+| `web/` | 前端静态文件，含归档、数据视图、模型配置、用户管理与应用配置 |
 | `config/*.default.yaml` | 全局与 Provider 默认配置 |
 | `config/providers.example.yaml` | Provider 完整注释模板 |
 | `config/prompts/` | LLM 提示词，按语言分目录 |

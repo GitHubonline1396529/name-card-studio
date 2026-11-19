@@ -184,7 +184,7 @@ def build_router(ctx: AppContext) -> APIRouter:
         )
         job_id = ""
         if meta.get("status") in ctx.ocr_statuses:
-            job_id = queue_ocr(ctx, meta["id"])
+            job_id = queue_ocr(ctx, meta["id"], owner=actor.username)
         index = duplicates.duplicate_index(ctx.store.iter_cards())
         card = attach_access(
             meta,
@@ -227,7 +227,7 @@ def build_router(ctx: AppContext) -> APIRouter:
             meta = ctx.store.add_upload(card_id, data, name)
         job_id = ""
         if meta.get("status") in ctx.ocr_statuses:
-            job_id = queue_ocr(ctx, card_id)
+            job_id = queue_ocr(ctx, card_id, owner=actor.username)
         index = duplicates.duplicate_index(ctx.store.iter_cards())
         card = attach_access(
             meta,
@@ -251,20 +251,34 @@ def build_router(ctx: AppContext) -> APIRouter:
         return {"card": _card_payload(ctx, card_id, actor, detail=True)}
 
     @router.post("/api/cards/{card_id}/ocr")
-    async def run_ocr(card_id: str):
+    async def run_ocr(card_id: str, request: Request):
+        actor = current_user(request)
         meta = ctx.store.get(card_id)
         if meta.get("reviewed"):
             raise CardError(messages.CARD_REVIEWED_CANNOT_OCR)
         if not meta.get("images"):
             raise CardError(messages.CARD_HAS_NO_IMAGES)
-        return {"job": queue_ocr(ctx, card_id, confirm_single=True)}
+        return {
+            "job": queue_ocr(
+                ctx, card_id, confirm_single=True, owner=actor.username
+            )
+        }
 
     @router.post("/api/cards/{card_id}/reprocess")
-    async def reprocess(card_id: str):
+    async def reprocess(card_id: str, request: Request):
+        actor = current_user(request)
         meta = ctx.store.get(card_id)
         if meta.get("reviewed"):
             raise CardError(messages.CARD_REVIEWED_CANNOT_OCR)
-        return {"job": queue_ocr(ctx, card_id, force=True, confirm_single=True)}
+        return {
+            "job": queue_ocr(
+                ctx,
+                card_id,
+                force=True,
+                confirm_single=True,
+                owner=actor.username,
+            )
+        }
 
     @router.delete("/api/cards/{card_id}")
     async def delete_card(card_id: str, request: Request):

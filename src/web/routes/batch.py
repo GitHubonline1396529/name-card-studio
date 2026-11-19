@@ -8,8 +8,10 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
 from ... import config, exporter, messages
+from ...auth.permissions import ROLE_ADMIN, ROLE_SU
 from ...core.errors import CardError, CardNotFound
 from ..deps import AppContext
+from ..security import current_user
 
 
 def build_router(ctx: AppContext) -> APIRouter:
@@ -22,12 +24,13 @@ def build_router(ctx: AppContext) -> APIRouter:
 
     @router.post("/api/batch/extract")
     async def batch_extract(request: Request):
-        ensure_idle()
+        actor = current_user(request)
         body = {}
         try:
             body = await request.json()
         except Exception:
             body = {}
+        ensure_idle()
         force = bool(body.get("force"))
         use_llm = body.get("use_llm", True) is not False
         export = body.get("export", True) is not False
@@ -46,12 +49,13 @@ def build_router(ctx: AppContext) -> APIRouter:
                 progress=progress,
             )
 
-        job_id = ctx.jobs.submit("extract", task)
+        job_id = ctx.jobs.submit("extract", task, owner=actor.username)
         ctx.jobs.batch_job = job_id
         return {"job": job_id}
 
     @router.post("/api/batch/export")
-    async def export_only():
+    async def export_only(request: Request):
+        actor = current_user(request)
         ensure_idle()
 
         def task(progress):
@@ -59,14 +63,22 @@ def build_router(ctx: AppContext) -> APIRouter:
             path = exporter.export_cards(ctx.store)
             return {"exported": str(path)}
 
-        job_id = ctx.jobs.submit("export", task)
+        job_id = ctx.jobs.submit("export", task, owner=actor.username)
         ctx.jobs.batch_job = job_id
         return {"job": job_id}
 
     @router.get("/api/jobs/{job_id}")
-    async def get_job(job_id: str):
+    async def get_job(job_id: str, request: Request):
+        user = current_user(request)
         job = ctx.jobs.get(job_id)
         if not job:
+            raise CardNotFound(messages.JOB_NOT_FOUND)
+        owner = job.get("owner") or ""
+        if (
+            owner
+            and owner != user.username
+            and user.role not in {ROLE_SU, ROLE_ADMIN}
+        ):
             raise CardNotFound(messages.JOB_NOT_FOUND)
         return job
 

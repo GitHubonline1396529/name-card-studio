@@ -5,8 +5,10 @@ from __future__ import annotations
 import logging
 import threading
 import uuid
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -28,13 +30,27 @@ class JobManager:
         self._card_jobs: dict[str, str] = {}
         self.batch_job: str | None = None
 
-    def submit(self, kind: str, fn, card_id: str = "") -> str:
-        """Queue `fn(progress)` and return a new job ID."""
+    def submit(
+        self,
+        kind: str,
+        fn: Callable[..., Any],
+        card_id: str = "",
+        owner: str = "",
+    ) -> str:
+        """Queue `fn(progress)` and return a new job ID.
+
+        Args:
+            kind: Short job category shown by the UI.
+            fn: Callable receiving a `progress(payload)` callback.
+            card_id: Card the job belongs to, when applicable.
+            owner: Login name that started the job, used for access checks.
+        """
         job_id = uuid.uuid4().hex[:12]
         job = {
             "id": job_id,
             "kind": kind,
             "card_id": card_id,
+            "owner": owner,
             "state": "queued",
             "stage": "",
             "done": 0,

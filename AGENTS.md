@@ -74,6 +74,7 @@
 | Provider 配置 | `docs/reference/providers.md` |
 | 全局配置 | `docs/reference/app-config.md` |
 | CLI 用法 | `docs/usage/cli.md` |
+| 部署与并发 | `docs/usage/deployment.md` |
 | 模块 | `docs/usage/modules.md` |
 | WebUI 概览 | `docs/usage/webui.md` |
 | 登录与用户 | `docs/usage/auth.md` |
@@ -115,6 +116,7 @@
 - **图片和二维码不出本机**：只有 OCR 文本会发给云端 LLM。
 - **改 prompt 不需要手动升版本**：缓存键包含 prompt 内容摘要，内容变即失效。
 - **OCR 引擎不是线程安全的**：所有 OCR 调用必须经过全局锁串行。
+- **只跑单 worker**：任务表、批量占用与登录限流都在进程内存里，多 worker 会分叉状态。
 - **测试不碰真实数据**：统一使用 `isolated_config` 夹具。
 
 ## 提交前检查

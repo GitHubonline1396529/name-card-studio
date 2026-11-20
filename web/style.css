@@ -1675,6 +1675,7 @@ main { padding: 10px 28px 48px; }
   .sidebar-user-text span { display: block; }
   .sidebar-user-actions { gap: 12px; }
   .topbar { top: var(--mobile-bar-h); }
+  .detail { top: var(--mobile-bar-h); }
 
   .workspace { height: auto; overflow: visible; }
   .view { overflow: visible; }

@@ -37,7 +37,7 @@ python -m pytest -m slow
 | `tests/test_migration_script.py` | 旧 `.env` 一次性迁移、dry-run、备份与删除 |
 | `tests/test_migrate_multiuser.py` | 卡片 `schema_version: 2` 迁移、dry-run、幂等与备份 |
 | `tests/test_qr_image.py` | 微信链接生成二维码 PNG 并可解码 |
-| `tests/test_web_api.py` | 数据视图列表字段、微信标记与性质 PATCH、复核员、上传者、重复与删除权限、统计选项、二维码接口与 404 分支 |
+| `tests/test_web_api.py` | 数据视图列表字段、微信标记与性质 PATCH、复核员、上传者、重复与删除权限、统计选项、二维码接口与 404 分支、静态资源缓存头 |
 | `tests/test_marks.py` | 微信标记独立、未标记删除记录、汇总排序与坏数据容错 |
 | `tests/test_duplicates.py` | canonical 选择、同时间按 ID、canonical 保护、删除后重算与删除权限矩阵 |
 | `tests/test_auth.py` | 密码哈希、账号与会话存储、角色权限矩阵、禁用与改密后的会话失效 |
@@ -57,6 +57,7 @@ python -m pytest -m slow
 4. 用普通用户登录，确认侧边栏没有「应用配置」，模型配置只能查看；直接调用 `/api/settings/app` 与 Provider 写接口应返回 403。
 5. 在 390×844 的窄屏下打开左上角菜单，确认抽屉从左侧滑入、遮罩覆盖页面、模块切换后自动关闭；按 Esc 与点遮罩也能关闭，键盘 Tab 不会进入遮罩后的页面，页面没有横向滚动。切回桌面宽度后，侧边栏仍按 `localStorage` 恢复收起状态。
 6. 在 390×844 下打开数据视图，确认默认是整页列表且没有横向滚动；点一张主营业务很长的卡，详情占满页面，顶部出现「返回列表」；点返回或按 Esc 回到列表，原卡片仍高亮并获得焦点。切到桌面宽度后恢复左右分栏，「返回列表」隐藏。
+7. 在窄屏下打开首页，确认没有红色启动错误横幅；在开发者工具里把某个 `/static/*.js` 请求改为失败后刷新，确认横幅显示文件名与 UA。
 
 ## 命名
 

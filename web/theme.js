@@ -1,6 +1,6 @@
 /* 主题切换：auto 跟随系统，light / dark 固定 */
 
-import { $ } from "./shared.js";
+import { $, onMediaChange } from "./shared.js";
 
 const KEY = "name-card-ocr.theme";
 const ORDER = ["auto", "light", "dark"];
@@ -53,7 +53,7 @@ export function initTheme() {
       setTheme(next);
     });
   }
-  media.addEventListener("change", () => {
+  onMediaChange(media, () => {
     if (currentPref() === "auto") apply();
   });
   window.addEventListener("storage", (event) => {

@@ -69,7 +69,7 @@ function currentProvider() {
 }
 
 function normalizePath(text) {
-  return String(text || "").replaceAll("\\", "/").toLowerCase();
+  return String(text || "").replace(/\\/g, "/").toLowerCase();
 }
 
 function fmtSize(bytes) {

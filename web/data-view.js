@@ -1,6 +1,6 @@
 /* 数据视图：左侧列表浏览，右侧详情与实时二维码 */
 
-import { $, api, esc, toast } from "./shared.js";
+import { $, api, esc, onMediaChange, toast } from "./shared.js";
 import { watchJob } from "./jobs.js";
 
 const MOBILE_DATA = window.matchMedia("(max-width: 960px)");
@@ -217,7 +217,7 @@ export function initDataView(options = {}) {
   });
 
   $("#data-back").addEventListener("click", () => setDetailOpen(false));
-  MOBILE_DATA.addEventListener("change", (event) => {
+  onMediaChange(MOBILE_DATA, (event) => {
     if (!event.matches) {
       setDetailOpen(false, { restoreList: false, focus: false });
     }

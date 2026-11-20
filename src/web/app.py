@@ -180,6 +180,16 @@ def _build_app() -> FastAPI:
             )
         return await call_next(request)
 
+    # ------------------------------------------------------------ 静态缓存
+    # Static files keep their ETag; `no-cache` only forces a revalidation so
+    # a phone does not keep running an old bundle after the server upgrades.
+    @app.middleware("http")
+    async def _static_cache(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/static/"):
+            response.headers.setdefault("cache-control", "no-cache")
+        return response
+
     # ------------------------------------------------------------ 错误处理
     @app.exception_handler(AuthUnauthorized)
     async def _unauthorized(_: Request, exc: AuthUnauthorized):

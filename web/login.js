@@ -1,5 +1,7 @@
 /* 登录页：提交凭据、首次登录强制改密，然后跳回原页面 */
 
+window.__appBooted = true;
+
 const params = new URLSearchParams(location.search);
 const rawNext = params.get("next") || "/";
 const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";

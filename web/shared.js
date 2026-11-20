@@ -2,12 +2,23 @@
 
 export const $ = (sel) => document.querySelector(sel);
 
+const HTML_ESCAPES = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+};
+
 export function esc(value) {
-  return String(value ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+  return String(value ?? "").replace(/[&<>"]/g, (ch) => HTML_ESCAPES[ch]);
+}
+
+export function onMediaChange(media, handler) {
+  if (typeof media.addEventListener === "function") {
+    media.addEventListener("change", handler);
+  } else if (typeof media.addListener === "function") {
+    media.addListener(handler);
+  }
 }
 
 export function shortId(id) {
@@ -49,7 +60,9 @@ export async function api(path, options = {}) {
     if (!location.pathname.startsWith("/login")) {
       location.replace(`/login?next=${encodeURIComponent(here)}`);
     }
-    throw new Error("登录已失效");
+    const error = new Error("登录已失效");
+    error.status = 401;
+    throw error;
   }
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
@@ -57,7 +70,9 @@ export async function api(path, options = {}) {
       const body = await res.json();
       if (body.detail) detail = body.detail;
     } catch (_) { /* ignore */ }
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = res.status;
+    throw error;
   }
   if (res.status === 204) return null;
   return res.json();

@@ -1,6 +1,15 @@
 /* 名片归档前端：拖拽上传、卡片网格、详情、批量进度 */
 
-import { $, api, esc, fmtTime, setCsrfToken, shortId, toast } from "./shared.js";
+import {
+  $,
+  api,
+  esc,
+  fmtTime,
+  onMediaChange,
+  setCsrfToken,
+  shortId,
+  toast,
+} from "./shared.js";
 import { initDataView, refreshDataView, resetDataView } from "./data-view.js";
 import { isWatching, startJobPolling, watchJob } from "./jobs.js";
 import { initCapture } from "./capture.js";
@@ -139,11 +148,7 @@ function initSidebarToggle() {
     }
   });
 
-  if (MOBILE_LAYOUT.addEventListener) {
-    MOBILE_LAYOUT.addEventListener("change", syncSidebarLayout);
-  } else {
-    MOBILE_LAYOUT.addListener(syncSidebarLayout);
-  }
+  onMediaChange(MOBILE_LAYOUT, syncSidebarLayout);
   syncSidebarLayout();
 }
 
@@ -173,7 +178,26 @@ const ENTRY_FIELDS = [
 ];
 
 /* ------------------------------------------------------------------ 数据 */
+function showGridNotice(kind, message, retry = false) {
+  const grid = $("#grid");
+  if (!grid) return;
+  grid.innerHTML = `
+    <div class="notice ${kind}">${esc(message)}${
+      retry
+        ? ' <button class="btn ghost" type="button" id="grid-retry">重试</button>'
+        : ""
+    }</div>
+  `;
+  if (retry) {
+    $("#grid-retry")?.addEventListener("click", refresh);
+  }
+}
+
 async function refresh() {
+  const grid = $("#grid");
+  if (grid && !grid.children.length) {
+    grid.innerHTML = '<p class="muted">正在加载…</p>';
+  }
   try {
     const data = await api("/api/cards");
     state.cards = data.cards || [];
@@ -181,6 +205,7 @@ async function refresh() {
     render();
     refreshSummary();
   } catch (err) {
+    showGridNotice("err", `加载失败：${err.message}`, true);
     toast(`加载失败：${err.message}`, "err");
   }
 }
@@ -1002,15 +1027,40 @@ function bindAccount() {
 }
 
 /* ------------------------------------------------------------------ 启动 */
-(async function boot() {
+function reportBootError(title, detail = "") {
+  if (window.__showBootError) window.__showBootError(title, detail);
+  console.error(title, detail);
+}
+
+async function requestSession() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    return await api("/api/auth/me", { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function boot() {
+  window.__appBooted = true;
   initTheme();
   initSidebarToggle();
   bindSidebar();
   bindAccount();
   let me;
   try {
-    me = await api("/api/auth/me");
-  } catch (_) {
+    me = await requestSession();
+  } catch (err) {
+    if (err.status === 401) return;
+    const title =
+      err.name === "AbortError"
+        ? "连接服务器超时"
+        : `连接服务器失败：${err.message}`;
+    reportBootError(
+      title,
+      "请检查手机与电脑是否在同一网络，然后刷新重试。",
+    );
     return;
   }
   setCsrfToken(me.csrf_token);
@@ -1072,4 +1122,11 @@ function bindAccount() {
       openArchiveDetail(state.detailId);
     }
   }, 6000);
-})();
+}
+
+boot().catch((err) => {
+  reportBootError(
+    `页面初始化失败：${err && err.message ? err.message : err}`,
+    "请刷新重试；如果反复出现，请把上面的信息反馈给开发者。",
+  );
+});

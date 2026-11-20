@@ -379,6 +379,8 @@ main { padding: 10px 28px 48px; }
   grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
   gap: 16px;
 }
+.grid > .notice,
+.grid > .muted { grid-column: 1 / -1; margin: 0; }
 
 .card {
   background: var(--panel);

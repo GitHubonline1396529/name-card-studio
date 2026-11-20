@@ -48,6 +48,16 @@ def test_index_and_view_modules_are_served(isolated_config) -> None:
     assert client.get("/static/data-view.js").status_code == 200
 
 
+def test_static_assets_require_revalidation(isolated_config) -> None:
+    """Keep the ETag but force a revalidation so phones update."""
+    client = _make_client()
+
+    response = client.get("/static/boot-errors.js")
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+
+
 def test_index_injects_configured_theme(isolated_config, monkeypatch) -> None:
     """Replace the theme placeholder with the configured default."""
     from dataclasses import replace

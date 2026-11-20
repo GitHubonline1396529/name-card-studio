@@ -30,6 +30,9 @@
 ### Fixed
 
 - 修复数据视图在窄屏下被长公司名或主营业务撑宽、页面出现横向滚动的问题。
+- 修复部分手机浏览器打开 WebUI 后按钮无反应、卡片不显示：去掉对 `String.prototype.replaceAll` 与 `MediaQueryList.addEventListener` 的依赖，兼容旧版 WebView。
+- 新增页面启动错误横幅，脚本加载或初始化失败时直接显示原因、文件位置与浏览器 UA。
+- `/static` 下的前端资源改为 `Cache-Control: no-cache`，浏览器每次重新校验，避免手机长期使用旧脚本。
 
 ### Security
 

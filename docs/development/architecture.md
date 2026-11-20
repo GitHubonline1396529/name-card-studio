@@ -18,7 +18,7 @@
 | `src/export/` | Excel 样式、重复检测、行写入 |
 | `src/exporter.py` | Excel 导出入口 |
 | `src/web/` | FastAPI 应用、运行状态与局域网闸门、任务队列、路由与数据视图接口 |
-| `web/` | 前端静态文件，含登录页、归档、手机拍照、底部任务栏、数据视图、模型配置、用户管理与应用配置 |
+| `web/` | 前端静态文件，含登录页、归档、手机拍照、底部任务栏、数据视图、模型配置、用户管理、应用配置与启动错误横幅 |
 
 依赖方向是 `web → services → pipeline/llm/storage → core`，`providers` 被 `llm`、`services` 与 `web` 共享。`pipeline` 与 `storage` 互不依赖，`core` 不依赖任何业务包。
 
@@ -91,6 +91,8 @@
 4. 抽屉与遮罩位于 `.sidebar` 的层叠上下文中，层级高于任务栏、低于弹窗；`.topbar` 的 sticky 偏移等于顶部栏高度，滚动时不会被盖住。
 5. 桌面端收起状态写入 `localStorage`，移动端抽屉状态只存在于当前页面，不持久化。
 6. 数据视图在 `≤960px` 时只显示一个面板：默认整页列表，选中卡片后切换为整页详情，顶部显示「返回列表」；桌面端保持左右分栏。切换模块时通过 `resetDataView()` 回到列表。
+7. 两个页面都在 `<head>` 里先加载普通脚本 `boot-errors.js`，监听资源加载失败、`error` 与 `unhandledrejection`，在页面顶部显示错误横幅；`app.js` 的启动异常也会写入同一横幅，避免手机端静默空白。
+8. `/static` 下的资源保留 ETag，并统一返回 `Cache-Control: no-cache`；浏览器每次使用前都会重新校验，避免手机长期运行旧脚本。
 
 ## 认证与权限数据流
 

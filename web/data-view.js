@@ -3,6 +3,8 @@
 import { $, api, esc, toast } from "./shared.js";
 import { watchJob } from "./jobs.js";
 
+const MOBILE_DATA = window.matchMedia("(max-width: 960px)");
+
 const FIELD_ROWS = [
   ["姓名", "name"],
   ["公司", "company"],
@@ -80,6 +82,7 @@ const state = {
   selectedId: null,
   detailSeq: 0,
   detailCard: null,
+  listScrollTop: 0,
   onOpenArchive: null,
   scope: "my",
   relationshipOptions: {
@@ -94,6 +97,35 @@ const state = {
     status: new Set(),
   },
 };
+
+function isMobileData() {
+  return MOBILE_DATA.matches;
+}
+
+function setDetailOpen(open, { restoreList = true, focus = true } = {}) {
+  const view = $("#view-data");
+  const wasOpen = view.classList.contains("detail-open");
+  if (open === wasOpen) return;
+  if (open) {
+    state.listScrollTop = window.scrollY;
+    view.classList.add("detail-open");
+    $("#data-detail").scrollTop = 0;
+    window.scrollTo(0, 0);
+    if (focus) $("#data-back").focus({ preventScroll: true });
+    return;
+  }
+  view.classList.remove("detail-open");
+  if (!restoreList) return;
+  const item = state.selectedId
+    ? $(`#data-list [data-card-id="${state.selectedId}"]`)
+    : null;
+  if (item) {
+    item.scrollIntoView({ block: "center" });
+    if (focus) item.focus({ preventScroll: true });
+    return;
+  }
+  window.scrollTo(0, state.listScrollTop);
+}
 
 export function initDataView(options = {}) {
   state.onOpenArchive = options.onOpenArchive || null;
@@ -179,9 +211,17 @@ export function initDataView(options = {}) {
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeFilterPanel();
+    if (event.key !== "Escape") return;
+    closeFilterPanel();
+    if (isMobileData()) setDetailOpen(false);
   });
 
+  $("#data-back").addEventListener("click", () => setDetailOpen(false));
+  MOBILE_DATA.addEventListener("change", (event) => {
+    if (!event.matches) {
+      setDetailOpen(false, { restoreList: false, focus: false });
+    }
+  });
   $("#btn-data-export").addEventListener("click", exportExcel);
 
   renderFilterPanel();
@@ -207,6 +247,10 @@ async function exportExcel() {
   } finally {
     btn.disabled = false;
   }
+}
+
+export function resetDataView() {
+  setDetailOpen(false, { restoreList: false, focus: false });
 }
 
 export async function refreshDataView({ refreshDetail = false } = {}) {
@@ -311,20 +355,24 @@ function hasActiveFilters() {
 async function ensureSelection({ refreshDetail = false } = {}) {
   const visible = filteredCards();
   const current = visible.find((card) => card.id === state.selectedId);
-  if (!current) {
-    if (visible.length) {
-      await openEntry(visible[0].id);
-      return;
-    }
-    state.selectedId = null;
-    state.detailCard = null;
-    const message = state.cards.length
-      ? "没有符合筛选条件的卡片。"
-      : "卡片库还是空的，先去「名片归档」拖入名片。";
-    $("#data-detail").innerHTML = `<div class="data-empty">${message}</div>`;
+  const mobile = isMobileData();
+  if (current) {
+    if (refreshDetail && !mobile) await openEntry(current.id);
     return;
   }
-  if (refreshDetail) await openEntry(current.id);
+  state.selectedId = null;
+  state.detailCard = null;
+  if (mobile) {
+    setDetailOpen(false, { restoreList: false, focus: false });
+    if (visible.length) return;
+  } else if (visible.length) {
+    await openEntry(visible[0].id);
+    return;
+  }
+  const message = state.cards.length
+    ? "没有符合筛选条件的卡片。"
+    : "卡片库还是空的，先去「名片归档」拖入名片。";
+  $("#data-detail").innerHTML = `<div class="data-empty">${message}</div>`;
 }
 
 function renderList() {
@@ -380,6 +428,7 @@ function itemHtml(card) {
 async function openEntry(cardId) {
   state.selectedId = cardId;
   renderList();
+  if (isMobileData()) setDetailOpen(true);
   const seq = ++state.detailSeq;
   $("#data-detail").innerHTML = '<p class="muted">加载中…</p>';
   try {
@@ -621,6 +670,9 @@ async function deleteCard(cardId) {
     if (state.selectedId === cardId) {
       state.selectedId = null;
       state.detailCard = null;
+      if (isMobileData()) {
+        setDetailOpen(false, { restoreList: false, focus: false });
+      }
     }
     renderList();
     await ensureSelection();

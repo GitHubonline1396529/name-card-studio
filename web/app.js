@@ -1,7 +1,7 @@
 /* 名片归档前端：拖拽上传、卡片网格、详情、批量进度 */
 
 import { $, api, esc, fmtTime, setCsrfToken, shortId, toast } from "./shared.js";
-import { initDataView, refreshDataView } from "./data-view.js";
+import { initDataView, refreshDataView, resetDataView } from "./data-view.js";
 import { isWatching, startJobPolling, watchJob } from "./jobs.js";
 import { initCapture } from "./capture.js";
 import { initTaskbar, refreshSummary } from "./taskbar.js";
@@ -880,6 +880,7 @@ function showView(name, { updateHash = true } = {}) {
   refreshSummary();
   if (view === "data") {
     closeDetail();
+    resetDataView();
     refreshDataView({ refreshDetail: true });
   }
   if (view === "models") {

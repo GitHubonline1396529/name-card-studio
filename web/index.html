@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>名片归档</title>
-  <script src="/static/boot-errors.js"></script>
+  <script src="__STATIC_PREFIX__/boot-errors.js"></script>
   <script>
     (function () {
       var root = document.documentElement;
@@ -31,7 +31,7 @@
       root.dataset.themePref = pref;
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="__STATIC_PREFIX__/style.css">
 </head>
 <body>
   <!-- Icons: Lucide (https://lucide.dev), ISC License. See web/icons/LICENSE.txt. -->
@@ -614,6 +614,6 @@
   <input type="file" id="file-input" accept="image/*" multiple hidden>
   <input type="file" id="card-file-input" accept="image/*" multiple hidden>
 
-  <script type="module" src="/static/app.js"></script>
+  <script type="module" src="__STATIC_PREFIX__/app.js"></script>
 </body>
 </html>

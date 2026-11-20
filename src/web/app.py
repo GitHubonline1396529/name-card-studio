@@ -12,7 +12,7 @@ import threading
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -38,6 +38,7 @@ from ..providers import (
 from ..services.card_service import CardService
 from ..storage.card_store import CardStore
 from ..version import get_version
+from . import assets
 from .deps import make_context
 from .jobs import JobManager
 from .routes import auth as auth_routes
@@ -244,8 +245,21 @@ def _build_app() -> FastAPI:
     app.include_router(settings_routes.build_router())
     app.include_router(user_routes.build_router(ctx))
 
-    if WEB_DIR.exists():
-        app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+    # ------------------------------------------------------------ 静态资源
+    static_files = StaticFiles(directory=WEB_DIR) if WEB_DIR.exists() else None
+
+    @app.get("/static/{build}/{file_path:path}", include_in_schema=False)
+    async def versioned_static(build: str, file_path: str, request: Request):
+        if static_files is None or build != assets.build_id():
+            raise HTTPException(status_code=404)
+        response = await static_files.get_response(file_path, request.scope)
+        response.headers["cache-control"] = (
+            "public, max-age=31536000, immutable"
+        )
+        return response
+
+    if static_files is not None:
+        app.mount("/static", static_files, name="static")
 
     return app
 

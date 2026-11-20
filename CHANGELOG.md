@@ -33,6 +33,7 @@
 - 修复部分手机浏览器打开 WebUI 后按钮无反应、卡片不显示：去掉对 `String.prototype.replaceAll` 与 `MediaQueryList.addEventListener` 的依赖，兼容旧版 WebView。
 - 新增页面启动错误横幅，脚本加载或初始化失败时直接显示原因、文件位置与浏览器 UA。
 - `/static` 下的前端资源改为 `Cache-Control: no-cache`，浏览器每次重新校验，避免手机长期使用旧脚本。
+- 页面改为引用带构建号的 `/static/<build>/...`，同一构建的模块不会再和手机缓存里的旧文件混用；版本化路径使用一年期 `immutable` 缓存。
 
 ### Security
 

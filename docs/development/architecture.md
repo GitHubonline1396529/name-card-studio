@@ -17,7 +17,7 @@
 | `src/services/` | 业务编排，含 OCR、批量抽取、迁移与应用配置读写 |
 | `src/export/` | Excel 样式、重复检测、行写入 |
 | `src/exporter.py` | Excel 导出入口 |
-| `src/web/` | FastAPI 应用、运行状态与局域网闸门、任务队列、路由与数据视图接口 |
+| `src/web/` | FastAPI 应用、运行状态与局域网闸门、任务队列、路由、数据视图接口与静态资源构建号 |
 | `web/` | 前端静态文件，含登录页、归档、手机拍照、底部任务栏、数据视图、模型配置、用户管理、应用配置与启动错误横幅 |
 
 依赖方向是 `web → services → pipeline/llm/storage → core`，`providers` 被 `llm`、`services` 与 `web` 共享。`pipeline` 与 `storage` 互不依赖，`core` 不依赖任何业务包。
@@ -92,7 +92,7 @@
 5. 桌面端收起状态写入 `localStorage`，移动端抽屉状态只存在于当前页面，不持久化。
 6. 数据视图在 `≤960px` 时只显示一个面板：默认整页列表，选中卡片后切换为整页详情，顶部显示「返回列表」；桌面端保持左右分栏。切换模块时通过 `resetDataView()` 回到列表。
 7. 两个页面都在 `<head>` 里先加载普通脚本 `boot-errors.js`，监听资源加载失败、`error` 与 `unhandledrejection`，在页面顶部显示错误横幅；`app.js` 的启动异常也会写入同一横幅，避免手机端静默空白。
-8. `/static` 下的资源保留 ETag，并统一返回 `Cache-Control: no-cache`；浏览器每次使用前都会重新校验，避免手机长期运行旧脚本。
+8. 页面引用带构建号的静态路径 `/static/<build>/...`。构建号由 `src/web/assets.py` 按前端文件的相对路径、大小与修改时间生成，前端一改 URL 就变，手机不会把新旧模块拼在一起；版本化路径返回一年期 `immutable` 缓存，旧 `/static` 路径保留给测试与过渡并带 `no-cache`。
 
 ## 认证与权限数据流
 

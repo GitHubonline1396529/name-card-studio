@@ -58,6 +58,46 @@ def test_static_assets_require_revalidation(isolated_config) -> None:
     assert response.headers["cache-control"] == "no-cache"
 
 
+def test_pages_use_versioned_static_assets(isolated_config) -> None:
+    """Pages load assets from a build-scoped prefix with a long cache."""
+    from src.web import assets
+
+    client = _make_client()
+    build = assets.build_id()
+
+    page = client.get("/")
+    assert f"/static/{build}/app.js" in page.text
+
+    from fastapi.testclient import TestClient
+
+    from src.web.app import create_app
+
+    anonymous = TestClient(create_app())
+    login = anonymous.get("/login")
+    assert f"/static/{build}/login.js" in login.text
+
+    asset = client.get(f"/static/{build}/app.js")
+    assert asset.status_code == 200
+    assert "immutable" in asset.headers["cache-control"]
+
+    stale = client.get("/static/deadbeef/app.js")
+    assert stale.status_code == 404
+
+
+def test_build_id_tracks_frontend_changes(tmp_path, monkeypatch) -> None:
+    """Changing a frontend file produces a new static prefix."""
+    from src.web import assets
+
+    source = tmp_path / "app.js"
+    source.write_text("first", encoding="utf-8")
+    monkeypatch.setattr(assets, "WEB_DIR", tmp_path)
+
+    first = assets.build_id()
+    source.write_text("second", encoding="utf-8")
+
+    assert first != assets.build_id()
+
+
 def test_index_injects_configured_theme(isolated_config, monkeypatch) -> None:
     """Replace the theme placeholder with the configured default."""
     from dataclasses import replace

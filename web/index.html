@@ -60,6 +60,15 @@
       <path d="M9 3v18" />
       <path d="m14 9 3 3-3 3" />
     </symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24">
+      <path d="M4 6h16" />
+      <path d="M4 12h16" />
+      <path d="M4 18h16" />
+    </symbol>
+    <symbol id="icon-x" viewBox="0 0 24 24">
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </symbol>
     <symbol id="icon-cpu" viewBox="0 0 24 24">
       <rect x="4" y="4" width="16" height="16" rx="2" />
       <rect x="9" y="9" width="6" height="6" rx="1" />
@@ -98,6 +107,10 @@
   <div class="app-shell">
     <aside id="sidebar" class="sidebar">
       <div class="brand">
+        <button id="sidebar-menu" class="sidebar-menu-btn" type="button" aria-label="打开菜单" aria-controls="sidebar-panel" aria-expanded="false">
+          <svg class="icon icon-menu" aria-hidden="true"><use href="#icon-menu"></use></svg>
+          <svg class="icon icon-close" aria-hidden="true"><use href="#icon-x"></use></svg>
+        </button>
         <span class="logo">名片</span>
         <div class="brand-text">
           <h1>名片管理</h1>
@@ -109,54 +122,52 @@
           <svg class="icon theme-icon theme-icon-dark" aria-hidden="true"><use href="#icon-moon"></use></svg>
         </button>
       </div>
-      <nav class="sidebar-nav" aria-label="功能模块">
-        <button class="nav-item active" data-view="archive" aria-label="名片归档" title="名片归档">
-          <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-id-card"></use></svg></span>
-          <span class="nav-label">名片归档</span>
-        </button>
-        <button class="nav-item" data-view="data" aria-label="数据视图" title="数据视图">
-          <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-layout-list"></use></svg></span>
-          <span class="nav-label">数据视图</span>
-        </button>
-        <button class="nav-item" data-view="models" aria-label="模型配置" title="模型配置">
-          <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-cpu"></use></svg></span>
-          <span class="nav-label">模型配置</span>
-        </button>
-        <button id="nav-users" class="nav-item hidden" data-view="users" aria-label="用户管理" title="用户管理">
-          <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"></use></svg></span>
-          <span class="nav-label">用户管理</span>
-        </button>
-        <button id="nav-settings" class="nav-item hidden" data-view="settings" aria-label="应用配置" title="应用配置">
-          <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-settings"></use></svg></span>
-          <span class="nav-label">应用配置</span>
-        </button>
-      </nav>
-      <div class="sidebar-foot">
-        <div class="sidebar-user">
-          <div class="sidebar-user-text">
-            <strong id="user-name">…</strong>
-            <span id="user-role"></span>
+      <div id="sidebar-panel" class="sidebar-panel">
+        <nav class="sidebar-nav" aria-label="功能模块">
+          <button class="nav-item active" data-view="archive" aria-label="名片归档" title="名片归档">
+            <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-id-card"></use></svg></span>
+            <span class="nav-label">名片归档</span>
+          </button>
+          <button class="nav-item" data-view="data" aria-label="数据视图" title="数据视图">
+            <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-layout-list"></use></svg></span>
+            <span class="nav-label">数据视图</span>
+          </button>
+          <button class="nav-item" data-view="models" aria-label="模型配置" title="模型配置">
+            <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-cpu"></use></svg></span>
+            <span class="nav-label">模型配置</span>
+          </button>
+          <button id="nav-users" class="nav-item hidden" data-view="users" aria-label="用户管理" title="用户管理">
+            <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"></use></svg></span>
+            <span class="nav-label">用户管理</span>
+          </button>
+          <button id="nav-settings" class="nav-item hidden" data-view="settings" aria-label="应用配置" title="应用配置">
+            <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-settings"></use></svg></span>
+            <span class="nav-label">应用配置</span>
+          </button>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="sidebar-user">
+            <div class="sidebar-user-text">
+              <strong id="user-name">…</strong>
+              <span id="user-role"></span>
+            </div>
+            <div class="sidebar-user-actions">
+              <button id="btn-password" class="link-btn" type="button">修改密码</button>
+              <button id="btn-logout" class="link-btn" type="button">退出登录</button>
+            </div>
           </div>
-          <div class="sidebar-user-actions">
-            <button id="btn-password" class="link-btn" type="button">修改密码</button>
-            <button id="btn-logout" class="link-btn" type="button">退出登录</button>
-          </div>
+          <div class="sidebar-note">图片与二维码不出本机</div>
+          <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="收起侧边栏" aria-controls="sidebar" aria-expanded="true">
+            <svg class="icon icon-collapse" aria-hidden="true"><use href="#icon-panel-left-close"></use></svg>
+            <svg class="icon icon-expand" aria-hidden="true"><use href="#icon-panel-left-open"></use></svg>
+            <span class="sidebar-toggle-label">收起侧边栏</span>
+          </button>
         </div>
-        <div class="sidebar-note">图片与二维码不出本机</div>
-        <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="收起侧边栏" aria-controls="sidebar" aria-expanded="true">
-          <svg class="icon icon-collapse" aria-hidden="true"><use href="#icon-panel-left-close"></use></svg>
-          <svg class="icon icon-expand" aria-hidden="true"><use href="#icon-panel-left-open"></use></svg>
-          <span class="sidebar-toggle-label">收起侧边栏</span>
-        </button>
       </div>
+      <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
     </aside>
 
     <div class="workspace">
-      <div id="jobbar" class="jobbar hidden">
-        <div class="bar"><i id="jobprogress"></i></div>
-        <span id="jobtext">准备中…</span>
-      </div>
-
       <section id="view-archive" class="view">
         <header class="topbar">
           <div class="topbar-main">
@@ -165,6 +176,7 @@
               <p>拖入 1~2 张图 = 一张名片，自动按首图 SHA256 建目录</p>
             </div>
             <div class="actions">
+              <button id="btn-capture" class="btn ghost">拍照上传</button>
               <button id="btn-extract" class="btn primary">识别字段</button>
               <button id="btn-force" class="btn ghost">全部重跑</button>
             </div>
@@ -274,7 +286,7 @@
           <div class="topbar-main">
             <div class="view-title">
               <h1>应用配置</h1>
-              <p>写入 config/app.yaml，保留注释与未知字段；监听地址与端口需要重启服务</p>
+              <p>写入 config/app.yaml，保留注释与未知字段；访问方式立即生效，端口需要重启</p>
             </div>
             <div class="actions">
               <button id="btn-settings-save" class="btn primary" form="settings-form" type="submit">保存配置</button>
@@ -285,12 +297,33 @@
         <main class="settings-main">
           <form id="settings-form" class="settings-form">
             <section class="settings-section">
-              <h2>WebUI</h2>
-              <div class="form-grid">
-                <label class="form-field">
-                  <span>监听地址</span>
-                  <input id="st-web-host" autocomplete="off" placeholder="127.0.0.1">
+              <h2>网络与访问</h2>
+              <div id="st-web-modes" class="mode-cards">
+                <label class="mode-card">
+                  <input type="radio" name="st-web-mode" value="local">
+                  <span class="mode-card-body">
+                    <strong>本机使用</strong>
+                    <span>默认方式，只监听 127.0.0.1，只有这台电脑能访问。</span>
+                  </span>
                 </label>
+                <label class="mode-card">
+                  <input type="radio" name="st-web-mode" value="proxy">
+                  <span class="mode-card-body">
+                    <strong>反向代理/公网</strong>
+                    <span>同样只监听 127.0.0.1，由 Caddy 或隧道对外提供 HTTPS。</span>
+                  </span>
+                </label>
+              </div>
+              <div id="st-broadcast" class="broadcast-panel">
+                <div class="broadcast-head">
+                  <div>
+                    <h3>局域网广播</h3>
+                    <p id="st-broadcast-note" class="muted"></p>
+                  </div>
+                  <button id="btn-broadcast-toggle" class="btn" type="button">本次未开启</button>
+                </div>
+              </div>
+              <div class="form-grid">
                 <label class="form-field">
                   <span>端口</span>
                   <input id="st-web-port" type="number" min="1" max="65535">
@@ -308,6 +341,36 @@
                   <span>启动时打开浏览器</span>
                 </label>
               </div>
+              <p id="st-network-note" class="muted settings-help"></p>
+              <div id="st-restart" class="notice hidden">
+                <span id="st-restart-text"></span>
+                <button id="btn-restart-copy" class="btn ghost" type="button">复制重启命令</button>
+              </div>
+              <div id="st-network-readonly" class="notice hidden"></div>
+              <div id="st-share" class="share-panel hidden">
+                <div class="share-head">
+                  <div>
+                    <h3>局域网分享</h3>
+                    <p class="muted">手机与电脑需要连接同一 Wi-Fi；地址变化时请重新打开本页。</p>
+                  </div>
+                  <button id="btn-share-refresh" class="btn ghost" type="button">重新检测</button>
+                </div>
+                <div id="st-share-body" class="share-body"></div>
+              </div>
+            </section>
+            <section class="settings-section">
+              <h2>手机拍照上传</h2>
+              <div class="form-grid">
+                <label class="form-field">
+                  <span>压缩后最长边（像素）</span>
+                  <input id="st-upload-max-side" type="number" min="0" max="6000" step="100">
+                </label>
+                <label class="form-field">
+                  <span>JPEG 质量（0.4 - 1.0）</span>
+                  <input id="st-upload-quality" type="number" min="0.4" max="1" step="0.05">
+                </label>
+              </div>
+              <p class="muted settings-help">只影响手机网页上传前的压缩；最长边填 0 表示不缩放。默认 2400 与服务端二维码识别尺寸一致。</p>
             </section>
             <section class="settings-section">
               <h2>提示词与抽取</h2>
@@ -346,6 +409,37 @@
         </main>
       </section>
     </div>
+
+    <footer id="taskbar" class="taskbar" aria-label="任务栏">
+      <div class="taskbar-counts">
+        <span class="taskbar-count" title="待识别的名片">
+          <span class="taskbar-count-label">待识别</span>
+          <b id="taskbar-pending">0</b>
+        </span>
+        <span class="taskbar-sep" aria-hidden="true">·</span>
+        <span class="taskbar-count" title="重复名片">
+          <span class="taskbar-count-label">重复</span>
+          <b id="taskbar-duplicates">0</b>
+        </span>
+        <span class="taskbar-sep" aria-hidden="true">·</span>
+        <span class="taskbar-count" title="需要复核的名片">
+          <span class="taskbar-count-label">需复核</span>
+          <b id="taskbar-review">0</b>
+        </span>
+      </div>
+      <button id="taskbar-toggle" class="taskbar-current" type="button" aria-expanded="false" aria-controls="taskbar-popover">
+        <span id="taskbar-spinner" class="taskbar-spinner hidden" aria-hidden="true"></span>
+        <span id="taskbar-current-text" class="taskbar-current-text">空闲</span>
+        <span id="taskbar-more" class="taskbar-more hidden"></span>
+      </button>
+      <div id="taskbar-popover" class="taskbar-popover hidden" role="dialog" aria-label="任务列表">
+        <header class="taskbar-popover-head">
+          <strong>任务</strong>
+          <button id="taskbar-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
+        </header>
+        <div id="taskbar-job-list" class="taskbar-job-list"></div>
+      </div>
+    </footer>
   </div>
 
   <div id="key-dialog" class="modal hidden" aria-hidden="true">
@@ -476,6 +570,41 @@
       <footer id="detail-actions" class="detail-actions"></footer>
     </div>
   </aside>
+
+  <div id="capture-dialog" class="modal hidden" aria-hidden="true">
+    <div class="modal-card capture-modal" role="dialog" aria-modal="true" aria-labelledby="capture-title">
+      <header class="modal-head">
+        <div>
+          <h2 id="capture-title">拍照上传</h2>
+          <p class="muted">调用系统相机拍照，拍完立即上传；正面和背面都拍完后再统一识别。</p>
+        </div>
+        <button id="capture-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
+      </header>
+      <div class="capture-body">
+        <label class="form-field">
+          <span>清晰度</span>
+          <select id="capture-quality">
+            <option value="hd">高清（最长边 3000）</option>
+            <option value="standard">标准（最长边 2400）</option>
+            <option value="lite">省流（最长边 1600）</option>
+            <option value="original">原图（只重编码）</option>
+          </select>
+        </label>
+        <div id="capture-preview" class="capture-preview">
+          <div class="capture-slot" data-slot="front">正面未拍摄</div>
+          <div class="capture-slot" data-slot="back">背面未拍摄</div>
+        </div>
+        <div id="capture-status" class="notice hidden"></div>
+        <div class="capture-actions">
+          <button id="btn-capture-front" class="btn primary" type="button">拍正面</button>
+          <button id="btn-capture-back" class="btn" type="button" disabled>补拍背面</button>
+          <button id="btn-capture-done" class="btn ghost" type="button" disabled>完成并识别</button>
+        </div>
+        <input type="file" id="capture-front-input" accept="image/*" capture="environment" hidden>
+        <input type="file" id="capture-back-input" accept="image/*" capture="environment" hidden>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast"></div>
   <input type="file" id="file-input" accept="image/*" multiple hidden>

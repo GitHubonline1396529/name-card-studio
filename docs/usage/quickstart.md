@@ -90,7 +90,7 @@ python main.py user init-su
 python main.py
 ```
 
-默认监听 `127.0.0.1:8765` 并自动打开 <http://127.0.0.1:8765/>，未登录时先进入登录页。登录后的 Swagger 文档在 <http://127.0.0.1:8765/api/docs>，同样需要会话。换端口用 `python main.py serve --port 8800`，不想自动开浏览器加 `--no-open`。
+默认是「本机使用」模式，监听 `127.0.0.1:8765` 并自动打开 <http://127.0.0.1:8765/>，未登录时先进入登录页。登录后的 Swagger 文档在 <http://127.0.0.1:8765/api/docs>，同样需要会话。换端口用 `python main.py serve --port 8800`，想临时允许局域网访问用 `python main.py serve --lan`，不想自动开浏览器加 `--no-open`。
 
 ## 命令写法
 

@@ -40,7 +40,7 @@ def test_migrate_env_creates_app_and_providers(
     assert list(tmp_path.glob(".env.migrated-*"))
     app_text = isolated_config.APP_CONFIG_PATH.read_text(encoding="utf-8")
     providers_text = isolated_config.PROVIDERS_PATH.read_text(encoding="utf-8")
-    assert "0.0.0.0" in app_text
+    assert "mode: local" in app_text
     assert "language: en" in app_text
     assert "id: glm" in providers_text
     assert providers_text.index("id: glm") < providers_text.index(

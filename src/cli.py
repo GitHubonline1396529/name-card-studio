@@ -40,7 +40,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     serve = sub.add_parser("serve", help="启动 WebUI")
     serve.add_argument(
-        "--host", default=config.WEB_HOST, help="监听地址（默认 127.0.0.1）"
+        "--mode",
+        choices=config.WEB_MODES,
+        default=None,
+        help="访问方式：local / proxy（默认取 config/app.yaml）",
+    )
+    serve.add_argument(
+        "--lan",
+        action="store_true",
+        help="本次运行广播到局域网；默认只监听回环地址",
+    )
+    serve.add_argument(
+        "--host",
+        default=None,
+        help="高级覆盖：直接指定监听地址，优先于 --lan 与 --mode",
     )
     serve.add_argument(
         "--port", type=int, default=config.WEB_PORT, help="端口（默认 8765）"
@@ -133,16 +146,60 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     from .auth.store import AuthStore
     from .web import create_app
+    from .web.runtime import RUNTIME
 
     if not AuthStore().has_su():
         print(messages.AUTH_SU_NOT_INITIALIZED)
         return 2
-    host = args.host
-    if host not in {"127.0.0.1", "localhost"}:
+    mode = args.mode or config.APP_CONFIG.web.mode
+    if args.host:
+        host = args.host
+        source = "cli"
+    elif args.lan:
+        host = "0.0.0.0"
+        source = "lan"
+    else:
+        host = config.bind_host_for_mode(mode)
+        source = "config"
+    lan_started = host not in config.LOOPBACK_HOSTS
+    can_toggle = lan_started and (
+        bool(args.lan) or (bool(args.host) and host == "0.0.0.0")
+    )
+    RUNTIME.configure(
+        host=host,
+        port=args.port,
+        mode=mode,
+        source=source,
+        lan_started=lan_started,
+        can_toggle=can_toggle,
+    )
+    label = (
+        "自定义监听地址"
+        if args.host
+        else config.WEB_MODE_LABELS.get(mode, mode)
+    )
+    if args.lan and not args.host:
+        label = "局域网广播"
+    print(f"运行模式：{label}（监听 {host}:{args.port}）")
+    if lan_started:
         print(
-            f"监听 {host}：登录凭据会经过该网络，"
-            "请确认已启用 HTTPS 或只在内网使用。"
+            "局域网广播已开启（仅本次运行）：登录凭据会以明文经过网络，"
+            "请只在可信内网使用；可在「应用配置」中停止。"
         )
+        if can_toggle:
+            from .core.network import share_urls
+
+            for share_url in share_urls(args.port):
+                print(f"  局域网地址：{share_url}")
+        else:
+            print("自定义监听地址不能从页面关闭广播，请用 Ctrl+C 停止服务。")
+    else:
+        print("局域网广播未开启；需要时用 python main.py serve --lan 启动。")
+        if mode == "proxy":
+            print(
+                "反向代理模式只监听回环地址：请让 Caddy 或隧道转发到 "
+                f"http://127.0.0.1:{args.port}/，不要把该端口直接暴露到公网。"
+            )
     url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{args.port}/"
     print(f"名片归档 WebUI：{url}")
     print("按 Ctrl+C 停止。")

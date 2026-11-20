@@ -117,6 +117,38 @@ class JobManager:
             job = self._jobs.get(job_id)
             return bool(job and job["state"] in {"queued", "running"})
 
+    def list(
+        self,
+        owner: str = "",
+        active_only: bool = False,
+        limit: int = 50,
+    ) -> list[dict]:
+        """Return job copies for the taskbar.
+
+        Args:
+            owner: Keep only jobs started by this login name when set.
+            active_only: Keep queued and running jobs only.
+            limit: Maximum number of jobs to return.
+
+        Returns:
+            Job payloads, running before queued and oldest first.
+        """
+        with self._lock:
+            jobs = [dict(job) for job in self._jobs.values()]
+        if owner:
+            jobs = [job for job in jobs if job.get("owner") == owner]
+        if active_only:
+            jobs = [
+                job for job in jobs if job.get("state") in {"queued", "running"}
+            ]
+        jobs.sort(
+            key=lambda job: (
+                0 if job.get("state") == "running" else 1,
+                str(job.get("created_at") or ""),
+            )
+        )
+        return jobs[: max(1, limit)]
+
     def _prune(self) -> None:
         if len(self._jobs) <= 80:
             return

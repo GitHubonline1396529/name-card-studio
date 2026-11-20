@@ -17,11 +17,25 @@
 | 点「识别字段」 | 按当前 Provider 选择批量跑 LLM/规则，把字段写回 `meta.json`，不生成 Excel |
 | 点「全部重跑」 | 忽略已有字段重新抽取，已复核的卡片会自动跳过 |
 | 顶部「本次使用模型」 | 默认按优先级自动选择，也可以临时指定某个 Provider |
+| 顶部「拍照上传」 | 手机或平板调用系统相机，拍正面后立即上传，再补拍背面，最后统一识别 |
 | 删除卡片 | 移入 `data/trash/`，不物理删除；只有卡主、管理员或非 canonical 重复卡可删 |
 | 查看归属 | 详情展示上传者、复核员与重复状态 |
 
 !!! warning "一次拖入超过 2 张会被直接拒绝"
     一次只处理一张卡，避免「哪两张是一张名片」的歧义。多出来的图请分两次拖入。
+
+## 手机拍照上传
+
+「拍照上传」按钮打开一个适合触屏的小面板，内部使用 `<input type="file" accept="image/*" capture="environment">` 调用系统相机，不做页面内实时取景。流程是：
+
+1. 点「拍正面」，系统相机拍照后浏览器立即压缩并上传，建卡时带 `recognize=false`，不马上排队 OCR。
+2. 点「补拍背面」，第二张图追加到同一张卡，同样延迟识别。
+3. 点「完成并识别」，只发起一次 OCR 与字段抽取，避免前后两张图各触发一次。
+4. 如果只拍了正面就关闭，卡片保持「待补图」，之后可以在详情里补图或手动识别。
+
+清晰度选项按设备保存在 `localStorage`，可选高清、标准、省流与原图。默认最长边取 `config/app.yaml` 的 `upload.max_side`，默认 2400，与服务端二维码识别的 `QR_MAX_SIDE` 对齐；原图小于目标尺寸时不会放大。服务端的 20 MB 单图上限仍然生效，客户端压缩只是优化，不是安全边界。
+
+桌面端继续使用拖拽上传，不强制走拍照流程。
 
 ## 卡片详情
 
@@ -81,8 +95,8 @@
 
 浏览器通过以下 JSON 接口完成归档操作，完整定义见 `/api/docs`：
 
-- `POST /api/cards`：上传 1~2 张图建卡。
-- `POST /api/cards/{id}/images`：给已有卡片补图。
+- `POST /api/cards`：上传 1~2 张图建卡，可传 `recognize=false` 延迟识别。
+- `POST /api/cards/{id}/images`：给已有卡片补图，可传 `recognize=false` 延迟识别。
 - `DELETE /api/cards/{id}/images/{sha}`：删除单张图片。
 - `POST /api/cards/{id}/ocr`：对单张卡触发 OCR 与字段抽取，复用已有 OCR 缓存。
 - `POST /api/cards/{id}/reprocess`：强制重识别 OCR 文字并重新抽取字段，已复核卡返回 400。两个识别接口都可带 `{"provider": "<id>"}`，留空或 `auto` 时按优先级自动选择。
@@ -91,7 +105,9 @@
 - `DELETE /api/cards/{id}`：删除卡片，移入 `data/trash/`。
 - `POST /api/batch/extract`：批量识别字段，body 可带 `export` 控制是否顺带导出。
 - `POST /api/batch/export`：按现有 `meta.json` 导出 Excel，由数据视图调用。
+- `GET /api/jobs`：任务栏使用的任务列表，`active=1` 只返回未完成任务。
 - `GET /api/jobs/{id}`：轮询后台任务。
+- `GET /api/stats/summary`：任务栏左侧的待识别、重复与需复核计数。
 
 ## 相关页面
 

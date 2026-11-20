@@ -9,7 +9,7 @@
 | `src/messages.py` | 后端用户可见提示的唯一来源 |
 | `src/cli.py` | 子命令实现 |
 | `src/auth/` | 账号、密码哈希、服务端会话与角色判断 |
-| `src/core/` | 异常、状态、微信标记、重复判定、删除归属、ID、时间、文件、文本与二维码生成工具 |
+| `src/core/` | 异常、状态、微信标记、重复判定、删除归属、ID、时间、文件、内网地址检测、文本与二维码生成工具 |
 | `src/storage/` | 卡片库，含 `meta.json`、索引、缩略图、回收站 |
 | `src/pipeline/` | 预处理、OCR、二维码、规则抽取、合并 |
 | `src/providers/` | YAML 配置、加密、优先级选择与模板 |
@@ -17,8 +17,8 @@
 | `src/services/` | 业务编排，含 OCR、批量抽取、迁移与应用配置读写 |
 | `src/export/` | Excel 样式、重复检测、行写入 |
 | `src/exporter.py` | Excel 导出入口 |
-| `src/web/` | FastAPI 应用、任务队列、路由与数据视图接口 |
-| `web/` | 前端静态文件，含登录页、归档、数据视图、模型配置、用户管理与应用配置 |
+| `src/web/` | FastAPI 应用、运行状态与局域网闸门、任务队列、路由与数据视图接口 |
+| `web/` | 前端静态文件，含登录页、归档、手机拍照、底部任务栏、数据视图、模型配置、用户管理与应用配置 |
 
 依赖方向是 `web → services → pipeline/llm/storage → core`，`providers` 被 `llm`、`services` 与 `web` 共享。`pipeline` 与 `storage` 互不依赖，`core` 不依赖任何业务包。
 
@@ -65,23 +65,43 @@
 6. 应用启动不拉起本地服务；应用退出按 `stop_on_exit` 停止本程序启动的进程。
 7. 普通用户只能读 Provider 列表、本地目录与本地状态；其余接口在服务端要求 admin 或 `su`。
 
-## 应用配置数据流
+## 应用配置与局域网广播数据流
 
-1. 管理员进入 `#settings`，`GET /api/settings/app` 返回 `config/app.yaml` 合并默认值后的 `web`、`prompts`、`extraction` 与 `auth`。
-2. 保存时 `PUT /api/settings/app` 校验已知字段，再用 ruamel round-trip 写回运行时文件，注释、键顺序与未知键原样保留。
-3. 写盘成功后刷新进程内的 `APP_CONFIG`、`PROMPT_LANG`、`PREFERRED_LANGUAGE` 与 WebUI 绑定值；监听地址与端口在下次启动时生效。
-4. 提示词语言与字段语言偏好立即作用于新的识别任务，已有卡片仍需重新识别或「全部重跑」。
+1. 管理员进入 `#settings`，`GET /api/settings/app` 返回 `config/app.yaml` 合并默认值后的 `web`、`prompts`、`extraction`、`auth` 与 `upload`，同时返回 `network`、`runtime`、`broadcast` 与 `secure`。
+2. 保存非网络字段时 `PUT /api/settings/app` 校验已知字段，再用 ruamel round-trip 写回运行时文件，注释、键顺序与未知键原样保留；`web.mode`、`web.host` 与 `web.port` 会被忽略。
+3. `su` 通过 `PUT /api/settings/network` 单独写 `web.mode` 与 `web.port`，`admin` 调用返回 403。`local` 与 `proxy` 都只监听 `127.0.0.1`，切换访问方式立即生效；只有端口变化需要重启。
+4. 局域网监听是启动参数 `serve --lan` 决定的运行状态，保存在 `src/web/runtime.py` 的 `RUNTIME`，不写入配置。每次启动默认关闭；旧配置里的 `mode: lan` 或非回环 `host` 都按本机方式处理。
+5. `su` 通过 `PUT /api/settings/broadcast` 暂停或恢复广播。中间件 `_lan_guard` 在认证之前检查 `RUNTIME.accepts_client()`，关闭时直接对非回环请求返回 403。
+6. `GET /api/settings/network/share` 调用 `core.network.local_ipv4_addresses()` 检测私有地址，`GET /api/settings/network/qr` 复用 `core.qr_image.render_qr_png()` 生成分享二维码。
+7. 提示词语言、字段语言偏好、上传压缩与访问方式立即生效，端口需要重启。
+
+## 任务栏数据流
+
+1. 页面启动时 `web/jobs.js` 请求 `GET /api/jobs?active=1`，恢复当前用户未完成的任务；`web/taskbar.js` 订阅任务表并渲染右侧当前任务。
+2. 有活动任务时约 1 秒轮询一次，空闲时降到 5 秒，页面隐藏时暂停。任务完成后按 `job.id` 唤醒 `watchJob()` 的调用方。
+3. 左侧计数来自 `GET /api/stats/summary`：`pending` 为 `ocr_pending` 与 `ocr_done` 之和，`duplicates` 来自 `core.duplicates.duplicate_index()`，`needs_review` 统计已完成的需复核卡。
+4. 统计在页面初始化、切换模块、上传、识别、复核、删除、批量与导出后立即刷新，空闲时每 25 秒轮询一次。
+5. 底部任务栏使用 `position: fixed` 覆盖在应用外壳上，工作区底部预留等高内边距；移动端为 `env(safe-area-inset-bottom)` 留出安全区。
+
+## WebUI 外壳布局
+
+1. 桌面端 `.app-shell` 横向排列：左侧 `.sidebar` 固定宽 228px，收起后 64px；右侧 `.workspace` 承载当前模块与顶部工具栏。
+2. `≤960px` 时 `.sidebar` 改为 sticky 顶部工具栏，只保留品牌、主题按钮与菜单按钮；模块导航与账号操作收进 `#sidebar-panel`。
+3. `#sidebar-panel` 在窄屏下是固定定位的左侧抽屉，从顶部栏下方滑入；`html.sidebar-open` 同时控制抽屉、遮罩与背景滚动锁，打开时工作区与任务栏设为 `inert`，键盘焦点留在抽屉内。
+4. 抽屉与遮罩位于 `.sidebar` 的层叠上下文中，层级高于任务栏、低于弹窗；`.topbar` 的 sticky 偏移等于顶部栏高度，滚动时不会被盖住。
+5. 桌面端收起状态写入 `localStorage`，移动端抽屉状态只存在于当前页面，不持久化。
 
 ## 认证与权限数据流
 
 1. `POST /api/auth/login` 校验登录名与密码，密码用 scrypt 校验；成功后写入 `data/auth.db` 的 session 表，浏览器只保存随机会话 token，数据库保存它的 SHA-256。
-2. 认证中间件统一处理所有请求：页面未登录跳转 `/login`，API 未登录返回 401 JSON；写请求校验 `X-CSRF-Token`。
-3. 路由使用 `require_user`、`require_admin`、`require_su` 依赖做授权。界面隐藏按钮只是体验，服务端始终复核角色。
-4. 微信标记、复核员与卡片上传者都从 session 取登录名，不接受请求体传入的归属。
-5. `GET /api/cards` 由展示层统一组装 `my_wechat_contact`、`wechat_mark_summary`、`can_delete`、`is_duplicate` 与 `duplicate_of`，前端不重复实现权限与汇总逻辑。
-6. 删除整卡与删除图片都经过 `core.ownership` 判断；重复卡由 `core.duplicates` 实时计算 canonical，删除后自动重算。
-7. 修改密码、重置密码、停用与软删除会删除该用户的全部 session，实现立即下线。
-8. 首次登录且 `must_change_password` 为真时，中间件只放行当前用户、改密与退出接口。
+2. 中间件顺序是「局域网闸门 → 认证 → 路由」：广播暂停时，非回环请求在读取 session、返回登录页或静态文件之前就会被拒绝。
+3. 认证中间件统一处理所有请求：页面未登录跳转 `/login`，API 未登录返回 401 JSON；写请求校验 `X-CSRF-Token`。
+4. 路由使用 `require_user`、`require_admin`、`require_su` 依赖做授权。界面隐藏按钮只是体验，服务端始终复核角色。
+5. 微信标记、复核员与卡片上传者都从 session 取登录名，不接受请求体传入的归属。
+6. `GET /api/cards` 由展示层统一组装 `my_wechat_contact`、`wechat_mark_summary`、`can_delete`、`is_duplicate` 与 `duplicate_of`，前端不重复实现权限与汇总逻辑。
+7. 删除整卡与删除图片都经过 `core.ownership` 判断；重复卡由 `core.duplicates` 实时计算 canonical，删除后自动重算。
+8. 修改密码、重置密码、停用与软删除会删除该用户的全部 session，实现立即下线。
+9. 首次登录且 `must_change_password` 为真时，中间件只放行当前用户、改密与退出接口。
 
 ## 设计取舍
 

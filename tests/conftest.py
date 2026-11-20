@@ -33,6 +33,16 @@ def make_image_bytes(
     return buffer.getvalue()
 
 
+@pytest.fixture(autouse=True)
+def reset_web_runtime():
+    """Reset the process-wide LAN broadcast state before every test."""
+    from src.web.runtime import RUNTIME
+
+    RUNTIME.reset()
+    yield
+    RUNTIME.reset()
+
+
 @pytest.fixture
 def image_bytes() -> bytes:
     """Return a light 640x400 PNG used as the front side."""
@@ -100,9 +110,12 @@ def isolated_config(tmp_path, monkeypatch):
     # test that calls the settings API cannot leak values into later tests.
     for name in (
         "APP_CONFIG",
+        "WEB_MODE",
         "WEB_HOST",
         "WEB_PORT",
         "WEB_AUTO_OPEN",
+        "UPLOAD_MAX_SIDE",
+        "UPLOAD_JPEG_QUALITY",
         "PROMPT_LANG",
         "PREFERRED_LANGUAGE",
     ):

@@ -2,7 +2,9 @@
 
 import { $, api, esc, fmtTime, setCsrfToken, shortId, toast } from "./shared.js";
 import { initDataView, refreshDataView } from "./data-view.js";
-import { isWatching, watchJob } from "./jobs.js";
+import { isWatching, startJobPolling, watchJob } from "./jobs.js";
+import { initCapture } from "./capture.js";
+import { initTaskbar, refreshSummary } from "./taskbar.js";
 import {
   initModelsView,
   refreshModelsView,
@@ -25,7 +27,20 @@ const state = {
 const VIEWS = ["archive", "data", "models"];
 const MANAGER_ROLES = new Set(["su", "admin"]);
 const SIDEBAR_KEY = "name-card-ocr.sidebar-expanded";
+const MOBILE_LAYOUT = window.matchMedia("(max-width: 960px)");
 let activeView = "archive";
+
+function isMobileLayout() {
+  return MOBILE_LAYOUT.matches;
+}
+
+function readSidebarCollapsed() {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) !== "1";
+  } catch (_) {
+    return true;
+  }
+}
 
 function setSidebarCollapsed(collapsed) {
   document.documentElement.classList.toggle("sidebar-collapsed", collapsed);
@@ -41,14 +56,95 @@ function setSidebarCollapsed(collapsed) {
   } catch (_) { /* ignore */ }
 }
 
+function setSidebarOpen(open, { restoreFocus = true } = {}) {
+  const root = document.documentElement;
+  const mobile = isMobileLayout();
+  const next = mobile && open;
+  const wasOpen = root.classList.contains("sidebar-open");
+  root.classList.toggle("sidebar-open", next);
+
+  const menuBtn = $("#sidebar-menu");
+  const panel = $("#sidebar-panel");
+  if (menuBtn) {
+    menuBtn.setAttribute("aria-expanded", String(next));
+    menuBtn.setAttribute("aria-label", next ? "关闭菜单" : "打开菜单");
+  }
+  if (panel) {
+    const hidden = mobile && !next;
+    panel.setAttribute("aria-hidden", String(hidden));
+    panel.inert = hidden;
+  }
+  const workspace = $(".workspace");
+  const taskbar = $(".taskbar");
+  if (workspace) workspace.inert = next;
+  if (taskbar) taskbar.inert = next;
+  if (next) {
+    const first = panel?.querySelector(".nav-item[data-view]:not(.hidden)");
+    if (first) {
+      requestAnimationFrame(() => {
+        if (document.documentElement.classList.contains("sidebar-open")) {
+          first.focus({ preventScroll: true });
+        }
+      });
+    }
+  } else if (wasOpen && restoreFocus && menuBtn) {
+    menuBtn.focus({ preventScroll: true });
+  }
+}
+
+function syncSidebarLayout() {
+  if (isMobileLayout()) {
+    document.documentElement.classList.remove("sidebar-collapsed");
+    setSidebarOpen(false, { restoreFocus: false });
+  } else {
+    setSidebarOpen(false, { restoreFocus: false });
+    setSidebarCollapsed(readSidebarCollapsed());
+  }
+}
+
 function initSidebarToggle() {
-  const btn = $("#sidebar-toggle");
-  if (!btn) return;
-  const collapsed = document.documentElement.classList.contains("sidebar-collapsed");
-  setSidebarCollapsed(collapsed);
-  btn.addEventListener("click", () => {
-    setSidebarCollapsed(!document.documentElement.classList.contains("sidebar-collapsed"));
+  const desktopBtn = $("#sidebar-toggle");
+  if (desktopBtn) {
+    desktopBtn.addEventListener("click", () => {
+      if (isMobileLayout()) return;
+      const collapsed = document.documentElement.classList.contains(
+        "sidebar-collapsed",
+      );
+      setSidebarCollapsed(!collapsed);
+    });
+  }
+
+  const menuBtn = $("#sidebar-menu");
+  if (menuBtn) {
+    menuBtn.addEventListener("click", () => {
+      const open = document.documentElement.classList.contains("sidebar-open");
+      setSidebarOpen(!open);
+    });
+  }
+
+  $("#sidebar-backdrop")?.addEventListener("click", () => {
+    setSidebarOpen(false);
   });
+
+  document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (isMobileLayout()) setSidebarOpen(false);
+    });
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (document.documentElement.classList.contains("sidebar-open")) {
+      setSidebarOpen(false);
+    }
+  });
+
+  if (MOBILE_LAYOUT.addEventListener) {
+    MOBILE_LAYOUT.addEventListener("change", syncSidebarLayout);
+  } else {
+    MOBILE_LAYOUT.addListener(syncSidebarLayout);
+  }
+  syncSidebarLayout();
 }
 
 const FILTERS = [
@@ -83,6 +179,7 @@ async function refresh() {
     state.cards = data.cards || [];
     state.stats = data.stats || {};
     render();
+    refreshSummary();
   } catch (err) {
     toast(`加载失败：${err.message}`, "err");
   }
@@ -780,6 +877,7 @@ function showView(name, { updateHash = true } = {}) {
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.view === view);
   });
+  refreshSummary();
   if (view === "data") {
     closeDetail();
     refreshDataView({ refreshDetail: true });
@@ -916,6 +1014,9 @@ function bindAccount() {
   }
   setCsrfToken(me.csrf_token);
   renderAccount(me.user);
+  startJobPolling();
+  initTaskbar();
+  initCapture({ onChanged: refresh });
   if (me.user.must_change_password) {
     openPasswordDialog({ forced: true });
     return;

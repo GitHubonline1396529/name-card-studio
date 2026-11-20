@@ -231,6 +231,29 @@ def test_stats_exposes_mark_and_nature_options(card_store: CardStore) -> None:
     assert payload["relationship_options"]["nature"][-1] == "未标记"
 
 
+def test_stats_summary_counts_taskbar_values(
+    card_store: CardStore, image_bytes: bytes, second_image_bytes: bytes
+) -> None:
+    """Report pending, duplicate and needs-review counts for the taskbar."""
+    first, _ = card_store.create_card([(image_bytes, "a.png")])
+    first["status"] = "done"
+    first["needs_review"] = True
+    first["entries"] = [{"entry_index": 1, "mobile": "13800138000"}]
+    card_store.save(first)
+
+    second, _ = card_store.create_card([(second_image_bytes, "b.png")])
+    second["status"] = "ocr_done"
+    second["entries"] = [{"entry_index": 1, "mobile": "13800138000"}]
+    card_store.save(second)
+
+    payload = _make_client().get("/api/stats/summary").json()
+
+    assert payload["pending"] == 1
+    assert payload["duplicates"] == 1
+    assert payload["needs_review"] == 1
+    assert payload["total"] == 2
+
+
 def test_update_fields_persists_edited_values(
     card_store: CardStore, image_bytes: bytes
 ) -> None:

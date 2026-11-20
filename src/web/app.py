@@ -47,6 +47,7 @@ from .routes import pages as page_routes
 from .routes import providers as provider_routes
 from .routes import settings as settings_routes
 from .routes import users as user_routes
+from .runtime import RUNTIME
 from .security import (
     PASSWORD_CHANGE_ALLOWED,
     SAFE_METHODS,
@@ -163,6 +164,20 @@ def _build_app() -> FastAPI:
                     {"detail": messages.AUTH_CSRF_INVALID},
                     status_code=403,
                 )
+        return await call_next(request)
+
+    # ------------------------------------------------------------ 局域网闸门
+    # Registered after the auth guard so it is the outermost middleware: a
+    # paused broadcast must reject LAN clients before any page, static asset
+    # or login request is served.
+    @app.middleware("http")
+    async def _lan_guard(request: Request, call_next):
+        client = request.client.host if request.client else ""
+        if not RUNTIME.accepts_client(client):
+            return JSONResponse(
+                {"detail": messages.LAN_BROADCAST_DISABLED},
+                status_code=403,
+            )
         return await call_next(request)
 
     # ------------------------------------------------------------ 错误处理

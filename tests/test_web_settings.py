@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import shutil
 
+from fastapi.testclient import TestClient
+
 from src import config
 from src.auth.store import AuthStore
 from src.services.settings import load_settings
-from webclient import make_web_client
+from src.web.app import create_app
+from src.web.runtime import RUNTIME
+from webclient import ensure_su, make_web_client
 
 NEW_PROVIDER = {
     "name": "Demo",
@@ -71,53 +75,184 @@ def test_put_settings_writes_yaml_without_losing_comments(
     response = client.put(
         "/api/settings/app",
         json={
-            "web": {
-                "host": "0.0.0.0",
-                "port": 8899,
-                "auto_open": False,
-                "theme": "dark",
-            },
+            "web": {"auto_open": False, "theme": "dark"},
             "prompts": {"language": "en"},
             "extraction": {"preferred_language": ""},
             "auth": {"session_ttl_hours": 24, "cookie_name": "nco_test"},
+            "upload": {"max_side": 1800, "jpeg_quality": 0.75},
         },
     )
 
     assert response.status_code == 200
     body = response.json()
-    assert body["restart_required"] is True
-    assert body["settings"]["web"]["port"] == 8899
+    assert body["restart_required"] is False
     assert body["settings"]["prompts"]["language"] == "en"
     assert body["settings"]["extraction"]["preferred_language"] == ""
     assert body["settings"]["auth"]["session_ttl_hours"] == 24
+    assert body["settings"]["upload"]["max_side"] == 1800
+    assert body["settings"]["upload"]["jpeg_quality"] == 0.75
 
     written = config.APP_CONFIG_PATH.read_text(encoding="utf-8")
     assert "# keep this comment" in written
     assert "note: hand-written" in written
-    assert "port: 8899" in written
-    assert config.APP_CONFIG.web.port == 8899
+    assert "max_side: 1800" in written
+    assert "jpeg_quality: 0.75" in written
     assert config.PROMPT_LANG == "en"
     assert config.PREFERRED_LANGUAGE == "en"
 
 
+def test_network_settings_are_su_only(isolated_config) -> None:
+    """Only `su` may change the access mode or port."""
+    config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(config.APP_CONFIG_DEFAULT_PATH, config.APP_CONFIG_PATH)
+    admin = _admin_client()
+
+    denied = admin.put(
+        "/api/settings/network", json={"mode": "proxy", "port": 9001}
+    )
+    assert denied.status_code == 403
+    assert config.APP_CONFIG.web.mode == "local"
+
+    su = make_web_client()
+    changed = su.put(
+        "/api/settings/network", json={"mode": "proxy", "port": 9001}
+    )
+
+    assert changed.status_code == 200
+    assert changed.json()["restart_required"] is True
+    assert load_settings()["web"]["mode"] == "proxy"
+    written = config.APP_CONFIG_PATH.read_text(encoding="utf-8")
+    assert "mode: proxy" in written
+    assert "port: 9001" in written
+
+
+def test_access_mode_switch_does_not_require_restart(isolated_config) -> None:
+    """Both access modes bind loopback, so only the port needs a restart."""
+    config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(config.APP_CONFIG_DEFAULT_PATH, config.APP_CONFIG_PATH)
+    client = make_web_client()
+
+    changed = client.put("/api/settings/network", json={"mode": "proxy"})
+
+    assert changed.status_code == 200
+    assert changed.json()["restart_required"] is False
+    assert load_settings()["web"]["mode"] == "proxy"
+
+
+def test_broadcast_toggle_is_su_only_and_requires_lan_start(
+    isolated_config,
+) -> None:
+    """A local start cannot be turned into LAN exposure from the page."""
+    admin = _admin_client()
+    assert (
+        admin.put("/api/settings/broadcast", json={"enabled": True}).status_code
+        == 403
+    )
+
+    RUNTIME.configure(
+        host="0.0.0.0",
+        port=8765,
+        mode="local",
+        source="lan",
+        lan_started=True,
+        can_toggle=True,
+    )
+    ensure_su()
+    # The operator turning broadcast back on is on the server itself.
+    su = TestClient(create_app(), client=("127.0.0.1", 50000))
+    login = su.post(
+        "/api/auth/login",
+        json={"username": "su", "password": "supassword"},
+    )
+    su.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+
+    stopped = su.put("/api/settings/broadcast", json={"enabled": False})
+    assert stopped.status_code == 200
+    assert stopped.json()["broadcast"]["enabled"] is False
+
+    resumed = su.put("/api/settings/broadcast", json={"enabled": True})
+    assert resumed.status_code == 200
+    assert resumed.json()["broadcast"]["enabled"] is True
+
+
+def test_broadcast_cannot_start_without_lan_flag(isolated_config) -> None:
+    """The default loopback start rejects an enable request."""
+    client = make_web_client()
+
+    response = client.put("/api/settings/broadcast", json={"enabled": True})
+
+    assert response.status_code == 400
+    assert " --lan" in response.json()["detail"]
+
+
 def test_put_settings_rejects_invalid_values(isolated_config) -> None:
-    """Reject out-of-range ports, unknown themes and unsafe cookie names."""
+    """Reject unknown themes, unsafe cookie names and bad upload values."""
     client = make_web_client()
     payloads = (
-        {"web": {"port": 70000}},
-        {"web": {"port": "9000"}},
         {"web": {"theme": "neon"}},
         {"web": {"auto_open": "yes"}},
         {"prompts": {"language": "../en"}},
         {"extraction": {"preferred_language": "zh en"}},
         {"auth": {"session_ttl_hours": 0}},
         {"auth": {"cookie_name": "bad name"}},
+        {"upload": {"max_side": 9000}},
+        {"upload": {"jpeg_quality": 2}},
         [],
     )
 
     for payload in payloads:
         response = client.put("/api/settings/app", json=payload)
         assert response.status_code == 400, payload
+
+
+def test_paused_broadcast_rejects_lan_clients(isolated_config) -> None:
+    """The gate runs before auth and blocks non-loopback clients."""
+    RUNTIME.configure(
+        host="0.0.0.0",
+        port=8765,
+        mode="local",
+        source="lan",
+        lan_started=True,
+        can_toggle=True,
+    )
+    client = make_web_client()
+
+    RUNTIME.lan_enabled = False
+    blocked = client.get("/api/stats")
+    assert blocked.status_code == 403
+    assert "局域网广播已关闭" in blocked.json()["detail"]
+
+    RUNTIME.lan_enabled = True
+    assert client.get("/api/stats").status_code == 200
+
+
+def test_network_share_and_qr_use_detected_urls(
+    isolated_config, monkeypatch
+) -> None:
+    """Only detected LAN URLs become QR payloads; admins can read the panel."""
+    url = "http://192.168.1.5:8765/"
+    monkeypatch.setattr(
+        "src.web.routes.settings.share_urls", lambda port: [url]
+    )
+    monkeypatch.setattr(
+        "src.web.routes.settings.local_ipv4_addresses",
+        lambda: ["192.168.1.5"],
+    )
+    admin = _admin_client()
+
+    share = admin.get("/api/settings/network/share")
+    assert share.status_code == 200
+    assert share.json()["urls"] == [url]
+    assert admin.get("/api/settings/app").json()["network"]["can_edit"] is False
+
+    qr = admin.get("/api/settings/network/qr", params={"url": url})
+    assert qr.status_code == 200
+    assert qr.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+    denied = admin.get(
+        "/api/settings/network/qr", params={"url": "http://example.com/"}
+    )
+    assert denied.status_code == 400
 
 
 def test_normal_user_can_read_but_not_edit_providers(isolated_config) -> None:

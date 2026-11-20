@@ -46,21 +46,69 @@ SECRET_DIR = _user_config_dir()
 MASTER_KEY_PATH = SECRET_DIR / "master.key"
 
 
+WEB_MODES = ("local", "proxy")
+WEB_MODE_LABELS = {
+    "local": "本机使用",
+    "proxy": "反向代理/公网",
+}
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+ANY_HOSTS = frozenset({"0.0.0.0", "::", "*"})
+
+
+def bind_host_for_mode(mode: str) -> str:
+    """Return the bind address that belongs to a WebUI mode.
+
+    Both modes deliberately bind the loopback address. Reaching the UI from
+    the LAN is a per-run decision made with `serve --lan`, never a persisted
+    mode, so an old configuration cannot expose the server at startup.
+
+    Args:
+        mode: One of `local` or `proxy`.
+
+    Returns:
+        The loopback address.
+    """
+    return "127.0.0.1"
+
+
 @dataclass(frozen=True)
 class WebConfig:
     """WebUI bind settings.
 
     Attributes:
-        host: Interface the server binds to.
+        mode: User-facing profile: `local` or `proxy`.
         port: Port the server listens on.
         auto_open: Whether to open a browser when the server starts.
         theme: Default WebUI theme: `light`, `dark` or `auto`.
     """
 
-    host: str = "127.0.0.1"
+    mode: str = "local"
     port: int = 8765
     auto_open: bool = True
     theme: str = "auto"
+
+    @property
+    def bind_host(self) -> str:
+        """Return the bind address derived from `mode`."""
+        return bind_host_for_mode(self.mode)
+
+    @property
+    def host(self) -> str:
+        """Backward-compatible alias of :attr:`bind_host`."""
+        return self.bind_host
+
+
+@dataclass(frozen=True)
+class UploadConfig:
+    """Client-side image compression defaults for phone uploads.
+
+    Attributes:
+        max_side: Longest edge after compression; `0` disables resizing.
+        jpeg_quality: JPEG quality between 0.4 and 1.0.
+    """
+
+    max_side: int = 2400
+    jpeg_quality: float = 0.85
 
 
 @dataclass(frozen=True)
@@ -109,12 +157,14 @@ class AppConfig:
         prompts: Prompt resource settings.
         extraction: Semantic field extraction settings.
         auth: Login and session settings.
+        upload: Phone upload compression settings.
     """
 
     web: WebConfig = WebConfig()
     prompts: PromptConfig = PromptConfig()
     extraction: ExtractionConfig = ExtractionConfig()
     auth: AuthConfig = AuthConfig()
+    upload: UploadConfig = UploadConfig()
 
     def effective_language(self) -> str:
         """Return the field language used for prompts and review checks.
@@ -144,6 +194,39 @@ def _yaml_loader() -> YAML:
     return yaml
 
 
+def _mode_from_web(web: dict) -> str:
+    """Resolve a WebUI mode, accepting the legacy `host` key.
+
+    Args:
+        web: Parsed `web` mapping from `app.yaml`.
+
+    Returns:
+        A valid mode; unknown values fall back to `local`.
+    """
+    raw_mode = web.get("mode")
+    mode = str(raw_mode or "").strip().lower()
+    if mode in WEB_MODES:
+        return mode
+    # `lan` was a persisted mode in an earlier iteration. It must never turn
+    # into an automatic LAN listener again; LAN exposure is a startup flag.
+    if mode == "lan" or raw_mode not in (None, ""):
+        return "local"
+    # Legacy `web.host` is informational only. Even a non-loopback value maps
+    # to the loopback mode; use `serve --host` to bind an interface explicitly.
+    return "local"
+
+
+def _quality(value, default: float) -> float:
+    """Return a bounded JPEG quality value."""
+    if isinstance(value, bool):
+        return default
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    return round(min(max(number, 0.4), 1.0), 2)
+
+
 def load_app_config(path: Path | None = None) -> AppConfig:
     """Load `config/app.yaml`, falling back to the tracked default.
 
@@ -169,11 +252,13 @@ def load_app_config(path: Path | None = None) -> AppConfig:
         prompts = data.get("prompts") or {}
         extraction = data.get("extraction") or {}
         auth = data.get("auth") or {}
+        upload = data.get("upload") or {}
         if (
             not isinstance(web, dict)
             or not isinstance(prompts, dict)
             or not isinstance(extraction, dict)
             or not isinstance(auth, dict)
+            or not isinstance(upload, dict)
         ):
             continue
         try:
@@ -198,9 +283,15 @@ def load_app_config(path: Path | None = None) -> AppConfig:
             session_ttl = 12
         session_ttl = min(max(session_ttl, 1), 720)
         cookie_name = str(auth.get("cookie_name") or "nco_session").strip()
+        try:
+            max_side = int(upload.get("max_side", 2400))
+        except (TypeError, ValueError):
+            max_side = 2400
+        max_side = min(max(max_side, 0), 6000)
+        jpeg_quality = _quality(upload.get("jpeg_quality"), 0.85)
         return AppConfig(
             web=WebConfig(
-                host=str(web.get("host") or "127.0.0.1"),
+                mode=_mode_from_web(web),
                 port=max(1, port),
                 auto_open=auto_open,
                 theme=theme,
@@ -220,6 +311,10 @@ def load_app_config(path: Path | None = None) -> AppConfig:
             auth=AuthConfig(
                 session_ttl_hours=session_ttl,
                 cookie_name=cookie_name or "nco_session",
+            ),
+            upload=UploadConfig(
+                max_side=max_side,
+                jpeg_quality=jpeg_quality,
             ),
         )
     return DEFAULT_APP_CONFIG
@@ -262,9 +357,12 @@ THUMB_MAX_SIDE = 480
 
 
 # ---------------------------------------------------------------- WebUI
+WEB_MODE = APP_CONFIG.web.mode
 WEB_HOST = APP_CONFIG.web.host
 WEB_PORT = APP_CONFIG.web.port
 WEB_AUTO_OPEN = APP_CONFIG.web.auto_open
+UPLOAD_MAX_SIDE = APP_CONFIG.upload.max_side
+UPLOAD_JPEG_QUALITY = APP_CONFIG.upload.jpeg_quality
 
 # 卡片状态
 CARD_STATUS_LABELS = {

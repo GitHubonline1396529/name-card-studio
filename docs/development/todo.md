@@ -16,6 +16,7 @@
 | P2 | 审计日志与只读审计页面 | `src/auth/`、`src/web/routes/` | 关键操作可追溯，审计页只读且仅管理员可见 | [账号与权限](../usage/auth.md) |
 | P2 | 服务端筛选与分页 | `src/web/routes/cards.py`、`web/data-view.js` | 筛选与分页由服务端完成，浏览器不再一次加载全部卡片 | [数据视图](../usage/webui-data-view.md) |
 | P2 | 退出所有设备与记住我 | `src/auth/`、`web/login.js` | 用户可主动结束其他会话，可选延长登录 | [账号与权限](../usage/auth.md) |
+| P2 | WebUI 内重启服务 | `src/cli.py`、`src/web/runtime.py`、`web/settings.js` | 端口或监听地址变化后可在页面重启，任务与登录状态可控，失败时回滚旧监听 | [应用配置](../usage/webui-settings.md) |
 
 ## 维护约定
 

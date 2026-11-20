@@ -1,6 +1,8 @@
 # 全局配置。首次运行会复制为 config/app.yaml。
 web:
-  host: 127.0.0.1
+  # 访问方式：local（仅本机）/ proxy（反向代理后访问）。
+  # 两者都只监听 127.0.0.1；局域网广播需要用 serve --lan 临时开启。
+  mode: local
   port: 8765
   auto_open: true
   # 默认主题：light / dark / auto。浏览器里手动切换后以本地选择为准。
@@ -20,3 +22,9 @@ auth:
   session_ttl_hours: 12
   # 浏览器里保存 session 的 cookie 名称。
   cookie_name: nco_session
+
+upload:
+  # 手机拍照上传时的默认压缩参数；0 表示不缩放最长边。
+  # 小二维码需要较高分辨率，默认 2400 与服务端 QR_MAX_SIDE 对齐。
+  max_side: 2400
+  jpeg_quality: 0.85

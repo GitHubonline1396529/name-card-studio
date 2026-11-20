@@ -136,9 +136,9 @@ def _port_from_url(url: str, default: int) -> int:
 def build_app(values: dict[str, str]) -> dict:
     """Build the `config/app.yaml` payload from legacy values."""
     defaults = config.DEFAULT_APP_CONFIG
-    host = (
-        values.get("WEB_HOST", defaults.web.host).strip() or defaults.web.host
-    )
+    # LAN exposure is now a per-run `serve --lan` decision. Never migrate an
+    # old `WEB_HOST=0.0.0.0` into a persisted broadcast setting.
+    mode = "local"
     port = _int(values.get("WEB_PORT"), defaults.web.port, 1)
     auto_open = _bool(values.get("WEB_AUTO_OPEN"), defaults.web.auto_open)
     language = (
@@ -146,7 +146,7 @@ def build_app(values: dict[str, str]) -> dict:
         or defaults.prompts.language
     )
     return {
-        "web": {"host": host, "port": port, "auto_open": auto_open},
+        "web": {"mode": mode, "port": port, "auto_open": auto_open},
         "prompts": {"language": language},
     }
 

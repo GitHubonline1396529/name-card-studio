@@ -8,7 +8,7 @@ from src import config
 
 
 def test_load_app_config_reads_custom_values(tmp_path: Path) -> None:
-    """Read host, port, auto-open and prompt language from YAML."""
+    """Read port, auto-open and prompt language; legacy host stays local."""
     path = tmp_path / "app.yaml"
     path.write_text(
         "web:\n"
@@ -24,7 +24,8 @@ def test_load_app_config_reads_custom_values(tmp_path: Path) -> None:
 
     app = config.load_app_config(path)
 
-    assert app.web.host == "0.0.0.0"
+    assert app.web.mode == "local"
+    assert app.web.host == "127.0.0.1"
     assert app.web.port == 9000
     assert app.web.auto_open is False
     assert app.prompts.language == "en"
@@ -44,6 +45,52 @@ def test_effective_language_follows_prompt_language(tmp_path: Path) -> None:
 
     assert app.extraction.preferred_language == ""
     assert app.effective_language() == "en"
+
+
+def test_web_mode_derives_bind_host(tmp_path: Path) -> None:
+    """Both access modes bind loopback; LAN is a startup flag, not a mode."""
+    for mode in ("local", "proxy"):
+        path = tmp_path / f"{mode}.yaml"
+        path.write_text(f"web:\n  mode: {mode}\n", encoding="utf-8")
+        app = config.load_app_config(path)
+        assert app.web.mode == mode
+        assert app.web.bind_host == "127.0.0.1"
+
+
+def test_legacy_network_settings_never_broadcast(tmp_path: Path) -> None:
+    """Old LAN hints are ignored so an upgrade cannot expose the server."""
+    cases = {
+        "web:\n  mode: lan\n": "local",
+        "web:\n  host: 0.0.0.0\n": "local",
+        "web:\n  host: 192.168.1.8\n": "local",
+    }
+    for text, mode in cases.items():
+        path = tmp_path / f"legacy-{len(text)}.yaml"
+        path.write_text(text, encoding="utf-8")
+        app = config.load_app_config(path)
+        assert app.web.mode == mode
+        assert app.web.bind_host == "127.0.0.1"
+
+
+def test_invalid_mode_falls_back_to_local(tmp_path: Path) -> None:
+    """An explicit invalid mode never widens the listener."""
+    path = tmp_path / "invalid.yaml"
+    path.write_text("web:\n  mode: public\n  host: 0.0.0.0\n", encoding="utf-8")
+    app = config.load_app_config(path)
+    assert app.web.mode == "local"
+    assert app.web.bind_host == "127.0.0.1"
+
+
+def test_upload_defaults_and_bounds(tmp_path: Path) -> None:
+    """Read upload settings and clamp out-of-range values."""
+    path = tmp_path / "upload.yaml"
+    path.write_text(
+        "upload:\n  max_side: 3600\n  jpeg_quality: 1.4\n",
+        encoding="utf-8",
+    )
+    app = config.load_app_config(path)
+    assert app.upload.max_side == 3600
+    assert app.upload.jpeg_quality == 1.0
 
 
 def test_load_app_config_falls_back_when_missing(tmp_path: Path) -> None:

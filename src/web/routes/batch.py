@@ -67,6 +67,16 @@ def build_router(ctx: AppContext) -> APIRouter:
         ctx.jobs.batch_job = job_id
         return {"job": job_id}
 
+    @router.get("/api/jobs")
+    async def list_jobs(request: Request, active: int = 0):
+        actor = current_user(request)
+        return {
+            "jobs": ctx.jobs.list(
+                owner=actor.username,
+                active_only=bool(active),
+            )
+        }
+
     @router.get("/api/jobs/{job_id}")
     async def get_job(job_id: str, request: Request):
         user = current_user(request)

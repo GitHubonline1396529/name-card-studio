@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, Request, Response, UploadFile
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from ... import config, messages
@@ -121,6 +121,21 @@ def build_router(ctx: AppContext) -> APIRouter:
             "export_exists": Path(config.EXCEL_PATH).exists(),
         }
 
+    @router.get("/api/stats/summary")
+    async def stats_summary():
+        metas = ctx.store.iter_cards()
+        counts = ctx.store.stats()
+        return {
+            "pending": counts.get("ocr_pending", 0) + counts.get("ocr_done", 0),
+            "duplicates": len(duplicates.duplicate_index(metas)),
+            "needs_review": sum(
+                1
+                for meta in metas
+                if meta.get("status") == "done" and meta.get("needs_review")
+            ),
+            "total": len(metas),
+        }
+
     @router.get("/api/cards/{card_id}")
     async def get_card(card_id: str, request: Request):
         return _card_payload(ctx, card_id, current_user(request), detail=True)
@@ -196,6 +211,7 @@ def build_router(ctx: AppContext) -> APIRouter:
     async def create_card(
         request: Request,
         files: Annotated[list[UploadFile], File()],
+        recognize: bool = Form(True),
     ):
         actor = current_user(request)
         uploads = read_uploads(files, config.MAX_IMAGES_PER_CARD)
@@ -203,7 +219,7 @@ def build_router(ctx: AppContext) -> APIRouter:
             uploads, created_by=actor.username
         )
         job_id = ""
-        if meta.get("status") in ctx.ocr_statuses:
+        if recognize and meta.get("status") in ctx.ocr_statuses:
             job_id = queue_ocr(ctx, meta["id"], owner=actor.username)
         index = duplicates.duplicate_index(ctx.store.iter_cards())
         card = attach_access(
@@ -223,6 +239,7 @@ def build_router(ctx: AppContext) -> APIRouter:
         card_id: str,
         request: Request,
         files: Annotated[list[UploadFile], File()],
+        recognize: bool = Form(True),
     ):
         actor = current_user(request)
         meta = ctx.store.get(card_id)
@@ -246,7 +263,7 @@ def build_router(ctx: AppContext) -> APIRouter:
         for data, name in uploads:
             meta = ctx.store.add_upload(card_id, data, name)
         job_id = ""
-        if meta.get("status") in ctx.ocr_statuses:
+        if recognize and meta.get("status") in ctx.ocr_statuses:
             job_id = queue_ocr(ctx, card_id, owner=actor.username)
         index = duplicates.duplicate_index(ctx.store.iter_cards())
         card = attach_access(

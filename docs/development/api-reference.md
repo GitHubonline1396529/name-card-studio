@@ -40,7 +40,7 @@
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | `GET` | `/api/cards` | 列出卡片，支持 `q` 关键字与 `status` 过滤 |
-| `POST` | `/api/cards` | 上传 1~2 张图片建卡，返回卡片与 OCR 任务 ID |
+| `POST` | `/api/cards` | 上传 1~2 张图片建卡，返回卡片与 OCR 任务 ID；可传 `recognize=false` 延迟识别 |
 | `GET` | `/api/cards/{card_id}` | 卡片详情，含每图 OCR 原文与二维码 |
 | `PATCH` | `/api/cards/{card_id}/wechat-mark` | 设置当前用户的微信联系状态 |
 | `PATCH` | `/api/cards/{card_id}/nature` | 更新卡片级性质 |
@@ -49,7 +49,7 @@
 | `PATCH` | `/api/cards/{card_id}/review` | 切换已复核 / 未复核，并记录复核员 |
 | `GET` | `/api/cards/{card_id}/qr/{entry_pos}/{qr_pos}` | 按 `qr_wx` 第 `qr_pos` 行链接实时生成二维码 PNG |
 | `DELETE` | `/api/cards/{card_id}` | 删除卡片，移入 `data/trash/` |
-| `POST` | `/api/cards/{card_id}/images` | 给已有卡片补图 |
+| `POST` | `/api/cards/{card_id}/images` | 给已有卡片补图；可传 `recognize=false` 延迟识别 |
 | `DELETE` | `/api/cards/{card_id}/images/{sha}` | 删除单张图片 |
 | `POST` | `/api/cards/{card_id}/ocr` | 对单张卡触发 OCR 与字段抽取 |
 | `POST` | `/api/cards/{card_id}/reprocess` | 强制重识别 OCR 文字并重新抽取字段 |
@@ -76,13 +76,19 @@
 |---|---|---|
 | `POST` | `/api/batch/extract` | 批量识别字段，body 可带 `force`、`use_llm`、`provider` 与 `export` |
 | `POST` | `/api/batch/export` | 只按现有 `meta.json` 导出 Excel |
+| `GET` | `/api/jobs` | 当前用户的任务列表；`active=1` 只返回排队与运行中的任务 |
 | `GET` | `/api/jobs/{job_id}` | 轮询后台任务状态与进度 |
 | `GET` | `/api/export/download` | 下载最近一次导出的 Excel |
 | `GET` | `/api/stats` | 各状态卡片数量与 Excel 是否存在 |
+| `GET` | `/api/stats/summary` | 任务栏用的 `pending`、`duplicates`、`needs_review` 与 `total` |
 
 `/api/batch/extract` 的 `export` 默认 `true`，保持旧调用方的行为；WebUI 的「识别字段」传 `false`，只把字段写回 `meta.json`。已复核卡在普通批量与 `force=true` 下都会跳过，汇总里的 `skipped_reviewed` 记录跳过数量。
 
 批量与导出共用同一个占用槽位，已有任务运行时新请求返回 400。任务记录的 `owner` 是发起人的登录名；`GET /api/jobs/{job_id}` 只允许发起人或 `admin` / `su` 读取，其余账号得到 404，避免泄露任务是否存在。单卡片的 OCR 与字段抽取任务也记录发起人。
+
+`GET /api/jobs?active=1` 只返回当前登录用户排队与运行中的任务，运行中排在排队前，页面刷新后任务栏据此恢复。`GET /api/stats/summary` 返回三个关键计数：`pending` 是 `ocr_pending` 与 `ocr_done` 之和，`duplicates` 是实时重复判定的卡片数，`needs_review` 是状态为 `done` 且 `needs_review` 为真的卡片数。
+
+`POST /api/cards` 与 `POST /api/cards/{id}/images` 默认在上传后立即排队 OCR；手机采集流程传 `recognize=false`，只保存图片，等用户点击「完成并识别」后再调用 `/api/cards/{id}/ocr`，避免前后两张图触发两次 OCR。
 
 ### 模型配置
 
@@ -117,10 +123,18 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| `GET` | `/api/settings/app` | 读取 `config/app.yaml` 的有效配置，需要 admin 或 su |
-| `PUT` | `/api/settings/app` | 校验并写回配置，返回 `settings` 与 `restart_required` |
+| `GET` | `/api/settings/app` | 读取配置，返回 `settings`、`network`、`runtime`、`broadcast` 与 `secure`，需要 admin 或 su |
+| `PUT` | `/api/settings/app` | 校验并写回非网络配置，返回 `settings` |
+| `PUT` | `/api/settings/network` | 写 `web.mode` 与 `web.port`，仅 su，返回 `restart_required` |
+| `PUT` | `/api/settings/broadcast` | 停止或恢复本次运行的局域网广播，仅 su |
+| `GET` | `/api/settings/network/share` | 返回端口、私有 IPv4、候选访问 URL 与广播状态，需要 admin 或 su |
+| `GET` | `/api/settings/network/qr` | 为当前检测到的候选 URL 生成二维码 PNG，需要 admin 或 su |
 
-`PUT` 接受 `web`、`prompts`、`extraction` 与 `auth` 的任意子集，未提交的字段保持原值。写入使用 ruamel round-trip，保留注释、键顺序与未知字段；非法值返回 400，提示文案在 `src/messages.py`。保存后进程内的 `APP_CONFIG`、`PROMPT_LANG` 与 `PREFERRED_LANGUAGE` 立即刷新，监听地址与端口要重启才生效。
+`PUT /api/settings/app` 接受 `web`、`prompts`、`extraction`、`auth` 与 `upload` 的任意子集，未提交的字段保持原值；`web.mode`、`web.host` 与 `web.port` 会被忽略，避免 `admin` 绕过网络权限。写入使用 ruamel round-trip，保留注释、键顺序与未知字段；非法值返回 400，提示文案在 `src/messages.py`。保存后进程内的 `APP_CONFIG`、`PROMPT_LANG`、`PREFERRED_LANGUAGE` 与上传参数立即刷新，访问方式立即生效，端口要重启才生效。
+
+`GET /api/settings/app` 的 `network` 包含 `mode`、推导出的 `host`、`port` 与 `can_edit`；`runtime` 是当前进程实际绑定的地址、端口与来源；`broadcast` 包含 `started`、`enabled`、`can_toggle`、`host` 与 `port`。
+
+`PUT /api/settings/broadcast` 接受 `{"enabled": true|false}`。本次启动没有 `--lan` 时返回 400；使用自定义 `--host` 绑定具体网卡时返回 400，因为无法保证本机回环地址仍可访问。广播关闭后，中间件在任何登录或静态资源处理之前拒绝非回环请求，返回 403。`/api/settings/network/qr` 只接受 `/api/settings/network/share` 返回的 URL，不接受任意地址。
 
 ### 错误约定
 
@@ -325,6 +339,16 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ::: src.services.settings.save_settings
 
+::: src.services.settings.save_network
+
+### 网络工具
+
+`src.core.network` 只用标准库检测私有 IPv4 地址，供局域网分享面板与二维码使用。
+
+::: src.core.network.local_ipv4_addresses
+
+::: src.core.network.share_urls
+
 ### Excel 导出
 
 `src.exporter` 以 `meta.json` 为唯一数据源生成 Excel，样式、重复检测与行写入拆分在 `src/export/`。
@@ -338,6 +362,8 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 ::: src.web.app.create_app
 
 ::: src.web.jobs.JobManager
+
+::: src.web.runtime.RuntimeState
 
 !!! note "为什么不在模块顶层创建应用"
     早期版本在 `src.web.app` 顶层写 `app = create_app()`，任何 `import src.web` 都会读写真实 `data/`。现在改为懒加载：模块只暴露工厂，`src.web:app` 在首次访问时才创建实例。

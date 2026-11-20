@@ -99,6 +99,31 @@ def test_second_batch_waits_for_the_running_one(
     release.set()
 
 
+def test_active_job_list_is_scoped_to_owner(
+    isolated_config, monkeypatch
+) -> None:
+    """The taskbar only sees the current user's unfinished jobs."""
+    started, release = _blocking_export(monkeypatch)
+    ensure_su()
+    _create_user("alice")
+    _create_user("bob")
+    client = TestClient(create_app())
+    _login(client, "alice")
+
+    created = client.post("/api/batch/export")
+    assert created.status_code == 200
+    job_id = created.json()["job"]
+    assert started.wait(5)
+
+    own = client.get("/api/jobs?active=1").json()["jobs"]
+    assert [job["id"] for job in own] == [job_id]
+
+    _login(client, "bob")
+    assert client.get("/api/jobs?active=1").json()["jobs"] == []
+
+    release.set()
+
+
 def test_unknown_job_returns_404(isolated_config) -> None:
     """Unknown job IDs use the standard not-found payload."""
     client = make_web_client()

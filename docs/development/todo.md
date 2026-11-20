@@ -1,6 +1,6 @@
 # 待办
 
-本页记录尚未完成的工作，完成一项就删除对应条目，不保留历史。最近更新：2026-11-19。
+本页记录尚未完成的工作，完成一项就删除对应条目，不保留历史。最近更新：2026-11-20。
 
 ## 进行中
 
@@ -8,8 +8,12 @@
 
 ## 待办
 
+打包成 EXE、通过桌面快捷方式启动是目标形态。面向最终使用者的条目按「不会打开终端、也不会传启动参数」的前提设计，命令行只保留给开发者与自动化。
+
 | 优先级 | 事项 | 范围 | 验收标准 | 关联页面 |
 |---|---|---|---|---|
+| P1 | WebUI 内开启局域网共享 | `src/web/server.py`、`src/web/routes/settings.py`、`web/settings.js` | 默认只监听 `127.0.0.1`；`su` 重新输入当前密码后可开启独立局域网端口，关闭后端口真正释放 | [应用配置](../usage/webui-settings.md) |
+| P1 | 无控制台启动体验 | `src/cli.py`、打包脚本 | 端口已占用时打开已有实例并退出；其他启动失败弹原生提示；重复双击不报错 | [部署与并发](../usage/deployment.md) |
 | P1 | 模型配置模块整改 | `web/models.js`、`src/providers/` | 界面与字段定稿，文档同步更新 | [模型配置](../usage/webui-models.md) |
 | P2 | 一张名片多家公司 | `src/storage/`、`src/export/`、`src/config.py` | `entry_index` 参与导出与 Excel 列，旧数据可兼容 | [数据格式](../reference/data-format.md) |
 | P2 | 卡片归属转移 | `src/storage/`、`src/web/routes/cards.py` | 离职账号的卡片可转给他人，权限与归属同步更新 | [用户管理](../usage/webui-users.md) |
@@ -17,6 +21,9 @@
 | P2 | 服务端筛选与分页 | `src/web/routes/cards.py`、`web/data-view.js` | 筛选与分页由服务端完成，浏览器不再一次加载全部卡片 | [数据视图](../usage/webui-data-view.md) |
 | P2 | 退出所有设备与记住我 | `src/auth/`、`web/login.js` | 用户可主动结束其他会话，可选延长登录 | [账号与权限](../usage/auth.md) |
 | P2 | WebUI 内重启服务 | `src/cli.py`、`src/web/runtime.py`、`web/settings.js` | 端口或监听地址变化后可在页面重启，任务与登录状态可控，失败时回滚旧监听 | [应用配置](../usage/webui-settings.md) |
+| P2 | 归档页「手机访问」入口 | `web/index.html`、`web/settings.js` | 归档页可直接开启共享并显示二维码；非 `su` 点击时给出明确提示 | [名片归档](../usage/webui-archive.md) |
+| P2 | 防火墙引导与可信网络 | `src/core/network.py`、安装包 | 开启共享时提示防火墙设置；可选按 Wi-Fi 名称决定是否自动开启 | [部署与并发](../usage/deployment.md) |
+| P2 | 六位验证码本机确认 | `src/cli.py`、`src/web/routes/settings.py` | 需要本机管理通道，暂挂起；等有托盘或本机命令行入口时再评估 | [应用配置](../usage/webui-settings.md) |
 
 ## 维护约定
 

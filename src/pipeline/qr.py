@@ -7,6 +7,9 @@ Only personal and enterprise WeChat codes are kept. Design notes:
 - Every pass tries the adaptive binarizer first, then a global histogram and
   a fixed threshold when no WeChat code is valid; grain and uneven lighting
   can otherwise flip modules and fail the checksum on a readable symbol.
+- Symbols that were located but failed the checksum are cropped with a
+  margin, upscaled to a small pyramid and retried; tiny or blurred codes on
+  printed cards are otherwise lost to the detector.
 - Every code on the card is returned and classified by payload rather than by
   visual appearance.
 - Group, official-account and plain URL codes are dropped; the remaining link
@@ -221,6 +224,76 @@ def _tiles(
     return tiles
 
 
+def _box_area(box: tuple[int, int, int, int]) -> int:
+    """Return the pixel area of an `(x0, y0, x1, y1)` box."""
+    return max(0, box[2] - box[0]) * max(0, box[3] - box[1])
+
+
+def _box_overlap(
+    a: tuple[int, int, int, int], b: tuple[int, int, int, int]
+) -> float:
+    """Return the overlap relative to the smaller box, from 0 to 1."""
+    x0, y0 = max(a[0], b[0]), max(a[1], b[1])
+    x1, y1 = min(a[2], b[2]), min(a[3], b[3])
+    inter = max(0, x1 - x0) * max(0, y1 - y0)
+    smaller = min(_box_area(a), _box_area(b))
+    return inter / smaller if smaller else 0.0
+
+
+def _candidate_crops(
+    img: np.ndarray, results: list, margin: float = 0.15
+) -> list[np.ndarray]:
+    """Return padded crops around symbols that failed to decode.
+
+    Multiple binarizers report the same symbol, and Micro QR false positives
+    sit inside the real code, so boxes contained in a larger one are dropped.
+    """
+    h, w = img.shape[:2]
+    boxes: list[tuple[int, int, int, int]] = []
+    for item in results:
+        pos = getattr(item, "position", None)
+        if pos is None:
+            continue
+        xs = [
+            pos.top_left.x,
+            pos.top_right.x,
+            pos.bottom_right.x,
+            pos.bottom_left.x,
+        ]
+        ys = [
+            pos.top_left.y,
+            pos.top_right.y,
+            pos.bottom_right.y,
+            pos.bottom_left.y,
+        ]
+        x0, x1 = min(xs), max(xs)
+        y0, y1 = min(ys), max(ys)
+        bw, bh = x1 - x0, y1 - y0
+        if bw < 60 or bh < 60:
+            continue
+        mx, my = bw * margin, bh * margin
+        boxes.append(
+            (
+                max(0, int(x0 - mx)),
+                max(0, int(y0 - my)),
+                min(w, int(x1 + mx)),
+                min(h, int(y1 + my)),
+            )
+        )
+
+    boxes.sort(key=_box_area, reverse=True)
+    kept: list[tuple[int, int, int, int]] = []
+    crops: list[np.ndarray] = []
+    for box in boxes:
+        if any(_box_overlap(box, seen) > 0.6 for seen in kept):
+            continue
+        kept.append(box)
+        crop = img[box[1] : box[3], box[0] : box[2]]
+        if crop.size:
+            crops.append(crop)
+    return crops
+
+
 def _upscale(
     tile: np.ndarray, target: int = config.QR_TILE_TARGET
 ) -> np.ndarray:
@@ -237,8 +310,9 @@ def _upscale(
 def scan(img: np.ndarray | None, max_side: int = config.QR_MAX_SIDE) -> QRScan:
     """Decode every QR symbol on an image.
 
-    The full image is tried first; only when no WeChat code is found does the
-    scan fall back to overlapping tiles upscaled for small symbols.
+    The full image is tried first. When nothing decodes, symbols that were
+    located but failed are cropped and upscaled, then overlapping tiles are
+    tried for symbols the detector missed entirely.
 
     Args:
         img: BGR image, usually the high-resolution rectified copy.
@@ -257,9 +331,22 @@ def scan(img: np.ndarray | None, max_side: int = config.QR_MAX_SIDE) -> QRScan:
             img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA
         )
 
-    codes = _collect(_read(img))
+    raw = _read(img)
+    codes = _collect(raw)
     if any(c.valid and c.kind in KEEP_KINDS for c in codes):
         return QRScan(codes=codes)
+
+    for crop in _candidate_crops(img, raw):
+        for target in config.QR_CROP_TARGETS:
+            upscaled = _upscale(crop, target)
+            variants = (
+                upscaled,
+                cv2.cvtColor(upscaled, cv2.COLOR_BGR2GRAY),
+            )
+            for variant in variants:
+                codes = _merge(codes, _collect(_read(variant)))
+                if any(c.valid and c.kind in KEEP_KINDS for c in codes):
+                    return QRScan(codes=codes)
 
     for tile in _tiles(img):
         codes = _merge(codes, _collect(_read(_upscale(tile))))

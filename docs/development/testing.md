@@ -23,7 +23,7 @@ python -m pytest -m slow
 | `tests/webclient.py` | 已登录的 `TestClient` 辅助，自动初始化 `su` 并带上 CSRF 头 |
 | `tests/card_factory.py` | 合成名片、透视拍照模拟、生成图片与标注 |
 | `tests/test_card_factory.py` | 二维码生成与解码、卡片渲染、拍照确定性、数据集写出 |
-| `tests/test_qr.py` | 二维码分类、二值化回退、扫描汇总、写回字段 |
+| `tests/test_qr.py` | 二维码分类、二值化回退、裁切放大重试、扫描汇总、写回字段 |
 | `tests/test_preprocess.py` | 缩放、旋转、无矫正预处理、增强 |
 | `tests/test_ocr.py` | OCR 输出归一化、阅读顺序 |
 | `tests/test_pipeline_smoke.py` | 合成名片经 OCR 与规则抽取的端到端冒烟 |
@@ -90,7 +90,7 @@ python tests/card_factory.py --out samples --count 4
 
 命令写出带透视、阴影和噪点的名片照片，并在同目录生成 `labels.json`。字体按 Windows、macOS、Linux 的候选路径查找，可用环境变量 `NAME_CARD_TEST_FONT` 指定字体文件，找不到时退回 Pillow 内置字体。生成的 `samples/` 已被 `.gitignore` 排除，可随时删除重建。
 
-二维码相关测试依赖 `qrcode`，它已随 `requirements.txt` 安装，运行时用同一份依赖生成数据视图二维码，测试用 `zxing-cpp` 解码校验。`tests/test_qr.py` 用打桩结果锁定二值化回退：默认自适应二值化失败时依次改用全局直方图与固定阈值，成功时只跑一遍。
+二维码相关测试依赖 `qrcode`，它已随 `requirements.txt` 安装，运行时用同一份依赖生成数据视图二维码，测试用 `zxing-cpp` 解码校验。`tests/test_qr.py` 用打桩结果锁定二值化回退与裁切重试：默认自适应二值化失败时依次改用全局直方图与固定阈值，成功时只跑一遍；已定位但解码失败的符号会按检测框裁切放大后再试。
 
 ## 离线评估
 

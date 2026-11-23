@@ -154,3 +154,41 @@ def test_scan_skips_global_threshold_when_default_succeeds(
 
     assert calls == [None]
     assert [code.text for code in scan.wechat] == ["https://u.wechat.com/abc"]
+
+
+def _undecoded_with_box(text: str) -> SimpleNamespace:
+    """Build an undecoded symbol carrying a detector bounding box."""
+    point = SimpleNamespace
+    return SimpleNamespace(
+        text=text,
+        valid=False,
+        format="BarcodeFormat.QRCode",
+        position=SimpleNamespace(
+            top_left=point(x=50, y=50),
+            top_right=point(x=150, y=50),
+            bottom_right=point(x=150, y=150),
+            bottom_left=point(x=50, y=150),
+        ),
+    )
+
+
+def test_scan_crops_and_upscales_undecoded_symbol(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Retry a located symbol on an upscaled crop before giving up."""
+    shapes: list = []
+
+    def fake_read(img, binarizer=None):
+        shapes.append(img.shape[:2])
+        if max(img.shape[:2]) < 500:
+            return [_undecoded_with_box("https://u.wechat.com/abc?s=")]
+        return [_barcode("https://u.wechat.com/abc?s=2", True)]
+
+    monkeypatch.setattr(qr, "_read_codes", fake_read)
+
+    scan = qr.scan(np.zeros((400, 400, 3), dtype=np.uint8))
+
+    assert any(max(shape) >= 500 for shape in shapes)
+    assert [code.text for code in scan.wechat] == [
+        "https://u.wechat.com/abc?s=2"
+    ]

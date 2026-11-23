@@ -192,3 +192,87 @@ def test_scan_crops_and_upscales_undecoded_symbol(
     assert [code.text for code in scan.wechat] == [
         "https://u.wechat.com/abc?s=2"
     ]
+
+
+def test_card_scan_qr_falls_back_to_unrectified_photo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Retry the raw photo when rectification cut a finder pattern."""
+    from pathlib import Path
+
+    from src.pipeline import preprocess
+    from src.services import card_service
+
+    rectified = preprocess.Prepared(
+        image=np.zeros((8, 8, 3), dtype=np.uint8),
+        rectified=True,
+        quad_ratio=0.5,
+        orig_size=(100, 100),
+        work_size=(8, 8),
+        image_hd=np.zeros((8, 8, 3), dtype=np.uint8),
+    )
+    fallback = preprocess.Prepared(
+        image=np.ones((8, 8, 3), dtype=np.uint8),
+        rectified=False,
+        quad_ratio=0.0,
+        orig_size=(100, 100),
+        work_size=(8, 8),
+        image_hd=np.ones((8, 8, 3), dtype=np.uint8),
+    )
+    calls: list[bool] = []
+
+    def fake_prepare(path, rectify=True, max_side=None):
+        calls.append(rectify)
+        return fallback
+
+    def fake_scan(img, max_side=2400):
+        if img is rectified.image_hd:
+            return QRScan(codes=[QRCode("C%:HWB", "未知", False)])
+        return QRScan(
+            codes=[QRCode("https://u.wechat.com/abc", "个人微信", True)]
+        )
+
+    monkeypatch.setattr(card_service.preprocess, "prepare", fake_prepare)
+    monkeypatch.setattr(card_service.qr_engine, "scan", fake_scan)
+
+    scan = card_service._scan_qr(rectified, Path("card.jpg"))
+
+    assert calls == [False]
+    assert [code.text for code in scan.wechat] == ["https://u.wechat.com/abc"]
+
+
+def test_card_scan_qr_skips_fallback_when_rectified_works(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keep the rectified result and avoid a second scan when it succeeds."""
+    from pathlib import Path
+
+    from src.pipeline import preprocess
+    from src.services import card_service
+
+    prepared = preprocess.Prepared(
+        image=np.zeros((8, 8, 3), dtype=np.uint8),
+        rectified=True,
+        quad_ratio=0.5,
+        orig_size=(100, 100),
+        work_size=(8, 8),
+        image_hd=np.zeros((8, 8, 3), dtype=np.uint8),
+    )
+    calls: list[bool] = []
+
+    def fake_prepare(path, rectify=True, max_side=None):
+        calls.append(rectify)
+        return prepared
+
+    def fake_scan(img, max_side=2400):
+        return QRScan(
+            codes=[QRCode("https://u.wechat.com/abc", "个人微信", True)]
+        )
+
+    monkeypatch.setattr(card_service.preprocess, "prepare", fake_prepare)
+    monkeypatch.setattr(card_service.qr_engine, "scan", fake_scan)
+
+    scan = card_service._scan_qr(prepared, Path("card.jpg"))
+
+    assert calls == []
+    assert [code.text for code in scan.wechat] == ["https://u.wechat.com/abc"]

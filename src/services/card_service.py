@@ -65,6 +65,29 @@ def _qr_codes_from_dict(data: dict | None) -> list[qr_engine.QRCode]:
     return codes
 
 
+def _scan_qr(prepared: preprocess.Prepared, path: Path) -> qr_engine.QRScan:
+    """Decode QR codes, retrying the unrectified photo when needed.
+
+    Perspective correction can crop a code at the card edge, which removes a
+    finder pattern and makes the symbol undecodable. When the rectified copy
+    yields no valid WeChat code, scan the original high-resolution photo.
+
+    Args:
+        prepared: Result of `preprocess.prepare` for the card image.
+        path: Original image path, used for the fallback pass.
+
+    Returns:
+        The first scan containing a valid WeChat code, or the rectified scan.
+    """
+    scan = qr_engine.scan(prepared.image_hd)
+    if prepared.rectified and not scan.wechat:
+        fallback = preprocess.prepare(path, rectify=False)
+        fallback_scan = qr_engine.scan(fallback.image_hd)
+        if fallback_scan.wechat:
+            return fallback_scan
+    return scan
+
+
 class CardService:
     """Orchestrate OCR, QR decoding, batch extraction and legacy import.
 
@@ -181,7 +204,7 @@ class CardService:
         prepared = preprocess.prepare(path, rectify=config.ENABLE_RECTIFY)
         ocr = ocr_engine.run(prepared.image)
         try:
-            scan = qr_engine.scan(prepared.image_hd)
+            scan = _scan_qr(prepared, path)
         except Exception as exc:
             log.warning("QR decoding failed: %s", exc)
             scan = qr_engine.QRScan()

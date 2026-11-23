@@ -57,6 +57,45 @@ def test_prepare_without_rectify_keeps_geometry(tmp_path: Path) -> None:
     assert prepared.image_hd.shape == (300, 400, 3)
 
 
+def test_prepare_rejects_inner_panel_quad(tmp_path: Path, monkeypatch) -> None:
+    """Fall back to the original photo when the quad is a thin inner panel."""
+    path = _write_png(tmp_path, (1800, 2400))
+    inner_panel = np.array(
+        [[725, 77], [1570, 0], [1570, 2298], [818, 2397]],
+        dtype=np.float32,
+    )
+    monkeypatch.setattr(
+        preprocess, "_candidate_quads", lambda _img: [(1.0, inner_panel)]
+    )
+
+    prepared = preprocess.prepare(path)
+
+    assert prepared.rectified is False
+    assert prepared.quad_ratio == 0.0
+    assert prepared.work_size == (1200, 1600)
+
+
+def test_prepare_accepts_plausible_card_quad(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Keep perspective correction for a quad shaped like a real card."""
+    path = _write_png(tmp_path, (1800, 2400))
+    card = np.array(
+        [[215, 80], [1570, 5], [1600, 2300], [230, 2400]],
+        dtype=np.float32,
+    )
+    monkeypatch.setattr(
+        preprocess, "_candidate_quads", lambda _img: [(1.0, card)]
+    )
+
+    prepared = preprocess.prepare(path)
+
+    assert prepared.rectified is True
+    assert prepared.quad_ratio > 0
+    assert max(prepared.work_size) == 1600
+    assert max(prepared.work_size) / min(prepared.work_size) < 2.2
+
+
 def test_enhance_preserves_shape_and_dtype() -> None:
     """Keep the image geometry while boosting contrast."""
     img = np.full((40, 60, 3), 128, dtype=np.uint8)

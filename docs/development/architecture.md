@@ -29,7 +29,7 @@
 3. 首张图使状态变为 `collecting`，第二张图使状态变为 `ocr_pending`；两者在界面都显示「未识别」。
 4. 上传只保存图片，不排队 OCR，也不调用 LLM。
 5. 用户点「批量识别」或详情页识别按钮后，`JobManager` 才排队识别，调用 `CardService.run_ocr_for_card()` 与字段抽取。
-6. `pipeline.preprocess` 摆正并拉平图片，`pipeline.ocr` 串行识别，`pipeline.qr` 本地解码。
+6. `pipeline.preprocess` 摆正并拉平图片；如果检测到的四边形拉平后长宽比明显不像名片，说明只框到卡片内部色块，会放弃裁切并回退原图。`pipeline.ocr` 串行识别，`pipeline.qr` 本地解码。
 7. 每图 OCR 结果写入 `ocr/<sha>.json`，合并文本写入 `ocr/combined.txt`。
 8. 状态变为 `ocr_done`，等待字段抽取。
 9. 用户可在详情里编辑「已知字段」，或标记「已复核」；复核状态写在 `meta.json` 顶层，已复核卡不参与后续批量。

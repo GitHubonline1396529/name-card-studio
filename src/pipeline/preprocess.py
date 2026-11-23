@@ -196,14 +196,23 @@ def prepare(
         if cands:
             for _, quad in cands:
                 warped = _warp(img, quad)
-                if warped is not img and warped.size:
-                    h, w = img.shape[:2]
-                    quad_ratio = float(
-                        cv2.contourArea(quad.astype(np.float32)) / (h * w)
-                    )
-                    img = warped
-                    rectified = True
-                    break
+                if warped is img or not warped.size:
+                    continue
+                # 只框到卡片内部的白色色块时，拉平结果会是细长条。
+                # 这种裁切会切掉姓名、联系方式等内容，直接回退原图。
+                height, width = warped.shape[:2]
+                short_side = min(height, width)
+                if short_side and max(height, width) / short_side > (
+                    config.MAX_CARD_ASPECT
+                ):
+                    continue
+                h, w = img.shape[:2]
+                quad_ratio = float(
+                    cv2.contourArea(quad.astype(np.float32)) / (h * w)
+                )
+                img = warped
+                rectified = True
+                break
 
     work = _resize(img, max_side or config.IMAGE_MAX_SIDE)
     hd = _resize(img, config.QR_MAX_SIDE) if config.QR_MAX_SIDE else img

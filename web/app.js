@@ -154,12 +154,19 @@ function initSidebarToggle() {
 
 const FILTERS = [
   { id: "all", label: "全部" },
-  { id: "collecting", label: "待补图" },
-  { id: "pending", label: "待识别" },
+  { id: "unrecognized", label: "未识别" },
   { id: "running", label: "识别中" },
-  { id: "stale", label: "需重跑" },
   { id: "done", label: "已完成" },
+  { id: "failed", label: "失败" },
 ];
+
+const UNRECOGNIZED_STATUSES = new Set([
+  "collecting",
+  "ocr_pending",
+  "ocr_done",
+  "stale",
+]);
+const FAILED_STATUSES = new Set(["failed", "ocr_failed"]);
 
 const ENTRY_FIELDS = [
   ["name", "姓名"],
@@ -210,13 +217,39 @@ async function refresh() {
   }
 }
 
+let refreshTimer = null;
+
+/* 连续上传时合并列表请求，避免每张卡都扫一遍全库 */
+function scheduleRefresh(delay = 400) {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    refresh();
+  }, delay);
+}
+
+function mergeCard(card, created) {
+  if (!card?.id) return;
+  const index = state.cards.findIndex((item) => item.id === card.id);
+  if (index >= 0) {
+    state.cards[index] = { ...state.cards[index], ...card };
+  } else {
+    state.cards.unshift(card);
+  }
+  if (created) {
+    state.cards.sort((a, b) =>
+      String(b.created_at || "").localeCompare(String(a.created_at || "")),
+    );
+  }
+  render();
+}
+
 function matchesFilter(card) {
   const s = card.status;
   switch (state.filter) {
-    case "collecting": return s === "collecting";
-    case "pending": return s === "ocr_pending" || s === "ocr_done";
+    case "unrecognized": return UNRECOGNIZED_STATUSES.has(s);
     case "running": return s === "ocr_running" || s === "processing";
-    case "stale": return s === "stale" || s === "failed" || s === "ocr_failed";
+    case "failed": return FAILED_STATUSES.has(s);
     case "done": return s === "done";
     default: return true;
   }
@@ -247,11 +280,11 @@ function renderStats() {
   const count = (fn) => cards.filter(fn).length;
   const items = [
     { label: "卡片总数", value: cards.length, cls: "accent" },
-    { label: "待补图", value: count((c) => c.status === "collecting"), cls: "warn" },
-    { label: "待识别", value: count((c) => c.status === "ocr_done" || c.status === "ocr_pending"), cls: "" },
+    { label: "未识别", value: count((c) => UNRECOGNIZED_STATUSES.has(c.status)), cls: "warn" },
+    { label: "识别中", value: count((c) => c.status === "ocr_running" || c.status === "processing"), cls: "" },
     { label: "已完成", value: count((c) => c.status === "done"), cls: "ok" },
     { label: "需复核", value: count((c) => c.status === "done" && c.needs_review), cls: "warn" },
-    { label: "失败", value: count((c) => c.status === "failed" || c.status === "ocr_failed"), cls: "err" },
+    { label: "失败", value: count((c) => FAILED_STATUSES.has(c.status)), cls: "err" },
   ];
   $("#stats").innerHTML = items.map((i) => `
     <div class="stat ${i.cls}"><b>${i.value}</b><span>${i.label}</span></div>
@@ -490,7 +523,10 @@ function renderDetail(card) {
     : "";
   const notices = [];
   if (card.status === "collecting") {
-    notices.push(`<div class="notice">还差一张图。补上第二张后会自动识别；单面卡可以点“直接识别”。</div>`);
+    notices.push(`<div class="notice">还差一张图。补上第二张后再点「识别文字与字段」；单面卡可以直接识别。</div>`);
+  }
+  if (card.status === "stale" && entries.length) {
+    notices.push(`<div class="notice">字段是上次识别结果，图片已变化，需要重新识别。</div>`);
   }
   if (!reviewed && card.status === "ocr_failed") {
     notices.push(`<div class="notice err">OCR 没有认出文字，可以换更清晰的照片，或点“重新识别”。</div>`);
@@ -580,7 +616,8 @@ function renderDetail(card) {
       if (act === "ocr") {
         if (card.reviewed) return;
         try {
-          const res = await api(`/api/cards/${card.id}/reprocess`, {
+          const path = entries.length ? "reprocess" : "ocr";
+          const res = await api(`/api/cards/${card.id}/${path}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ provider: selectedProvider() }),
@@ -589,7 +626,7 @@ function renderDetail(card) {
           if (result?.ocr_saved === false) {
             toast("图片没有识别出文字，请换更清晰的照片", "err");
           } else if (result) {
-            toast("已重新识别文字与字段", "ok");
+            toast(entries.length ? "已重新识别文字与字段" : "已识别文字与字段", "ok");
           }
         } catch (err) {
           toast(`识别失败：${err.message}`, "err");
@@ -733,10 +770,10 @@ async function uploadNew(files) {
   try {
     const res = await api("/api/cards", { method: "POST", body: fd });
     const count = res.card?.image_count || 0;
-    const msg = res.created ? `已建卡（${count} 图）` : "这张图已在库中，已合并";
-    toast(count < 2 ? `${msg}，还差一张，拖到这张卡上即可` : msg, "ok");
-    const result = res.job ? await finishJob(res.job) : null;
-    if (result?.status) toast(`文字识别完成（${result.status}）`, "ok");
+    mergeCard(res.card, res.created);
+    const msg = res.created ? `已上传（${count} 图），状态：未识别` : "这张图已在库中，已合并";
+    toast(count < 2 ? `${msg}；补第二张后点「批量识别」` : `${msg}，稍后点「批量识别」`, "ok");
+    scheduleRefresh();
   } catch (err) {
     toast(`上传失败：${err.message}`, "err");
   }
@@ -749,12 +786,10 @@ async function uploadToCard(cardId, files) {
   const wasReviewed = !!state.cards.find((card) => card.id === cardId)?.reviewed;
   try {
     const res = await api(`/api/cards/${cardId}/images`, { method: "POST", body: fd });
-    if (res.job) await finishJob(res.job);
-    else {
-      await refresh();
-      if (state.detailId === cardId) await openArchiveDetail(cardId);
-    }
-    toast(wasReviewed ? "已补图，已取消复核" : "已补图", "ok");
+    mergeCard(res.card, false);
+    toast(wasReviewed ? "已补图，已取消复核，状态：未识别" : "已补图，状态：未识别", "ok");
+    scheduleRefresh();
+    if (state.detailId === cardId) await openArchiveDetail(cardId);
   } catch (err) {
     toast(`补图失败：${err.message}`, "err");
   }
@@ -772,14 +807,13 @@ async function finishJob(jobId) {
 function toastExtractResult(result) {
   if (!result) return;
   const skipped = result.skipped_reviewed ? `，已复核 ${result.skipped_reviewed} 张跳过` : "";
+  const single = result.single_image ? `，其中单面 ${result.single_image} 张` : "";
   if (!result.targets) {
-    const pending = result.pending_images ? `，待补图 ${result.pending_images} 张` : "";
-    toast(`没有需要识别的卡片${skipped}${pending}`, "ok");
+    toast(`没有需要识别的卡片${skipped}`, "ok");
     return;
   }
   const failed = result.failed ? `，失败 ${result.failed}` : "";
-  const pending = result.pending_images ? `，待补图 ${result.pending_images}` : "";
-  toast(`识别 ${result.processed}/${result.targets} 张${failed}${pending}${skipped}`, result.failed ? "err" : "ok");
+  toast(`识别 ${result.processed}/${result.targets} 张${single}${failed}${skipped}`, result.failed ? "err" : "ok");
 }
 
 /* ------------------------------------------------------------------ 拖拽 */

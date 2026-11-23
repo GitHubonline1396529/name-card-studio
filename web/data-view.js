@@ -40,11 +40,10 @@ const WECHAT_CONTACT_TAGS = {
 };
 
 const STATUS_FILTERS = [
-  { id: "collecting", label: "待补图", statuses: ["collecting"] },
-  { id: "pending", label: "待识别", statuses: ["ocr_pending", "ocr_done"] },
+  { id: "unrecognized", label: "未识别", statuses: ["collecting", "ocr_pending", "ocr_done", "stale"] },
   { id: "running", label: "识别中", statuses: ["ocr_running", "processing"] },
-  { id: "stale", label: "需重跑 / 失败", statuses: ["stale", "failed", "ocr_failed"] },
   { id: "done", label: "已完成", statuses: ["done"] },
+  { id: "failed", label: "失败", statuses: ["failed", "ocr_failed"] },
 ];
 
 const FILTER_GROUPS = [

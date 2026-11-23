@@ -11,6 +11,7 @@ def _card(**values: object) -> dict:
         "id": "a" * 64,
         "status": "done",
         "entries": [dict.fromkeys(config.FIELDS, "")],
+        "images": [{"sha256": "1"}, {"sha256": "2"}],
     }
     card.update(values)
     return card
@@ -18,12 +19,12 @@ def _card(**values: object) -> dict:
 
 def test_select_targets_skips_reviewed_even_with_force() -> None:
     """Keep reviewed cards out of every batch, including forced reruns."""
-    targets, collecting, reviewed = select_targets(
+    targets, single_image, reviewed = select_targets(
         [_card(reviewed=True)], force=True
     )
 
     assert targets == []
-    assert collecting == 0
+    assert single_image == 0
     assert reviewed == 1
 
 
@@ -35,16 +36,18 @@ def test_select_targets_keeps_unreviewed_force_target() -> None:
     assert select_targets([card], force=True)[0] == [card]
 
 
-def test_select_targets_counts_collecting_and_reviewed() -> None:
-    """Count skipped cards separately from actual targets."""
-    collecting = _card(status="collecting", entries=[])
+def test_select_targets_includes_collecting_cards() -> None:
+    """Process single-image cards instead of skipping them."""
+    collecting = _card(
+        status="collecting", entries=[], images=[{"sha256": "1"}]
+    )
     reviewed = _card(reviewed=True)
     target = _card(status="ocr_done")
 
-    targets, skipped_collecting, skipped_reviewed = select_targets(
+    targets, single_image, skipped_reviewed = select_targets(
         [collecting, reviewed, target], force=False
     )
 
-    assert targets == [target]
-    assert skipped_collecting == 1
+    assert targets == [collecting, target]
+    assert single_image == 1
     assert skipped_reviewed == 1

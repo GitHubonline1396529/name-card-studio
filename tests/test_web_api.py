@@ -629,3 +629,71 @@ def test_non_canonical_duplicate_is_deletable_by_any_user(
 
     assert bob.delete(f"/api/cards/{first['id']}").status_code == 403
     assert bob.delete(f"/api/cards/{second['id']}").status_code == 200
+
+
+def test_upload_does_not_start_ocr(
+    card_store: CardStore,
+    image_bytes: bytes,
+    second_image_bytes: bytes,
+    monkeypatch,
+) -> None:
+    """Uploading two images only stores the card and leaves OCR idle."""
+
+    def fail_ocr(*args, **kwargs):
+        raise AssertionError("upload must not run OCR")
+
+    monkeypatch.setattr(CardService, "run_ocr_for_card", fail_ocr)
+    client = _make_client()
+
+    response = client.post(
+        "/api/cards",
+        files=[
+            ("files", ("front.png", image_bytes, "image/png")),
+            ("files", ("back.png", second_image_bytes, "image/png")),
+        ],
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["created"] is True
+    assert "job" not in payload
+    stored = card_store.get(payload["card"]["id"])
+    assert stored["status"] == "ocr_pending"
+    assert client.get("/api/jobs?active=1").json()["jobs"] == []
+
+
+def test_add_images_does_not_start_ocr(
+    card_store: CardStore,
+    image_bytes: bytes,
+    second_image_bytes: bytes,
+    monkeypatch,
+) -> None:
+    """Adding the second image leaves the card waiting for a manual batch."""
+    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+
+    def fail_ocr(*args, **kwargs):
+        raise AssertionError("upload must not run OCR")
+
+    monkeypatch.setattr(CardService, "run_ocr_for_card", fail_ocr)
+    client = _make_client()
+
+    response = client.post(
+        f"/api/cards/{meta['id']}/images",
+        files=[("files", ("back.png", second_image_bytes, "image/png"))],
+    )
+
+    assert response.status_code == 200, response.text
+    assert "job" not in response.json()
+    assert card_store.get(meta["id"])["status"] == "ocr_pending"
+    assert client.get("/api/jobs?active=1").json()["jobs"] == []
+
+
+def test_summary_counts_unrecognized_cards(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """A single-image upload counts as pending until a batch runs."""
+    card_store.create_card([(image_bytes, "front.png")])
+
+    summary = _make_client().get("/api/stats/summary").json()
+
+    assert summary["pending"] == 1

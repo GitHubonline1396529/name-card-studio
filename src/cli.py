@@ -254,7 +254,7 @@ def cmd_batch(args: argparse.Namespace) -> int:
         f"卡片 {summary['cards_total']} 张 | "
         f"本次处理 {summary['processed']} 张 | "
         f"失败 {summary['failed']} | "
-        f"待补图 {summary['pending_images']} | "
+        f"单面 {summary['single_image']} | "
         f"已复核 {summary['skipped_reviewed']}"
     )
     print(f"LLM：{summary['llm']}")

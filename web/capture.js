@@ -1,7 +1,6 @@
 /* 手机拍照上传：系统相机、浏览器内压缩、立即上传、最后统一识别 */
 
 import { $, api, toast } from "./shared.js";
-import { watchJob } from "./jobs.js";
 import { refreshSummary } from "./taskbar.js";
 
 const QUALITY_KEY = "name-card-ocr.capture-quality";
@@ -102,7 +101,6 @@ async function uploadFront(file) {
   const image = await compress(file);
   const form = new FormData();
   form.append("files", image);
-  form.append("recognize", "false");
   const data = await api("/api/cards", { method: "POST", body: form });
   state.cardId = data.card?.id || "";
   state.front = true;
@@ -110,21 +108,20 @@ async function uploadFront(file) {
   document.querySelector('.capture-slot[data-slot="back"]').textContent = "背面未拍摄";
   document.querySelector('.capture-slot[data-slot="back"]').classList.remove("done");
   markSlot("front");
-  setStatus("正面已上传，可以补拍背面，或直接完成并识别。", "ok");
+  setStatus("正面已上传，可以补拍背面，或直接点「完成」。", "ok");
 }
 
 async function uploadBack(file) {
   const image = await compress(file);
   const form = new FormData();
   form.append("files", image);
-  form.append("recognize", "false");
   await api(`/api/cards/${state.cardId}/images`, {
     method: "POST",
     body: form,
   });
   state.back = true;
   markSlot("back");
-  setStatus("背面已上传。点击「完成并识别」开始识别文字与字段。", "ok");
+  setStatus("背面已上传。点「完成」返回，稍后统一批量识别。", "ok");
 }
 
 async function handleFile(input, uploader) {
@@ -147,29 +144,10 @@ async function handleFile(input, uploader) {
   }
 }
 
-async function finish() {
+function finish() {
   if (!state.cardId) return;
-  state.busy = true;
-  updateButtons();
-  setStatus("已提交识别，可以在底部任务栏查看进度。");
-  try {
-    const data = await api(`/api/cards/${state.cardId}/ocr`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
-    if (data.job) watchJob(data.job);
-    toast("已开始识别", "ok");
-    close();
-  } catch (err) {
-    setStatus(`识别失败：${err.message}`, "err");
-    toast(`识别失败：${err.message}`, "err");
-  } finally {
-    state.busy = false;
-    updateButtons();
-    refreshSummary();
-    if (state.onChanged) state.onChanged();
-  }
+  toast("已上传，稍后点右上角「批量识别」统一识别", "ok");
+  close();
 }
 
 function open() {

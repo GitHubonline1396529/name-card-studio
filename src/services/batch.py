@@ -55,29 +55,27 @@ def make_reporter(progress):
 def select_targets(
     cards: list[dict], force: bool
 ) -> tuple[list[dict], int, int]:
-    """Return cards that need processing, plus skipped counters.
+    """Return cards that need processing, plus single-image and skip counters.
 
     Reviewed cards are never selected, even with `force`, because their
-    fields were confirmed manually.
+    fields were confirmed manually. Single-image cards are selected too, so
+    a batch can process cards that were uploaded without a back side.
 
     Args:
         cards: Every card in the library.
         force: Reprocess cards that already have results.
 
     Returns:
-        The target cards plus the collecting and reviewed skip counters.
+        The target cards, how many targets have fewer than two images, and
+        the reviewed skip counter.
     """
     targets: list[dict] = []
-    skipped_collecting = 0
     skipped_reviewed = 0
     for meta in cards:
         if meta.get("reviewed"):
             skipped_reviewed += 1
             continue
         status = meta.get("status", "")
-        if status == STATUS_COLLECTING:
-            skipped_collecting += 1
-            continue
         if status == STATUS_PROCESSING:
             targets.append(meta)
             continue
@@ -92,10 +90,18 @@ def select_targets(
         if (
             force
             or status in READY_STATUSES
-            or status in (STATUS_OCR_PENDING, STATUS_OCR_FAILED)
+            or status
+            in (
+                STATUS_COLLECTING,
+                STATUS_OCR_PENDING,
+                STATUS_OCR_FAILED,
+            )
         ):
             targets.append(meta)
-    return targets, skipped_collecting, skipped_reviewed
+    single_image = sum(
+        1 for meta in targets if len(meta.get("images") or []) < 2
+    )
+    return targets, single_image, skipped_reviewed
 
 
 def run_ocr_stage(

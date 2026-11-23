@@ -137,7 +137,7 @@ def test_public_view_has_stable_shape(
 
     assert public["id"] == meta["id"]
     assert public["status"] == STATUS_COLLECTING
-    assert public["status_label"] == "待补图"
+    assert public["status_label"] == "未识别"
     assert public["image_count"] == 1
     assert public["wechat_contact"] == "未标记"
     assert public["nature"] == "未标记"

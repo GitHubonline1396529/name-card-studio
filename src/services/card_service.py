@@ -424,13 +424,13 @@ class CardService:
 
         report = batch.make_reporter(progress)
         cards = self.store.iter_cards()
-        targets, skipped_collecting, skipped_reviewed = batch.select_targets(
+        targets, single_image, skipped_reviewed = batch.select_targets(
             cards, force
         )
         summary = {
             "cards_total": len(cards),
             "targets": len(targets),
-            "pending_images": skipped_collecting,
+            "single_image": single_image,
             "skipped_reviewed": skipped_reviewed,
             "processed": 0,
             "failed": 0,

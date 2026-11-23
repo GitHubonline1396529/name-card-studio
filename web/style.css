@@ -457,13 +457,13 @@ main { padding: 10px 28px 48px; }
   background: var(--neutral-soft); color: var(--text-soft); white-space: nowrap;
 }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.badge[data-status="collecting"] { background: var(--warn-soft); color: var(--warn-text); }
+.badge[data-status="collecting"],
 .badge[data-status="ocr_pending"],
+.badge[data-status="ocr_done"],
+.badge[data-status="stale"] { background: var(--warn-soft); color: var(--warn-text); }
 .badge[data-status="ocr_running"] { background: var(--accent-soft); color: var(--accent-dark); }
-.badge[data-status="ocr_done"] { background: var(--neutral-soft); color: var(--text-soft); }
 .badge[data-status="processing"] { background: var(--purple-soft); color: var(--purple); }
 .badge[data-status="done"] { background: var(--ok-soft); color: var(--ok); }
-.badge[data-status="stale"] { background: var(--warn-soft); color: var(--warn); }
 .badge[data-status="failed"],
 .badge[data-status="ocr_failed"] { background: var(--err-soft); color: var(--err); }
 .badge.review { background: var(--warn-soft); color: var(--warn-text); }

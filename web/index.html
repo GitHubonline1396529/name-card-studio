@@ -174,11 +174,11 @@
           <div class="topbar-main">
             <div class="view-title">
               <h1>名片归档</h1>
-              <p>拖入 1~2 张图 = 一张名片，自动按首图 SHA256 建目录</p>
+              <p>拖入 1~2 张图 = 一张名片，上传后统一批量识别</p>
             </div>
             <div class="actions">
               <button id="btn-capture" class="btn ghost">拍照上传</button>
-              <button id="btn-extract" class="btn primary">识别字段</button>
+              <button id="btn-extract" class="btn primary">批量识别</button>
               <button id="btn-force" class="btn ghost">全部重跑</button>
             </div>
           </div>
@@ -416,8 +416,8 @@
 
     <footer id="taskbar" class="taskbar" aria-label="任务栏">
       <div class="taskbar-counts">
-        <span class="taskbar-count" title="待识别的名片">
-          <span class="taskbar-count-label">待识别</span>
+        <span class="taskbar-count" title="未识别的名片">
+          <span class="taskbar-count-label">未识别</span>
           <b id="taskbar-pending">0</b>
         </span>
         <span class="taskbar-sep" aria-hidden="true">·</span>
@@ -602,7 +602,7 @@
         <div class="capture-actions">
           <button id="btn-capture-front" class="btn primary" type="button">拍正面</button>
           <button id="btn-capture-back" class="btn" type="button" disabled>补拍背面</button>
-          <button id="btn-capture-done" class="btn ghost" type="button" disabled>完成并识别</button>
+          <button id="btn-capture-done" class="btn ghost" type="button" disabled>完成</button>
         </div>
         <input type="file" id="capture-front-input" accept="image/*" capture="environment" hidden>
         <input type="file" id="capture-back-input" accept="image/*" capture="environment" hidden>

@@ -10,7 +10,6 @@ from .. import messages
 from ..auth import AuthStore, User
 from ..core import ownership
 from ..core.errors import CardError, TooManyImages
-from ..core.status import STATUS_OCR_PENDING, STATUS_STALE
 from ..llm.local_server import LocalServerManager
 from ..providers import ProviderStore, SecretBox
 from ..services.card_service import CardService
@@ -31,7 +30,6 @@ class AppContext:
     secret_box: SecretBox
     auth: AuthStore
     login_limiter: LoginLimiter
-    ocr_statuses: frozenset[str]
     provider_health: dict[str, dict]
 
 
@@ -54,7 +52,6 @@ def make_context(
         secret_box=secret_box,
         auth=auth,
         login_limiter=LoginLimiter(),
-        ocr_statuses=frozenset({STATUS_OCR_PENDING, STATUS_STALE}),
         provider_health={},
     )
 
@@ -119,27 +116,6 @@ def attach_access(
         is_duplicate=is_duplicate,
     )
     return payload
-
-
-def queue_ocr(
-    ctx: AppContext,
-    card_id: str,
-    force: bool = False,
-    confirm_single: bool = False,
-    owner: str = "",
-) -> str:
-    """Queue an OCR job for one card and return the job ID."""
-
-    def task(progress):
-        progress(
-            {"stage": "ocr", "message": "识别图片文字…", "card_id": card_id}
-        )
-        meta = ctx.service.run_ocr_for_card(
-            card_id, force=force, confirm_single=confirm_single
-        )
-        return {"card_id": card_id, "status": meta.get("status", "")}
-
-    return ctx.jobs.submit("ocr", task, card_id=card_id, owner=owner)
 
 
 def queue_recognize(

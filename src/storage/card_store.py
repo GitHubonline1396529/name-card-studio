@@ -441,19 +441,27 @@ class CardStore:
         cards.sort(key=lambda m: m.get("created_at", ""), reverse=True)
         return cards
 
-    def list_cards(self, query: str = "", status: str = "") -> list[dict]:
+    def list_cards(
+        self,
+        query: str = "",
+        status: str = "",
+        metas: list[dict] | None = None,
+    ) -> list[dict]:
         """Return cards filtered by keyword and status.
 
         Args:
             query: Case-insensitive text matched against ID, label and the
                 name, company, mobile and email of each entry.
             status: Exact status to keep; empty keeps every status.
+            metas: Preloaded metadata to filter. The directory is scanned
+                when omitted, letting callers reuse one scan for list and
+                statistics.
 
         Returns:
             Matching metadata dicts, newest first.
         """
         q = (query or "").strip().lower()
-        cards = self.iter_cards()
+        cards = self.iter_cards() if metas is None else metas
         if status:
             cards = [m for m in cards if m.get("status") == status]
         if q:
@@ -475,20 +483,39 @@ class CardStore:
             cards = [m for m in cards if match(m)]
         return cards
 
-    def stats(self) -> dict:
+    def stats(self, metas: list[dict] | None = None) -> dict:
         """Count cards per status.
+
+        Args:
+            metas: Preloaded metadata to count. The directory is scanned
+                when omitted.
 
         Returns:
             Mapping from status value to number of cards.
         """
         counts: dict[str, int] = {}
-        for meta in self.iter_cards():
+        for meta in self.iter_cards() if metas is None else metas:
             counts[meta.get("status", "")] = (
                 counts.get(meta.get("status", ""), 0) + 1
             )
         return counts
 
     # ------------------------------------------------------------ 图片检查
+    def inspect_upload(self, data: bytes, original_name: str) -> dict:
+        """Validate one uploaded image and build its stored metadata.
+
+        Args:
+            data: Encoded image bytes.
+            original_name: Original file name, kept for tracing.
+
+        Returns:
+            Digest, format, size, dimensions and a JPEG thumbnail.
+
+        Raises:
+            UnsupportedImage: If the bytes are empty, too large or unreadable.
+        """
+        return self._inspect(data, original_name)
+
     def _inspect(self, data: bytes, original_name: str) -> dict:
         if not data:
             raise UnsupportedImage(messages.EMPTY_FILE)
@@ -645,13 +672,22 @@ class CardStore:
             self._register(cid, image["sha256"])
         return meta, True
 
-    def add_upload(self, card_id: str, data: bytes, original_name: str) -> dict:
+    def add_upload(
+        self,
+        card_id: str,
+        data: bytes,
+        original_name: str,
+        info: dict | None = None,
+    ) -> dict:
         """Append one image to an existing card.
 
         Args:
             card_id: Card receiving the image.
             data: Image bytes.
             original_name: Original file name, kept for tracing.
+            info: Result of `inspect_upload` for the same bytes. When omitted,
+                the image is inspected here; callers that already inspected
+                it can pass the result to avoid decoding twice.
 
         Returns:
             The updated metadata; unchanged when the image is already there.
@@ -662,7 +698,7 @@ class CardStore:
             CardError: If the image belongs to another card.
             UnsupportedImage: If the bytes are not a supported image.
         """
-        info = self._inspect(data, original_name)
+        info = info or self._inspect(data, original_name)
         with self.lock(card_id):
             meta = self.get(card_id)
             if any(img["sha256"] == info["sha256"] for img in meta["images"]):

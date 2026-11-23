@@ -40,7 +40,7 @@
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | `GET` | `/api/cards` | 列出卡片，支持 `q` 关键字与 `status` 过滤 |
-| `POST` | `/api/cards` | 上传 1~2 张图片建卡，返回卡片与 OCR 任务 ID；可传 `recognize=false` 延迟识别 |
+| `POST` | `/api/cards` | 上传 1~2 张图片建卡，只保存图片，不触发识别 |
 | `GET` | `/api/cards/{card_id}` | 卡片详情，含每图 OCR 原文与二维码 |
 | `PATCH` | `/api/cards/{card_id}/wechat-mark` | 设置当前用户的微信联系状态 |
 | `PATCH` | `/api/cards/{card_id}/nature` | 更新卡片级性质 |
@@ -49,7 +49,7 @@
 | `PATCH` | `/api/cards/{card_id}/review` | 切换已复核 / 未复核，并记录复核员 |
 | `GET` | `/api/cards/{card_id}/qr/{entry_pos}/{qr_pos}` | 按 `qr_wx` 第 `qr_pos` 行链接实时生成二维码 PNG |
 | `DELETE` | `/api/cards/{card_id}` | 删除卡片，移入 `data/trash/` |
-| `POST` | `/api/cards/{card_id}/images` | 给已有卡片补图；可传 `recognize=false` 延迟识别 |
+| `POST` | `/api/cards/{card_id}/images` | 给已有卡片补图，只保存图片，不触发识别 |
 | `DELETE` | `/api/cards/{card_id}/images/{sha}` | 删除单张图片 |
 | `POST` | `/api/cards/{card_id}/ocr` | 对单张卡触发 OCR 与字段抽取 |
 | `POST` | `/api/cards/{card_id}/reprocess` | 强制重识别 OCR 文字并重新抽取字段 |
@@ -82,13 +82,13 @@
 | `GET` | `/api/stats` | 各状态卡片数量与 Excel 是否存在 |
 | `GET` | `/api/stats/summary` | 任务栏用的 `pending`、`duplicates`、`needs_review` 与 `total` |
 
-`/api/batch/extract` 的 `export` 默认 `true`，保持旧调用方的行为；WebUI 的「识别字段」传 `false`，只把字段写回 `meta.json`。已复核卡在普通批量与 `force=true` 下都会跳过，汇总里的 `skipped_reviewed` 记录跳过数量。
+`/api/batch/extract` 的 `export` 默认 `true`，保持旧调用方的行为；WebUI 的「批量识别」传 `false`，只把字段写回 `meta.json`。已复核卡在普通批量与 `force=true` 下都会跳过，汇总里的 `skipped_reviewed` 记录跳过数量。`single_image` 记录本次目标里只有一张图的卡片数。
 
 批量与导出共用同一个占用槽位，已有任务运行时新请求返回 400。任务记录的 `owner` 是发起人的登录名；`GET /api/jobs/{job_id}` 只允许发起人或 `admin` / `su` 读取，其余账号得到 404，避免泄露任务是否存在。单卡片的 OCR 与字段抽取任务也记录发起人。
 
-`GET /api/jobs?active=1` 只返回当前登录用户排队与运行中的任务，运行中排在排队前，页面刷新后任务栏据此恢复。`GET /api/stats/summary` 返回三个关键计数：`pending` 是 `ocr_pending` 与 `ocr_done` 之和，`duplicates` 是实时重复判定的卡片数，`needs_review` 是状态为 `done` 且 `needs_review` 为真的卡片数。
+`GET /api/jobs?active=1` 只返回当前登录用户排队与运行中的任务，运行中排在排队前，页面刷新后任务栏据此恢复。`GET /api/stats/summary` 返回三个关键计数：`pending` 是 `collecting`、`ocr_pending`、`ocr_done` 与 `stale` 之和，`duplicates` 是实时重复判定的卡片数，`needs_review` 是状态为 `done` 且 `needs_review` 为真的卡片数。
 
-`POST /api/cards` 与 `POST /api/cards/{id}/images` 默认在上传后立即排队 OCR；手机采集流程传 `recognize=false`，只保存图片，等用户点击「完成并识别」后再调用 `/api/cards/{id}/ocr`，避免前后两张图触发两次 OCR。
+`POST /api/cards` 与 `POST /api/cards/{id}/images` 只保存图片，不排队 OCR，也不调用 LLM。识别入口只有两个：`POST /api/batch/extract` 批量处理，以及详情页按钮调用 `/api/cards/{id}/ocr` 或 `/api/cards/{id}/reprocess`。
 
 ### 模型配置
 
@@ -227,12 +227,12 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ### 状态常量
 
-`src.core.status` 定义卡片生命周期状态，`READY_STATUSES` 表示仍需要 LLM 处理的状态集合。
+`src.core.status` 定义卡片生命周期状态，`READY_STATUSES` 表示仍需要 LLM 处理的状态集合，`UNRECOGNIZED_STATUSES` 是界面统一显示「未识别」的状态集合。
 
 | 常量 | 值 | 含义 |
 |---|---|---|
-| `STATUS_COLLECTING` | `collecting` | 待补图 |
-| `STATUS_OCR_PENDING` | `ocr_pending` | 待识别文字 |
+| `STATUS_COLLECTING` | `collecting` | 未识别，只有一张图 |
+| `STATUS_OCR_PENDING` | `ocr_pending` | 未识别，等待批量 OCR |
 | `STATUS_OCR_RUNNING` | `ocr_running` | 正在识别文字 |
 | `STATUS_OCR_DONE` | `ocr_done` | 文本已落盘，等待批量 LLM |
 | `STATUS_PROCESSING` | `processing` | 正在跑 LLM |

@@ -21,7 +21,7 @@ python scripts/migrate_multiuser.py --dry-run  # 预览旧卡片升级
 python scripts/migrate_multiuser.py            # 升级到 schema_version 2
 ```
 
-`batch` 默认只处理 `ocr_done`、`stale`、`failed`、`ocr_pending`、`ocr_failed` 的卡，已 `done` 的直接复用。`collecting` 即待补图的卡会跳过，并在结尾提示数量；已复核的卡同样跳过，也会单独提示。
+`batch` 默认只处理 `collecting`、`ocr_done`、`stale`、`failed`、`ocr_pending`、`ocr_failed` 的卡，已 `done` 的直接复用。单图卡也会处理，并在结尾提示单面数量；已复核的卡同样跳过，也会单独提示。
 
 ## 参数说明
 
@@ -94,6 +94,6 @@ python main.py migrate
 
 1. 读取 `output/ocr_raw/*.json`，按原文件名复用已有 OCR，不重新识别。
 2. 为每张图建 `data/cards/<首图SHA256>/`，复制原图并写 `meta.json`。
-3. 状态设为「待识别」，网页上立即有缩略图和猜测的姓名与公司。
+3. 状态设为「未识别」，网页上立即有缩略图和猜测的姓名与公司。
 
 然后打开网页，把每张卡的**背面照片拖到对应卡片**上，具体见[名片归档](webui-archive.md)。

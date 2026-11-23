@@ -366,13 +366,13 @@ UPLOAD_JPEG_QUALITY = APP_CONFIG.upload.jpeg_quality
 
 # 卡片状态
 CARD_STATUS_LABELS = {
-    "collecting": "待补图",
-    "ocr_pending": "待识别文字",
+    "collecting": "未识别",
+    "ocr_pending": "未识别",
     "ocr_running": "识别文字中",
-    "ocr_done": "待识别",
+    "ocr_done": "未识别",
     "processing": "识别中",
     "done": "已完成",
-    "stale": "需重跑",
+    "stale": "未识别",
     "failed": "失败",
     "ocr_failed": "OCR 失败",
 }

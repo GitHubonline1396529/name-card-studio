@@ -26,16 +26,17 @@
 
 1. Web 上传图片，调用 `CardStore.create_card()`。
 2. 图片按 SHA256 命名，首图摘要作为卡片目录名。
-3. 首张图使状态变为 `collecting`，第二张图使状态变为 `ocr_pending`。
-4. `JobManager` 排队 OCR，调用 `CardService.run_ocr_for_card()`。
-5. `pipeline.preprocess` 摆正并拉平图片，`pipeline.ocr` 串行识别，`pipeline.qr` 本地解码。
-6. 每图 OCR 结果写入 `ocr/<sha>.json`，合并文本写入 `ocr/combined.txt`。
-7. 状态变为 `ocr_done`，等待批量 LLM。
-8. 用户可在详情里编辑「已知字段」，或标记「已复核」；复核状态写在 `meta.json` 顶层，已复核卡不参与后续批量。
+3. 首张图使状态变为 `collecting`，第二张图使状态变为 `ocr_pending`；两者在界面都显示「未识别」。
+4. 上传只保存图片，不排队 OCR，也不调用 LLM。
+5. 用户点「批量识别」或详情页识别按钮后，`JobManager` 才排队识别，调用 `CardService.run_ocr_for_card()` 与字段抽取。
+6. `pipeline.preprocess` 摆正并拉平图片，`pipeline.ocr` 串行识别，`pipeline.qr` 本地解码。
+7. 每图 OCR 结果写入 `ocr/<sha>.json`，合并文本写入 `ocr/combined.txt`。
+8. 状态变为 `ocr_done`，等待字段抽取。
+9. 用户可在详情里编辑「已知字段」，或标记「已复核」；复核状态写在 `meta.json` 顶层，已复核卡不参与后续批量。
 
 ## 批量识别与导出
 
-1. `CardService.batch_extract()` 选出待处理卡片，筛选逻辑在 `services/batch.py`。已复核卡无论是否 `force` 都跳过。
+1. `CardService.batch_extract()` 选出待处理卡片，筛选逻辑在 `services/batch.py`。单图卡与已上传但未识别的卡都会入选；已复核卡无论是否 `force` 都跳过。
 2. OCR 阶段补齐缺失文本。
 3. LLM 阶段按 Provider 优先级选择模型，按并发配置抽取语义字段，失败时标记 `failed` 或降级为规则。
 4. `pipeline.merge` 做 grounding、地址校正、职位清理、字段语言偏好校正与置信度计算。

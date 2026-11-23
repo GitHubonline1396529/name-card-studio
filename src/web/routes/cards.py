@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Request, Response, UploadFile
+from fastapi import APIRouter, File, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from ... import config, messages
@@ -15,13 +14,12 @@ from ...core import duplicates, ownership
 from ...core.errors import CardError, CardNotFound, TooManyImages
 from ...core.ids import SHA_RE
 from ...core.qr_image import render_qr_png
-from ...core.status import STATUS_OCR_RUNNING
+from ...core.status import STATUS_OCR_RUNNING, UNRECOGNIZED_STATUSES
 from ...core.text import clean_qr_wx
 from ..deps import (
     AppContext,
     attach_access,
     card_detail,
-    queue_ocr,
     queue_recognize,
     read_uploads,
 )
@@ -87,9 +85,10 @@ def build_router(ctx: AppContext) -> APIRouter:
     router = APIRouter()
 
     @router.get("/api/cards")
-    async def list_cards(request: Request, q: str = "", status: str = ""):
+    def list_cards(request: Request, q: str = "", status: str = ""):
         actor = current_user(request)
-        index = duplicates.duplicate_index(ctx.store.iter_cards())
+        metas = ctx.store.iter_cards()
+        index = duplicates.duplicate_index(metas)
         cards = [
             attach_access(
                 meta,
@@ -97,16 +96,16 @@ def build_router(ctx: AppContext) -> APIRouter:
                 actor,
                 index,
             )
-            for meta in ctx.store.list_cards(q, status)
+            for meta in ctx.store.list_cards(q, status, metas=metas)
         ]
         return {
             "cards": cards,
-            "stats": ctx.store.stats(),
+            "stats": ctx.store.stats(metas=metas),
             "total": len(cards),
         }
 
     @router.get("/api/stats")
-    async def stats():
+    def stats():
         counts = ctx.store.stats()
         return {
             "counts": counts,
@@ -122,11 +121,13 @@ def build_router(ctx: AppContext) -> APIRouter:
         }
 
     @router.get("/api/stats/summary")
-    async def stats_summary():
+    def stats_summary():
         metas = ctx.store.iter_cards()
-        counts = ctx.store.stats()
+        counts = ctx.store.stats(metas=metas)
         return {
-            "pending": counts.get("ocr_pending", 0) + counts.get("ocr_done", 0),
+            "pending": sum(
+                counts.get(status, 0) for status in UNRECOGNIZED_STATUSES
+            ),
             "duplicates": len(duplicates.duplicate_index(metas)),
             "needs_review": sum(
                 1
@@ -137,7 +138,7 @@ def build_router(ctx: AppContext) -> APIRouter:
         }
 
     @router.get("/api/cards/{card_id}")
-    async def get_card(card_id: str, request: Request):
+    def get_card(card_id: str, request: Request):
         return _card_payload(ctx, card_id, current_user(request), detail=True)
 
     @router.patch("/api/cards/{card_id}/wechat-mark")
@@ -191,7 +192,7 @@ def build_router(ctx: AppContext) -> APIRouter:
         return {"card": _card_payload(ctx, card_id, actor, detail=True)}
 
     @router.get("/api/cards/{card_id}/qr/{entry_pos}/{qr_pos}")
-    async def card_qr(card_id: str, entry_pos: int, qr_pos: int):
+    def card_qr(card_id: str, entry_pos: int, qr_pos: int):
         meta = ctx.store.get(card_id)
         entries = meta.get("entries") or []
         links: list[str] = []
@@ -208,49 +209,38 @@ def build_router(ctx: AppContext) -> APIRouter:
         )
 
     @router.post("/api/cards")
-    async def create_card(
+    def create_card(
         request: Request,
         files: Annotated[list[UploadFile], File()],
-        recognize: bool = Form(True),
     ):
         actor = current_user(request)
         uploads = read_uploads(files, config.MAX_IMAGES_PER_CARD)
         meta, created = ctx.store.create_card(
             uploads, created_by=actor.username
         )
-        job_id = ""
-        if recognize and meta.get("status") in ctx.ocr_statuses:
-            job_id = queue_ocr(ctx, meta["id"], owner=actor.username)
-        index = duplicates.duplicate_index(ctx.store.iter_cards())
-        card = attach_access(
-            meta,
-            ctx.store.public(meta, viewer=actor.username),
-            actor,
-            index,
-        )
         return {
-            "card": card,
+            "card": ctx.store.public(meta, viewer=actor.username),
             "created": created,
-            "job": job_id,
         }
 
     @router.post("/api/cards/{card_id}/images")
-    async def add_images(
+    def add_images(
         card_id: str,
         request: Request,
         files: Annotated[list[UploadFile], File()],
-        recognize: bool = Form(True),
     ):
         actor = current_user(request)
         meta = ctx.store.get(card_id)
         uploads = read_uploads(files, config.MAX_IMAGES_PER_CARD)
+        inspected = [
+            (data, name, ctx.store.inspect_upload(data, name))
+            for data, name in uploads
+        ]
 
         # 先按哈希算“真正会新增”的图片数，避免超限时只写进去一半
         existing = {image["sha256"] for image in meta.get("images", [])}
         room = config.MAX_IMAGES_PER_CARD - len(existing)
-        fresh = {
-            hashlib.sha256(data).hexdigest() for data, _ in uploads
-        } - existing
+        fresh = {info["sha256"] for _, _, info in inspected} - existing
         if not room:
             raise TooManyImages(
                 messages.TOO_MANY_IMAGES_ON_CARD.format(
@@ -260,22 +250,12 @@ def build_router(ctx: AppContext) -> APIRouter:
         if len(fresh) > room:
             raise TooManyImages(messages.TOO_MANY_IMAGES_ROOM.format(room=room))
 
-        for data, name in uploads:
-            meta = ctx.store.add_upload(card_id, data, name)
-        job_id = ""
-        if recognize and meta.get("status") in ctx.ocr_statuses:
-            job_id = queue_ocr(ctx, card_id, owner=actor.username)
-        index = duplicates.duplicate_index(ctx.store.iter_cards())
-        card = attach_access(
-            meta,
-            ctx.store.public(meta, viewer=actor.username),
-            actor,
-            index,
-        )
-        return {"card": card, "job": job_id}
+        for data, name, info in inspected:
+            meta = ctx.store.add_upload(card_id, data, name, info=info)
+        return {"card": ctx.store.public(meta, viewer=actor.username)}
 
     @router.delete("/api/cards/{card_id}/images/{sha}")
-    async def remove_image(card_id: str, sha: str, request: Request):
+    def remove_image(card_id: str, sha: str, request: Request):
         actor = current_user(request)
         if not SHA_RE.match(sha or ""):
             raise CardNotFound(messages.IMAGE_ID_INVALID)
@@ -329,7 +309,7 @@ def build_router(ctx: AppContext) -> APIRouter:
         }
 
     @router.delete("/api/cards/{card_id}")
-    async def delete_card(card_id: str, request: Request):
+    def delete_card(card_id: str, request: Request):
         actor = current_user(request)
         meta = ctx.store.get(card_id)
         _ensure_can_delete(ctx, meta, actor)
@@ -337,7 +317,7 @@ def build_router(ctx: AppContext) -> APIRouter:
         return {"ok": True}
 
     @router.get("/api/cards/{card_id}/thumb/{sha}")
-    async def thumb(card_id: str, sha: str):
+    def thumb(card_id: str, sha: str):
         if not SHA_RE.match(sha or ""):
             raise CardNotFound(messages.IMAGE_ID_INVALID)
         path = ctx.store.thumb_path(card_id, sha)
@@ -348,7 +328,7 @@ def build_router(ctx: AppContext) -> APIRouter:
         )
 
     @router.get("/api/cards/{card_id}/image/{sha}")
-    async def image(card_id: str, sha: str):
+    def image(card_id: str, sha: str):
         meta = ctx.store.get(card_id)
         target = next(
             (

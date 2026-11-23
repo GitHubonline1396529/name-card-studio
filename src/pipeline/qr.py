@@ -4,6 +4,9 @@ Only personal and enterprise WeChat codes are kept. Design notes:
 
 - Decoding uses the high-resolution rectified image; the 1600 px OCR copy is
   too small for codes around 2 cm wide.
+- Every pass tries the adaptive binarizer first, then a global histogram and
+  a fixed threshold when no WeChat code is valid; grain and uneven lighting
+  can otherwise flip modules and fail the checksum on a readable symbol.
 - Every code on the card is returned and classified by payload rather than by
   visual appearance.
 - Group, official-account and plain URL codes are dropped; the remaining link
@@ -126,19 +129,50 @@ def classify(text: str) -> str:
     return "其它"
 
 
-def _read(img: np.ndarray) -> list:
+def _read_codes(img: np.ndarray, binarizer=None) -> list:
+    """Run one decoder pass, optionally with a fixed binarizer."""
+    options = {
+        "formats": FORMATS,
+        "try_rotate": True,
+        "try_downscale": True,
+        "try_invert": True,
+        "return_errors": True,
+    }
+    if binarizer is not None:
+        options["binarizer"] = binarizer
     try:
-        return zxingcpp.read_barcodes(
-            img,
-            formats=FORMATS,
-            try_rotate=True,
-            try_downscale=True,
-            try_invert=True,
-            return_errors=True,
-        )
+        return zxingcpp.read_barcodes(img, **options)
     except Exception as exc:  # 单次解码异常不应影响整批
         log.debug("QR decode failed: %s", exc)
         return []
+
+
+def _has_wechat(results: list) -> bool:
+    """Return whether a pass already produced a valid WeChat payload."""
+    return any(
+        item.valid and classify(item.text or "") in KEEP_KINDS
+        for item in results
+    )
+
+
+def _read(img: np.ndarray) -> list:
+    """Decode all symbols, retrying with other thresholds on failure.
+
+    The adaptive local binarizer suits most photos, but grain and uneven
+    lighting can flip modules and fail the checksum. Global histogram and
+    fixed-threshold passes cost a few milliseconds and recover such cards.
+    """
+    results: list = []
+    fallbacks = (
+        None,
+        zxingcpp.Binarizer.GlobalHistogram,
+        zxingcpp.Binarizer.FixedThreshold,
+    )
+    for binarizer in fallbacks:
+        results += _read_codes(img, binarizer)
+        if _has_wechat(results):
+            break
+    return results
 
 
 def _collect(results: list) -> list[QRCode]:

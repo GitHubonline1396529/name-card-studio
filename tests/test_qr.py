@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
+import numpy as np
 import pytest
 
+from src.pipeline import qr
 from src.pipeline.qr import QRCode, QRScan, classify, fill_record
 
 
@@ -99,3 +103,54 @@ def test_fill_record_ignores_scan_without_codes() -> None:
     record = {"name": "张伟"}
     assert fill_record(record, QRScan()) == []
     assert record == {"name": "张伟"}
+
+
+def _barcode(text: str, valid: bool) -> SimpleNamespace:
+    """Build the minimal zxing result shape `_collect` reads."""
+    return SimpleNamespace(
+        text=text, valid=valid, format="BarcodeFormat.QRCode"
+    )
+
+
+def test_scan_retries_with_other_thresholds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Recover a symbol that the first two binarizers only half-decode."""
+    calls: list = []
+
+    def fake_read(img, binarizer=None):
+        calls.append(binarizer)
+        if binarizer is qr.zxingcpp.Binarizer.FixedThreshold:
+            return [_barcode("https://u.wechat.com/abc?s=2", True)]
+        return [_barcode("https://u.wechat.com/abc?s=", False)]
+
+    monkeypatch.setattr(qr, "_read_codes", fake_read)
+
+    scan = qr.scan(np.zeros((200, 200, 3), dtype=np.uint8))
+
+    assert calls == [
+        None,
+        qr.zxingcpp.Binarizer.GlobalHistogram,
+        qr.zxingcpp.Binarizer.FixedThreshold,
+    ]
+    assert [code.text for code in scan.wechat] == [
+        "https://u.wechat.com/abc?s=2"
+    ]
+
+
+def test_scan_skips_global_threshold_when_default_succeeds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Do not spend a second pass when the adaptive one already works."""
+    calls: list = []
+
+    def fake_read(img, binarizer=None):
+        calls.append(binarizer)
+        return [_barcode("https://u.wechat.com/abc", True)]
+
+    monkeypatch.setattr(qr, "_read_codes", fake_read)
+
+    scan = qr.scan(np.zeros((200, 200, 3), dtype=np.uint8))
+
+    assert calls == [None]
+    assert [code.text for code in scan.wechat] == ["https://u.wechat.com/abc"]

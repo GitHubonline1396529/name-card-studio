@@ -137,7 +137,7 @@ No unrelated behavior changes are intended.
 
 - `main` 始终可运行，任何时候检出它都能启动 WebUI 并跑通测试。
 - 只在 `main` 上打标签，标签只标记已经通过检查的提交。
-- 使用短分支，用完即删；不设长期 `develop`、`release` 之类的分支。
+- 使用短分支，用完即删；唯一长期分支是用于组合验证的 `integration`，规则见[集成分支](#集成分支)；不设 `develop`、`release` 之类的集成分支。
 - 本地合并使用 `--ff-only` 或 `--squash`，不产生 merge commit，保持线性历史。
 - 本地不启用 fork 与分支保护；没有远程仓库时它们没有意义。
 
@@ -179,6 +179,7 @@ No unrelated behavior changes are intended.
 - 在 `main` 上留 WIP 提交，或提交明知检查不过的改动。
 - 改写已经推送过的 `main` 历史，或对它执行 `push --force`。
 - 在非 `main` 分支上打发布标签。
+- 在 `integration` 上直接写业务代码、打标签，或让它长期领先 `main`。
 
 ### 操作方式
 
@@ -209,6 +210,38 @@ git switch feat/upload-retry
 ```
 
 `HEAD~3` 要按实际提交数替换。推送过的提交不要这样处理，改用 `git revert`。
+
+### 集成分支
+
+单独一条短分支验证通过，不代表多条改动组合起来也没问题。仓库保留一条长期分支 `integration` 专门承载这种组合验证，它替代 `develop`、`release` 那类长期集成分支，但规则更窄。
+
+| 项目 | 规则 |
+|---|---|
+| 用途 | 只做组合验证，不在上面直接写业务代码 |
+| 起点 | 始终从 `main` 拉出，只追加提交，不改写已有历史 |
+| 合并方式 | 短分支以 `--squash` 合入，不产生 merge commit |
+| 检查 | 每合入一条跑四项检查，全部合完再手动点一遍组合场景 |
+| 收口 | 验证通过后 `git switch main && git merge --ff-only integration` |
+| 复位 | 合入 `main` 后立即 `git switch integration && git merge --ff-only main` |
+| 禁止 | 打标签、推送、长期存放未验证的 WIP |
+
+`integration` 与 `main` 的唯一区别是状态：`main` 任何时候检出都能用，`integration` 允许短暂处于「组合验证中」。因此它不能领先 `main` 超过一轮验证，验证完立刻合并并复位，避免重新变成规范想避免的长期分叉。
+
+短分支以 `--squash` 合入后，Git 不认为原分支已合并，删除要用 `-D`：
+
+```powershell
+git switch integration
+git merge --squash fix/ocr-lock
+git commit
+# ... 四项检查 + 手动验证组合场景 ...
+git switch main
+git merge --ff-only integration
+git switch integration
+git merge --ff-only main
+git branch -D fix/ocr-lock
+```
+
+一条短分支就能验证清楚时不必经过 `integration`，直接 `git switch main && git merge --ff-only fix/xxx` 即可。
 
 ### Git 与平台各自能强制什么
 
@@ -470,6 +503,7 @@ git config commit.template .gitmessage
 - [ ] 添加 PR 模板、issue 模板与 `CODEOWNERS`。
 - [ ] 添加 CI：`ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`、提交信息检查、secret 扫描、敏感路径检查。
 - [ ] 配置 `main` 分支保护：禁止直接 push、要求 PR、要求 CI、线性历史、禁止 force push 与删除。
+- [ ] 决定 `integration` 的托管形态：给它同样的保护，或改为在 PR 分支上做组合验证后废弃。
 - [ ] 只开 squash merge，开启合并后自动删除分支。
 - [ ] 保护 `v*` 标签。
 - [ ] 添加 Release 流程，alpha 与 beta 标记为 pre-release。
@@ -495,7 +529,7 @@ git config commit.template .gitmessage
 |---|---|
 | 数据 | `git ls-files` 不含 `data/`、真实照片、运行时配置与密钥；`git check-ignore` 结果符合预期 |
 | 历史 | 首次提交信息符合规范；存在 `v0.1.0a1` 标签；后续提交可读、可回退 |
-| 分支 | `main` 上每个提交都能单独 `revert`；不在白名单的改动都有对应短分支 |
+| 分支 | `main` 上每个提交都能单独 `revert`；不在白名单的改动都有对应短分支；`integration` 验证完即合并复位，不长期领先 `main` |
 | 版本 | `pyproject.toml` 是唯一来源；WebUI 与 OpenAPI 显示同一版本；测试通过 |
 | 更新日志 | `CHANGELOG.md` 可在文档站渲染；发版段落与标签一致 |
 | 文档 | `mkdocs build --strict` 通过；新增页面已登记导航与索引 |

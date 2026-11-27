@@ -16,7 +16,7 @@
 - 用户可见中文集中在 `src/messages.py` 与 CLI 的 `print()`，业务代码里不散落中文字符串。
 - 日志用 `logging` 且写英文，不用 `print`；CLI 输出是例外。
 - 初始化 Git 后，提交信息用 Conventional Commits，标题与正文用英文；用户可见变更写 `CHANGELOG.md`。
-- 默认开短分支；`main` 只接受能一次 `revert` 的白名单改动，判定表见[Git 与发布](docs/development/git-workflow.md#分支与合并)。
+- 默认开短分支；`main` 只接受能一次 `revert` 的白名单改动；多条改动同时落地时先在 `integration` 组合验证，验证完合并并复位。判定表见[Git 与发布](docs/development/git-workflow.md#分支与合并)。
 - 不要在源码文件头写版本号；版本以 `pyproject.toml` 为准，发版后补 Git 标签。
 - 初始化仓库或发版前先读[Git 与发布](docs/development/git-workflow.md)。
 - `.py` 行宽 80 列；`.md` 一段一行，不硬折行。

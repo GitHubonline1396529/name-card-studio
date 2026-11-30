@@ -1,5 +1,10 @@
-site_name: 名片归档
-site_description: WebUI + 本地 OCR + 按需 LLM 的名片归档工具
+site_name: Name Card Studio
+site_description: 自托管名片归档：WebUI + 本地 OCR + 按需 LLM
+site_url: https://User1396529.github.io/name-card-studio/
+repo_url: https://github.com/User1396529/name-card-studio
+repo_name: User1396529/name-card-studio
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2026 User1396529 · MIT License
 docs_dir: docs
 theme:
   name: material

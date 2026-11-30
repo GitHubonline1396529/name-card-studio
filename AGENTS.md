@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`name_card_ocr` 的开发者索引。人和 AI 助手都从这里开始。
+`name-card-studio` 的开发者索引。人和 AI 助手都从这里开始。
 
 > **改代码前**先读 `docs/development/coding-conventions.md`。
 > **改结构前**先读 `docs/development/architecture.md`。
@@ -15,10 +15,10 @@
 - 改代码同时更新对应文档，别把“以后补文档”留到下一轮。
 - 用户可见中文集中在 `src/messages.py` 与 CLI 的 `print()`，业务代码里不散落中文字符串。
 - 日志用 `logging` 且写英文，不用 `print`；CLI 输出是例外。
-- 初始化 Git 后，提交信息用 Conventional Commits，标题与正文用英文；用户可见变更写 `CHANGELOG.md`。
+- 提交信息用 Conventional Commits，标题与正文用英文；用户可见变更写 `CHANGELOG.md`。
 - 默认开短分支；`main` 只接受能一次 `revert` 的白名单改动；多条改动同时落地时先在 `integration` 组合验证，验证完合并并复位。判定表见[Git 与发布](docs/development/git-workflow.md#分支与合并)。
 - 不要在源码文件头写版本号；版本以 `pyproject.toml` 为准，发版后补 Git 标签。
-- 初始化仓库或发版前先读[Git 与发布](docs/development/git-workflow.md)。
+- 发布或改分支流程前先读[Git 与发布](docs/development/git-workflow.md)。
 - `.py` 行宽 80 列；`.md` 一段一行，不硬折行。
 - `.md` 中文与英文、数字之间留 1 空格，中文内括号用半角 `()` 并加空格。
 - 禁止 ASCII art，目录树用表格替代，流程与数据流用编号列表。
@@ -49,7 +49,13 @@
 | `config/prompts/` | LLM 提示词，按语言分目录 |
 | `tests/` | pytest 测试，含合成名片生成器 `card_factory.py` |
 | `scripts/` | 人工运行的工具，含离线评估与一次性迁移脚本 |
+| `.github/` | CI、文档部署、issue 与 PR 模板、依赖更新 |
 | `docs/` | MkDocs 文档源 |
+| `README.md` | 面向使用者的介绍、快速开始与限制 |
+| `CONTRIBUTING.md` | 贡献流程与提交前检查 |
+| `SECURITY.md` | 漏洞报告与部署边界 |
+| `CHANGELOG.md` | 用户可见变更与版本记录 |
+| `LICENSE` | MIT 许可证 |
 | `mkdocs.yml` | 导航、主题、插件与扩展配置 |
 | `pyproject.toml` | ruff、pytest、覆盖率配置 |
 | `requirements.txt` | 运行时依赖 |

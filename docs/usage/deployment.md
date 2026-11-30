@@ -64,6 +64,41 @@ v1 没有审计表与审计页面，只有账号、角色与归属检查。把�
 
 图片与二维码不会离开本机；只有 OCR 文本会发给已启用的云端 Provider。需要完全离线时，禁用云端 Provider 或让 `batch` 使用 `--no-llm`。
 
+## 从远程更新
+
+打包发布系统上线前，生产环境通过 Git 更新。关键是把生产 checkout 与开发 worktree 分开：**`main` 只能在一个 worktree 里检出**。
+
+| 角色 | 目录 | 分支 | 规则 |
+|---|---|---|---|
+| 生产 | 主目录 | `main` 或发布标签 | 只 `git pull --ff-only`，不在上面改代码 |
+| 开发 | 独立目录 | `feat/xxx` 等短分支 | 从 `origin/main` 拉出，push 后走 PR |
+| 远程 | GitHub | `main` 与 `v*` | 保护分支与标签，只接受 squash merge |
+
+`data/`、`config/app.yaml`、`config/providers.yaml`、`input/`、`output/`、`models/` 与 `samples/` 都在 `.gitignore` 里，更新不会覆盖这些内容。每个 worktree 各有一份运行时数据，不要用符号链接指向同一份。
+
+### 更新步骤
+
+1. 停止 WebUI，确认没有正在运行的批量识别或导出任务。Windows 上运行中的 Python 可能锁住 `.pyc` 或 `.pyd`，导致 `git pull` 失败。
+2. `git status` 必须干净。有本地改动先提交或还原，不要让更新产生冲突。
+3. 执行 `git pull --ff-only`。需要固定版本时，改用 `git fetch --tags` 后 `git checkout v0.2.0b1`；`main` 是开发线，标签才是发布点。
+4. 依赖有变化时执行 `python -m pip install -r requirements.txt`；Python 版本变化时重建 `.venv`。
+5. 查看 `CHANGELOG.md`。`meta.json` 的 `schema_version` 变化时，先备份 `data/`，再按说明运行迁移脚本。
+6. 对比 `config/*.default.yaml` 的 diff，必要时把新字段手工补进 `config/app.yaml` 与 `config/providers.yaml`。这两个运行时文件不会被 Git 自动合并。
+7. 启动服务，抽查登录、卡片列表与一张已知名片的识别结果。
+
+### 回滚
+
+1. 代码：`git checkout <上一个发布标签>`，不要用 `git reset --hard` 改写历史。
+2. 依赖：按回滚后的 `requirements.txt` 重新安装。
+3. 数据：只有迁移过 `schema_version` 时才需要恢复备份；代码回滚本身不会修改 `data/`。
+
+### 不要做的事
+
+1. 不要在开发 worktree 里再检出 `main`；Git 不允许同一个分支出现在两个 worktree。
+2. 不要让两个实例共用同一份 `data/`；单 worker 与任务表都假设独占。
+3. 不要把生产目录的临时热修留在工作区；热修也要走短分支与 PR。
+4. 不要在开发 worktree 里直接对着生产数据调试；统一使用合成样例与测试夹具。
+
 ## 升级与回滚
 
 从单用户版本升级、或从旧数据格式升级时，按下面的顺序操作。

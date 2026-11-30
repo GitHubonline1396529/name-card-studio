@@ -5,7 +5,7 @@
 ## 为什么重要
 
 - **API 文档直接来自 docstring**：`mkdocs.yml` 用 mkdocstrings 抽取公开符号的 docstring 生成[API 参考](api-reference.md)。缺 docstring 的符号在页面上是空白，读者看到的是“这个函数不存在说明”，而不是“作者偷懒”。
-- **`meta.json` 与 Excel 列序是兼容性契约**：[数据格式](../reference/data-format.md)记录字段含义与顺序，58 张真实卡片的可迁移性依赖它。改了结构却不更新文档，下一个人只能靠读代码反推。
+- **`meta.json` 与 Excel 列序是兼容性契约**：[数据格式](../reference/data-format.md)记录字段含义与顺序，历史名片的可迁移性依赖它。改了结构却不更新文档，下一个人只能靠读代码反推。
 - **人和 AI 助手共用同一入口**：`AGENTS.md` 只放摘要与索引，规范正文在[编码规范](coding-conventions.md)，写作方法在[文档工作流](docs-workflow.md)。入口过期会把后续所有改动带偏。
 - **文档能被构建检验**：`mkdocs build --strict` 会让缺失页面、失效引用、未登记 nav 直接失败。文档写得对不对需要人判断，但“有没有断”机器能判断。
 
@@ -30,7 +30,7 @@
 | 修改规范条文本身 | [编码规范](coding-conventions.md)，必要时同步 [Docstring 示例](docstring-guide.md) |
 | 修改 Git 流程、分支、版本或发布方式 | [Git 与发布](git-workflow.md) |
 | 调整项目定位、适用范围或当前限制 | 根目录 `README.md` 与[首页](../index.md) |
-| 新增用户可见变更 | 初始化 Git 后写入根目录 `CHANGELOG.md`，发版时同步版本标题与标签 |
+| 新增用户可见变更 | 写入根目录 `CHANGELOG.md`，发版时同步版本标题与标签 |
 | 新增文档页面 | `mkdocs.yml` 的 `nav`，以及 [文档工作流](docs-workflow.md) 中的目录表 |
 | 规划中的改动或明确的技术债 | [待办](todo.md)，完成后删除条目并同步正式页面 |
 | 新增测试文件或改变测试约定 | [测试](testing.md) |

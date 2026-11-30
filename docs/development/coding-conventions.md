@@ -223,7 +223,7 @@ griffe 会把 `Returns:` 段落中的每一行文本解析成独立的 return en
 
 ## 提交规范
 
-仓库初始化计划与完整流程见[Git 与发布](git-workflow.md)。初始化 Git 后，提交信息遵循 Conventional Commits：
+仓库已初始化并托管在 GitHub，完整流程见[Git 与发布](git-workflow.md)。提交信息遵循 Conventional Commits：
 
 - 格式为 `type(scope): short description`。
 - 标题与正文用英文，标题全小写，末尾不加句号，不使用 emoji。

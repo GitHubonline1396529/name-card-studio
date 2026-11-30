@@ -1,6 +1,6 @@
 # 待办
 
-本页记录尚未完成的工作，完成一项就删除对应条目，不保留历史。最近更新：2026-11-20。
+本页记录尚未完成的工作，完成一项就删除对应条目，不保留历史。最近更新：2026-11-30。
 
 ## 进行中
 
@@ -12,7 +12,6 @@
 
 | 优先级 | 事项 | 范围 | 验收标准 | 关联页面 |
 |---|---|---|---|---|
-| P1 | WebUI 内开启局域网共享 | `src/web/server.py`、`src/web/routes/settings.py`、`web/settings.js` | 默认只监听 `127.0.0.1`；`su` 重新输入当前密码后可开启独立局域网端口，关闭后端口真正释放 | [应用配置](../usage/webui-settings.md) |
 | P1 | 无控制台启动体验 | `src/cli.py`、打包脚本 | 端口已占用时打开已有实例并退出；其他启动失败弹原生提示；重复双击不报错 | [部署与并发](../usage/deployment.md) |
 | P1 | 模型配置模块整改 | `web/models.js`、`src/providers/` | 界面与字段定稿，文档同步更新 | [模型配置](../usage/webui-models.md) |
 | P2 | 一张名片多家公司 | `src/storage/`、`src/export/`、`src/config.py` | `entry_index` 参与导出与 Excel 列，旧数据可兼容 | [数据格式](../reference/data-format.md) |
@@ -35,7 +34,7 @@
 
 ## 相关页面
 
-- [Git 与发布](git-workflow.md)：分支、提交、版本、发布与托管后的启用步骤。
+- [Git 与发布](git-workflow.md)：分支、提交、版本、发布与托管规则。
 - [账号与权限](../usage/auth.md)：登录、角色与归属规则。
 - [关于开发文档](about-docs.md)：代码改动与文档的对应关系。
 - [文档工作流](docs-workflow.md)：新增页面、锚点规则与构建命令。

@@ -10,7 +10,7 @@
       var root = document.documentElement;
       var pref = null;
       try {
-        pref = localStorage.getItem("name-card-ocr.theme");
+        pref = localStorage.getItem("name-card-studio.theme");
       } catch (_) { /* ignore */ }
       if (pref !== "light" && pref !== "dark" && pref !== "auto") {
         pref = root.dataset.themeDefault || "auto";

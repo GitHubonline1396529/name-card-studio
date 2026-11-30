@@ -9,7 +9,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PYPROJECT_PATH = PROJECT_ROOT / "pyproject.toml"
-PACKAGE_NAME = "name-card-ocr"
+PACKAGE_NAME = "name-card-studio"
 
 
 def get_version() -> str:

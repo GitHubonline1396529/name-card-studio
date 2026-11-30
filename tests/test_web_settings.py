@@ -78,7 +78,7 @@ def test_put_settings_writes_yaml_without_losing_comments(
             "web": {"auto_open": False, "theme": "dark"},
             "prompts": {"language": "en"},
             "extraction": {"preferred_language": ""},
-            "auth": {"session_ttl_hours": 24, "cookie_name": "nco_test"},
+            "auth": {"session_ttl_hours": 24, "cookie_name": "ncs_test"},
             "upload": {"max_side": 1800, "jpeg_quality": 0.75},
         },
     )

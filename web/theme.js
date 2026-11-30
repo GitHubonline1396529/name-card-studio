@@ -2,7 +2,7 @@
 
 import { $, onMediaChange } from "./shared.js";
 
-const KEY = "name-card-ocr.theme";
+const KEY = "name-card-studio.theme";
 const ORDER = ["auto", "light", "dark"];
 const LABELS = {
   auto: "自动（跟随系统）",

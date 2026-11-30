@@ -21,7 +21,7 @@ auth:
   # 登录有效期（小时），过期后需要重新登录。
   session_ttl_hours: 12
   # 浏览器里保存 session 的 cookie 名称。
-  cookie_name: nco_session
+  cookie_name: ncs_session
 
 upload:
   # 手机拍照上传时的默认压缩参数；0 表示不缩放最长边。

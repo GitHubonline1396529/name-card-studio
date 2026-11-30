@@ -17,7 +17,7 @@ from .auth.errors import AuthError
 def build_parser() -> argparse.ArgumentParser:
     """Build the top-level argument parser."""
     parser = argparse.ArgumentParser(
-        prog="name-card-ocr",
+        prog="name-card-studio",
         description=(
             "名片归档：拖图进网页建卡，OCR 文本落盘，"
             "按需批量 LLM 并导出 Excel。"

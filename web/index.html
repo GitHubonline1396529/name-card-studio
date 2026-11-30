@@ -9,7 +9,7 @@
     (function () {
       var root = document.documentElement;
       try {
-        if (localStorage.getItem("name-card-ocr.sidebar-expanded") !== "1") {
+        if (localStorage.getItem("name-card-studio.sidebar-expanded") !== "1") {
           root.classList.add("sidebar-collapsed");
         }
       } catch (_) {
@@ -17,7 +17,7 @@
       }
       var pref = null;
       try {
-        pref = localStorage.getItem("name-card-ocr.theme");
+        pref = localStorage.getItem("name-card-studio.theme");
       } catch (_) { /* ignore */ }
       if (pref !== "light" && pref !== "dark" && pref !== "auto") {
         pref = root.dataset.themeDefault || "auto";
@@ -403,7 +403,7 @@
                 </label>
                 <label class="form-field">
                   <span>Cookie 名称</span>
-                  <input id="st-auth-cookie" autocomplete="off" placeholder="nco_session">
+                  <input id="st-auth-cookie" autocomplete="off" placeholder="ncs_session">
                 </label>
               </div>
               <p class="muted settings-help">修改 Cookie 名称会让当前浏览器立即失去会话，需要重新登录。</p>

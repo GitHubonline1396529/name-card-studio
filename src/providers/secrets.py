@@ -13,7 +13,8 @@ from .. import config
 log = logging.getLogger(__name__)
 
 TOKEN_PREFIX = "fernet:v1:"
-KEYRING_SERVICE = "name-card-ocr"
+KEYRING_SERVICE = "name-card-studio"
+LEGACY_KEYRING_SERVICE = "name-card-ocr"
 KEYRING_USER = "provider-master-key"
 ENV_KEY = "NAME_CARD_MASTER_KEY"
 
@@ -105,6 +106,17 @@ class SecretBox:
             return None
         try:
             stored = keyring.get_password(KEYRING_SERVICE, KEYRING_USER)
+            if not stored:
+                stored = keyring.get_password(
+                    LEGACY_KEYRING_SERVICE,
+                    KEYRING_USER,
+                )
+                if stored:
+                    keyring.set_password(
+                        KEYRING_SERVICE,
+                        KEYRING_USER,
+                        stored,
+                    )
             if stored:
                 return stored.encode("ascii")
             generated = _fernet().generate_key()

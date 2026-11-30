@@ -28,18 +28,30 @@ PROVIDERS_DEFAULT_PATH = CONFIG_DIR / "providers.default.yaml"
 PROVIDERS_EXAMPLE_PATH = CONFIG_DIR / "providers.example.yaml"
 
 
-def _user_config_dir() -> Path:
+APP_DIR_NAME = "name-card-studio"
+LEGACY_APP_DIR_NAMES = ("name_card_ocr", "name-card-ocr")
+
+
+def _platform_config_root() -> Path:
     if os.name == "nt":
         root = os.getenv("APPDATA")
-        return Path(root or Path.home() / "AppData" / "Roaming") / (
-            "name_card_ocr"
-        )
+        return Path(root or Path.home() / "AppData" / "Roaming")
     if sys.platform == "darwin":
-        return (
-            Path.home() / "Library" / "Application Support" / ("name_card_ocr")
-        )
+        return Path.home() / "Library" / "Application Support"
     root = os.getenv("XDG_CONFIG_HOME")
-    return Path(root or Path.home() / ".config") / "name-card-ocr"
+    return Path(root or Path.home() / ".config")
+
+
+def _user_config_dir() -> Path:
+    root = _platform_config_root()
+    current = root / APP_DIR_NAME
+    if current.exists():
+        return current
+    for name in LEGACY_APP_DIR_NAMES:
+        legacy = root / name
+        if legacy.exists():
+            return legacy
+    return current
 
 
 SECRET_DIR = _user_config_dir()
@@ -145,7 +157,7 @@ class AuthConfig:
     """
 
     session_ttl_hours: int = 12
-    cookie_name: str = "nco_session"
+    cookie_name: str = "ncs_session"
 
 
 @dataclass(frozen=True)
@@ -282,7 +294,7 @@ def load_app_config(path: Path | None = None) -> AppConfig:
         except (TypeError, ValueError):
             session_ttl = 12
         session_ttl = min(max(session_ttl, 1), 720)
-        cookie_name = str(auth.get("cookie_name") or "nco_session").strip()
+        cookie_name = str(auth.get("cookie_name") or "ncs_session").strip()
         try:
             max_side = int(upload.get("max_side", 2400))
         except (TypeError, ValueError):
@@ -310,7 +322,7 @@ def load_app_config(path: Path | None = None) -> AppConfig:
             ),
             auth=AuthConfig(
                 session_ttl_hours=session_ttl,
-                cookie_name=cookie_name or "nco_session",
+                cookie_name=cookie_name or "ncs_session",
             ),
             upload=UploadConfig(
                 max_side=max_side,

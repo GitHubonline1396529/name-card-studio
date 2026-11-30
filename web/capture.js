@@ -3,7 +3,7 @@
 import { $, api, toast } from "./shared.js";
 import { refreshSummary } from "./taskbar.js";
 
-const QUALITY_KEY = "name-card-ocr.capture-quality";
+const QUALITY_KEY = "name-card-studio.capture-quality";
 const PRESETS = {
   hd: { maxSide: 3000, quality: 0.9 },
   standard: { maxSide: 2400, quality: 0.85 },

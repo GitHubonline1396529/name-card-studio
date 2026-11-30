@@ -13,7 +13,7 @@
 | `prompts.language` | `zh` | 提示词目录名，对应 `config/prompts/<language>/` |
 | `extraction.preferred_language` | `zh` | 字段语言偏好，同一字段有中英文写法时优先输出该语言；留空跟随 `prompts.language` |
 | `auth.session_ttl_hours` | `12` | 登录有效期 (小时)，范围 1 到 720；过期后需要重新登录 |
-| `auth.cookie_name` | `nco_session` | 浏览器保存 session 的 cookie 名称 |
+| `auth.cookie_name` | `ncs_session` | 浏览器保存 session 的 cookie 名称 |
 | `upload.max_side` | `2400` | 手机上传压缩后的最长边，`0` 表示不缩放 |
 | `upload.jpeg_quality` | `0.85` | 手机上传 JPEG 质量，范围 0.4 到 1.0 |
 
@@ -34,7 +34,7 @@ extraction:
 
 auth:
   session_ttl_hours: 12
-  cookie_name: nco_session
+  cookie_name: ncs_session
 
 upload:
   max_side: 2400
@@ -49,7 +49,7 @@ python main.py serve --lan
 
 每次启动默认关闭。旧配置里的 `mode: lan`、`host: 0.0.0.0` 或具体网卡地址都不会自动广播，统一按 `local` 处理；需要精确绑定某块网卡时用 `serve --host` 显式覆盖。
 
-`auth.session_ttl_hours` 在读取时会被限制在 1 到 720 之间，非法值回落到 12。`auth.cookie_name` 为空时回落到 `nco_session`。`upload.max_side` 会被限制在 0 到 6000，`upload.jpeg_quality` 会被限制在 0.4 到 1.0。保存后，`session_ttl_hours` 立即作用于新登录的会话；修改 `cookie_name` 会让当前浏览器立即失去会话，需要重新登录。`web.mode` 切换立即生效；`web.port` 需要重启服务；局域网广播由 `--lan` 决定，可在页面停止与恢复。
+`auth.session_ttl_hours` 在读取时会被限制在 1 到 720 之间，非法值回落到 12。`auth.cookie_name` 为空时回落到 `ncs_session`。`upload.max_side` 会被限制在 0 到 6000，`upload.jpeg_quality` 会被限制在 0.4 到 1.0。保存后，`session_ttl_hours` 立即作用于新登录的会话；修改 `cookie_name` 会让当前浏览器立即失去会话，需要重新登录。`web.mode` 切换立即生效；`web.port` 需要重启服务；局域网广播由 `--lan` 决定，可在页面停止与恢复。
 
 `extraction.preferred_language` 目前支持 `zh` 与 `en`。取值无法识别时会关闭字段语言校验，并在日志里提示一次。
 

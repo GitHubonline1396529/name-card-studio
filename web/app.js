@@ -35,7 +35,7 @@ const state = {
 
 const VIEWS = ["archive", "data", "models"];
 const MANAGER_ROLES = new Set(["su", "admin"]);
-const SIDEBAR_KEY = "name-card-ocr.sidebar-expanded";
+const SIDEBAR_KEY = "name-card-studio.sidebar-expanded";
 const MOBILE_LAYOUT = window.matchMedia("(max-width: 960px)");
 let activeView = "archive";
 

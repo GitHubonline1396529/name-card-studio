@@ -16,4 +16,4 @@ mkdocstrings[python]>=0.27
 
 # 可选：本地提交信息检查与 Git hook，不安装也能提交
 commitizen>=4
-pre-commit>=4
+pre-commit>=4.7.0

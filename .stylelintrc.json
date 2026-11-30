@@ -1,0 +1,17 @@
+{
+  "extends": ["stylelint-config-recommended"],
+  "ignoreFiles": ["web/icons/**"],
+  "rules": {
+    "color-no-invalid-hex": true,
+    "custom-property-pattern": null,
+    "declaration-block-no-duplicate-properties": [
+      true,
+      {
+        "ignore": ["consecutive-duplicates-with-different-values"]
+      }
+    ],
+    "no-descending-specificity": null,
+    "no-duplicate-selectors": true,
+    "selector-class-pattern": null
+  }
+}

@@ -217,5 +217,15 @@ models/
 # 样张可能含真实名片
 samples/
 
+# 本地主密钥与编辑器历史
+master.key
+master.key.*
+.history/
+*.orig
+*.rej
+*.swp
+*.swo
+*.bak
+
 # MkDocs 构建产物
 site/

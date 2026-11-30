@@ -1,5 +1,5 @@
 # 可选的本地检查。安装方式见 docs/development/git-workflow.md。
-# 未安装 hook 的贡献者依然可以提交，CI 才是托管后的准入条件。
+# 未安装 hook 的贡献者依然可以提交，CI 才是合并的准入条件。
 repos:
   - repo: https://github.com/commitizen-tools/commitizen
     rev: v4.19.3

@@ -12,7 +12,7 @@ ruff>=0.16,<0.17
 # 文档站
 mkdocs>=1.6
 mkdocs-material>=9.5
-mkdocstrings[python]>=0.27
+mkdocstrings[python]>=1.0.8
 
 # 可选：本地提交信息检查与 Git hook，不安装也能提交
 commitizen>=4

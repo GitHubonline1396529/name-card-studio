@@ -1,4 +1,4 @@
-/* 模型配置：Provider 列表、右侧编辑面板、模型选择与本地服务控制 */
+/* Model settings: provider list, editor, model picker and local server control. */
 
 import { $, api, esc, toast } from "./shared.js";
 
@@ -57,7 +57,9 @@ function checked(id) {
 
 function setValue(id, next) {
   const el = $(id);
-  if (el) el.value = next ?? "";
+  if (el) {
+    el.value = next ?? "";
+  }
 }
 
 function isLocalType(type) {
@@ -69,7 +71,9 @@ function currentProvider() {
 }
 
 function normalizePath(text) {
-  return String(text || "").replace(/\\/g, "/").toLowerCase();
+  return String(text || "")
+    .replace(/\\/g, "/")
+    .toLowerCase();
 }
 
 function fmtSize(bytes) {
@@ -102,17 +106,18 @@ function healthFor(provider) {
 }
 
 function keyBadge(provider) {
-  if (provider.type === "llama_cpp") return "";
+  if (provider.type === "llama_cpp") {
+    return "";
+  }
   const mode = provider.key_mode || "none";
   return `<span class="key-badge ${esc(mode)}">${esc(
-    KEY_LABELS[mode] || mode,
+    KEY_LABELS[mode] || mode
   )}</span>`;
 }
 
 function rowTemplate(provider) {
   const health = healthFor(provider);
-  const active =
-    state.formMode === "edit" && state.selectedId === provider.id;
+  const active = state.formMode === "edit" && state.selectedId === provider.id;
   const meta =
     provider.type === "llama_cpp"
       ? provider.model_path_display || "未配置模型文件"
@@ -123,10 +128,14 @@ function rowTemplate(provider) {
     }" data-select="${provider.id}">
       <div class="provider-row-priority">
         <b>${provider.order}</b>
-        ${state.readOnly ? "" : `<div class="provider-row-moves">
-          <button class="icon-btn mini" data-move="up" data-id="${provider.id}" title="上移" aria-label="上移">↑</button>
-          <button class="icon-btn mini" data-move="down" data-id="${provider.id}" title="下移" aria-label="下移">↓</button>
-        </div>`}
+        ${
+          state.readOnly
+            ? ""
+            : `<div class="provider-row-moves">
+          <button type="button" class="icon-btn mini" data-move="up" data-id="${provider.id}" title="上移" aria-label="上移">↑</button>
+          <button type="button" class="icon-btn mini" data-move="down" data-id="${provider.id}" title="下移" aria-label="下移">↓</button>
+        </div>`
+        }
       </div>
       <div class="provider-row-main">
         <div class="provider-row-top">
@@ -136,7 +145,7 @@ function rowTemplate(provider) {
         <div class="provider-row-meta">${esc(meta)}</div>
         <div class="provider-row-badges">
           <span class="type-badge">${esc(
-            TYPE_LABELS[provider.type] || provider.type,
+            TYPE_LABELS[provider.type] || provider.type
           )}</span>
           ${keyBadge(provider)}
           ${provider.enabled ? "" : '<span class="type-badge">已禁用</span>'}
@@ -155,7 +164,9 @@ function rowTemplate(provider) {
 function renderList() {
   const list = $("#provider-list");
   const counter = $("#provider-count");
-  if (counter) counter.textContent = `共 ${state.providers.length} 个`;
+  if (counter) {
+    counter.textContent = `共 ${state.providers.length} 个`;
+  }
   const scrollTop = list.scrollTop;
   if (!state.providers.length) {
     list.innerHTML = `
@@ -172,7 +183,9 @@ function renderList() {
 
 function renderBanner() {
   const banner = $("#model-banner");
-  if (!banner) return;
+  if (!banner) {
+    return;
+  }
   if (state.readOnly) {
     banner.classList.remove("hidden");
     banner.innerHTML = `
@@ -182,7 +195,9 @@ function renderBanner() {
     `;
     return;
   }
-  const plain = state.providers.filter((item) => item.key_mode === "plain").length;
+  const plain = state.providers.filter(
+    (item) => item.key_mode === "plain"
+  ).length;
   if (!plain) {
     banner.innerHTML = "";
     banner.classList.add("hidden");
@@ -212,16 +227,22 @@ function showError(message) {
 
 function clearError() {
   const box = $("#pf-error");
-  if (box) box.classList.add("hidden");
+  if (box) {
+    box.classList.add("hidden");
+  }
 }
 
 function pickerStatus(selector, text) {
   const el = $(selector);
-  if (el) el.textContent = text;
+  if (el) {
+    el.textContent = text;
+  }
 }
 
 function detailHead(provider, isNew) {
-  const health = provider ? healthFor(provider) : { kind: "unknown", label: "未保存" };
+  const health = provider
+    ? healthFor(provider)
+    : { kind: "unknown", label: "未保存" };
   const keyMode = provider?.key_mode || "none";
   const keyLabel = state.pendingKey ? "待保存" : KEY_LABELS[keyMode] || keyMode;
   const keyClass = state.pendingKey ? "plain" : keyMode;
@@ -231,13 +252,13 @@ function detailHead(provider, isNew) {
         <h2 id="provider-detail-title">${esc(isNew ? "新增 Provider" : provider.name)}</h2>
         <div class="provider-detail-badges">
           <span id="detail-type" class="type-badge">${esc(
-            TYPE_LABELS[state.formType] || state.formType,
+            TYPE_LABELS[state.formType] || state.formType
           )}</span>
           <span id="detail-key" class="key-badge ${esc(keyClass)}">${esc(
-            keyLabel,
+            keyLabel
           )}</span>
           <span id="detail-health" class="health-badge ${esc(health.kind)}">${esc(
-            health.label,
+            health.label
           )}</span>
         </div>
       </div>
@@ -260,13 +281,13 @@ function cloudSection(provider) {
         <label class="form-field form-wide">
           <span>Base URL</span>
           <input id="pf-base-url" value="${esc(
-            provider?.base_url || "",
+            provider?.base_url || ""
           )}" placeholder="https://api.deepseek.com/v1">
         </label>
         <label class="form-field form-wide">
           <span>模型</span>
           <input id="pf-model" value="${esc(
-            provider?.model || "",
+            provider?.model || ""
           )}" placeholder="deepseek-chat">
         </label>
       </div>
@@ -306,7 +327,7 @@ function advancedSection(provider) {
             <textarea id="pf-extra-body" rows="3" placeholder='例如 {"enable_thinking": false}'>${esc(
               provider && Object.keys(provider.extra_body || {}).length
                 ? JSON.stringify(provider.extra_body, null, 2)
-                : "",
+                : ""
             )}</textarea>
           </label>
         </div>
@@ -323,23 +344,23 @@ function localSection(provider) {
         <label class="form-field form-wide">
           <span>GGUF 模型路径</span>
           <input id="pf-model-path" value="${esc(
-            provider?.model_path || "",
+            provider?.model_path || ""
           )}" placeholder="models/xxx.gguf">
         </label>
         <label class="form-field form-wide">
           <span>llama-server 路径</span>
           <input id="pf-exe" value="${esc(
-            provider?.exe || "llama-server",
+            provider?.exe || "llama-server"
           )}" placeholder="llama-server">
         </label>
         <label class="form-field">
           <span>模型标识（可选）</span>
           <input id="pf-local-model" value="${esc(
-            provider?.model || "",
+            provider?.model || ""
           )}" placeholder="留空自动识别">
         </label>
         <label class="form-field"><span>Host</span><input id="pf-host" value="${esc(
-          provider?.host || "127.0.0.1",
+          provider?.host || "127.0.0.1"
         )}"></label>
         <label class="form-field"><span>端口</span><input id="pf-port" type="number" min="1" max="65535" value="${
           provider?.port ?? 18080
@@ -363,7 +384,7 @@ function localSection(provider) {
           (provider?.stop_on_exit ?? true) ? "checked" : ""
         }><span>退出时停止</span></label>
         <label class="form-field form-wide"><span>额外参数</span><input id="pf-extra-args" value="${esc(
-          (provider?.extra_args || []).join(" "),
+          (provider?.extra_args || []).join(" ")
         )}" placeholder="用空格分隔"></label>
       </div>
       <div class="model-picker">
@@ -399,7 +420,7 @@ function formBody(provider, isNew) {
           <label class="form-field">
             <span>名称</span>
             <input id="pf-name" maxlength="80" value="${esc(
-              provider?.name || "",
+              provider?.name || ""
             )}" placeholder="例如 DeepSeek" required>
           </label>
           ${
@@ -453,7 +474,9 @@ function renderDetail(provider, { isNew = false } = {}) {
   state.localServed = [];
   const pane = $("#provider-detail");
   pane.innerHTML = `${detailHead(provider, isNew)}${formBody(provider, isNew)}`;
-  if (isNew) setValue("#pf-type", state.formType);
+  if (isNew) {
+    setValue("#pf-type", state.formType);
+  }
   toggleSections();
   renderModelOptions();
   renderLocalOptions();
@@ -496,7 +519,9 @@ function toggleSections() {
 
 function updateDetailKeyBadge(provider) {
   const el = $("#detail-key");
-  if (!el) return;
+  if (!el) {
+    return;
+  }
   const pending = Boolean(state.pendingKey);
   const mode = provider?.key_mode || "none";
   el.className = `key-badge ${pending ? "plain" : mode}`;
@@ -507,7 +532,9 @@ function updateDetailKeyBadge(provider) {
 function renderKeyRow(provider) {
   updateDetailKeyBadge(provider);
   const box = $("#key-status");
-  if (!box) return;
+  if (!box) {
+    return;
+  }
   const mode = provider?.key_mode || "none";
   const pending = Boolean(state.pendingKey);
   const label = pending ? "待保存" : KEY_LABELS[mode] || mode;
@@ -523,12 +550,12 @@ function renderKeyRow(provider) {
   if (!state.readOnly) {
     if (mode !== "none" || pending) {
       buttons.push(
-        '<button type="button" class="btn mini ghost" data-action="clear-key">清除</button>',
+        '<button type="button" class="btn mini ghost" data-action="clear-key">清除</button>'
       );
     }
     if (mode === "plain" && state.encryption.available) {
       buttons.push(
-        '<button type="button" class="btn mini ghost" data-action="encrypt-key">加密现有密钥</button>',
+        '<button type="button" class="btn mini ghost" data-action="encrypt-key">加密现有密钥</button>'
       );
     }
   }
@@ -545,23 +572,29 @@ function renderKeyRow(provider) {
 
 function renderModelOptions() {
   const box = $("#model-options");
-  if (!box) return;
+  if (!box) {
+    return;
+  }
   const current = value("#pf-model");
   const models = [...state.modelOptions];
-  if (current && !models.includes(current)) models.unshift(current);
+  if (current && !models.includes(current)) {
+    models.unshift(current);
+  }
   box.innerHTML = models
     .map(
       (model) => `
       <button type="button" class="model-chip ${
         model === current ? "active" : ""
-      }" data-model="${esc(model)}" title="${esc(model)}">${esc(model)}</button>`,
+      }" data-model="${esc(model)}" title="${esc(model)}">${esc(model)}</button>`
     )
     .join("");
 }
 
 function renderLocalOptions() {
   const box = $("#local-model-options");
-  if (!box) return;
+  if (!box) {
+    return;
+  }
   const current = normalizePath(value("#pf-model-path"));
   box.innerHTML = state.localOptions
     .map((item) => {
@@ -580,29 +613,35 @@ function renderLocalOptions() {
 
 function renderLocalServed() {
   const box = $("#local-served-options");
-  if (!box) return;
+  if (!box) {
+    return;
+  }
   box.innerHTML = state.localServed
     .map(
       (model) => `
       <button type="button" class="model-chip" data-served-model="${esc(
-        model,
-      )}" title="使用运行中服务加载的模型">${esc(model)}</button>`,
+        model
+      )}" title="使用运行中服务加载的模型">${esc(model)}</button>`
     )
     .join("");
 }
 
 function renderLocalHint() {
   const el = $("#local-hint");
-  if (!el) return;
+  if (!el) {
+    return;
+  }
   const server = state.catalog.llama_server || {};
   const found = server.found ? "已检测到" : "未检测到";
   const dir = state.catalog.model_dir || "models";
-  el.textContent = `llama-server：${found}　模型目录：${dir}/`;
+  el.textContent = `llama-server：${found} 模型目录：${dir}/`;
 }
 
 function updateLocalStatus() {
   const badge = $("#local-state-badge");
-  if (!badge) return;
+  if (!badge) {
+    return;
+  }
   const buttons = {
     start: document.querySelector('[data-action="local-start"]'),
     stop: document.querySelector('[data-action="local-stop"]'),
@@ -626,10 +665,18 @@ function updateLocalStatus() {
   const detail = $("#local-state-detail");
   if (detail) {
     const parts = [];
-    if (local.pid) parts.push(`PID ${local.pid}`);
-    if (local.uptime) parts.push(`已运行 ${local.uptime}s`);
-    if (local.port) parts.push(`端口 ${local.port}`);
-    if (local.error) parts.push(local.error);
+    if (local.pid) {
+      parts.push(`PID ${local.pid}`);
+    }
+    if (local.uptime) {
+      parts.push(`已运行 ${local.uptime}s`);
+    }
+    if (local.port) {
+      parts.push(`端口 ${local.port}`);
+    }
+    if (local.error) {
+      parts.push(local.error);
+    }
     detail.textContent = parts.join(" · ");
   }
   const running = ["running", "external", "starting"].includes(localState);
@@ -641,22 +688,30 @@ function updateLocalStatus() {
 }
 
 function setDisabled(el, disabled) {
-  if (!el) return;
+  if (!el) {
+    return;
+  }
   el.disabled = Boolean(disabled);
   el.classList.toggle("disabled", Boolean(disabled));
 }
 
 function lockForm() {
-  if (!state.readOnly) return;
+  if (!state.readOnly) {
+    return;
+  }
   const pane = $("#provider-detail");
-  if (!pane) return;
+  if (!pane) {
+    return;
+  }
   pane
     .querySelectorAll("input, select, textarea, button")
     .forEach((el) => setDisabled(el, true));
 }
 
 function captureForm() {
-  if (state.formMode === "empty" || !$("#provider-form")) return null;
+  if (state.formMode === "empty" || !$("#provider-form")) {
+    return null;
+  }
   const type = state.formType;
   const data = {
     name: value("#pf-name"),
@@ -668,7 +723,9 @@ function captureForm() {
     json_schema: checked("#pf-json-schema"),
     extra_body: extraBody(),
   };
-  if ($("#pf-enabled")) data.enabled = checked("#pf-enabled");
+  if ($("#pf-enabled")) {
+    data.enabled = checked("#pf-enabled");
+  }
   if (isLocalType(type)) {
     Object.assign(data, {
       exe: value("#pf-exe") || "llama-server",
@@ -694,7 +751,9 @@ function captureForm() {
 }
 
 function isDirty() {
-  if (state.formMode === "empty" || !state.snapshot) return false;
+  if (state.formMode === "empty" || !state.snapshot) {
+    return false;
+  }
   try {
     return JSON.stringify(captureForm()) !== state.snapshot;
   } catch (_) {
@@ -704,32 +763,48 @@ function isDirty() {
 }
 
 function confirmDiscard() {
-  if (!isDirty()) return true;
+  if (!isDirty()) {
+    return true;
+  }
   return confirm("当前修改尚未保存，继续操作会丢失这些修改。");
 }
 
 function extraBody() {
   const raw = value("#pf-extra-body");
-  if (!raw) return {};
+  if (!raw) {
+    return {};
+  }
   try {
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch (err) {
-    throw new Error(`extra_body 不是有效 JSON：${err.message}`);
+    throw new Error(`extra_body 不是有效 JSON：${err.message}`, {
+      cause: err,
+    });
   }
 }
 
 async function openProvider(id) {
-  if (id === state.selectedId && state.formMode === "edit") return;
-  if (!confirmDiscard()) return;
+  if (id === state.selectedId && state.formMode === "edit") {
+    return;
+  }
+  if (!confirmDiscard()) {
+    return;
+  }
   const provider = state.providers.find((item) => item.id === id);
-  if (!provider) return;
+  if (!provider) {
+    return;
+  }
   renderDetail(provider);
 }
 
 function openNewProvider() {
-  if (state.readOnly) return;
-  if (!confirmDiscard()) return;
+  if (state.readOnly) {
+    return;
+  }
+  if (!confirmDiscard()) {
+    return;
+  }
   state.formMode = "new";
   state.selectedId = null;
   state.formType = "openai";
@@ -760,7 +835,9 @@ function renderNewDetail() {
 
 async function saveProvider(event) {
   event.preventDefault();
-  if (state.readOnly) return;
+  if (state.readOnly) {
+    return;
+  }
   clearError();
   let payload;
   try {
@@ -769,14 +846,18 @@ async function saveProvider(event) {
     showError(err.message);
     return;
   }
-  if (!payload) return;
+  if (!payload) {
+    return;
+  }
   delete payload._pendingKey;
   if (!payload.name) {
     showError("名称不能为空");
     return;
   }
   const id = value("#pf-id");
-  if (state.formMode === "new" && id) payload.id = id;
+  if (state.formMode === "new" && id) {
+    payload.id = id;
+  }
   if (state.pendingKey) {
     payload.key_action = "set";
     payload.api_key = state.pendingKey;
@@ -790,7 +871,7 @@ async function saveProvider(event) {
         method: editing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      },
+      }
     );
     state.pendingKey = "";
     state.selectedId = data.provider.id;
@@ -803,11 +884,15 @@ async function saveProvider(event) {
 }
 
 async function moveProvider(id, direction) {
-  if (state.readOnly) return;
+  if (state.readOnly) {
+    return;
+  }
   const ids = state.providers.map((item) => item.id);
   const index = ids.indexOf(id);
   const next = direction === "up" ? index - 1 : index + 1;
-  if (index < 0 || next < 0 || next >= ids.length) return;
+  if (index < 0 || next < 0 || next >= ids.length) {
+    return;
+  }
   [ids[index], ids[next]] = [ids[next], ids[index]];
   try {
     await api("/api/providers/order", {
@@ -835,10 +920,16 @@ async function toggleProvider(id, enabled) {
 }
 
 async function deleteProvider() {
-  if (!state.selectedId) return;
+  if (!state.selectedId) {
+    return;
+  }
   const provider = currentProvider();
-  if (!provider) return;
-  if (!confirm(`删除 Provider「${provider.name}」？`)) return;
+  if (!provider) {
+    return;
+  }
+  if (!confirm(`删除 Provider「${provider.name}」？`)) {
+    return;
+  }
   try {
     await api(`/api/providers/${provider.id}`, { method: "DELETE" });
     showEmptyDetail();
@@ -862,7 +953,7 @@ async function testProvider() {
       result.ok
         ? `可用（${result.latency_ms || 0} ms）`
         : `不可用：${result.detail || ""}`,
-      result.ok ? "ok" : "err",
+      result.ok ? "ok" : "err"
     );
     await refreshModelsView();
   } catch (err) {
@@ -871,13 +962,16 @@ async function testProvider() {
 }
 
 async function encryptProvider() {
-  if (!state.selectedId) return;
-  if (!confirm("加密后 WebUI 将不再显示明文密钥，确定？")) return;
+  if (!state.selectedId) {
+    return;
+  }
+  if (!confirm("加密后 WebUI 将不再显示明文密钥，确定？")) {
+    return;
+  }
   try {
-    const data = await api(
-      `/api/providers/${state.selectedId}/encrypt-key`,
-      { method: "POST" },
-    );
+    const data = await api(`/api/providers/${state.selectedId}/encrypt-key`, {
+      method: "POST",
+    });
     renderKeyRow(data.provider);
     await refreshModelsView();
     toast("已加密", "ok");
@@ -899,7 +993,9 @@ async function fetchModels() {
       base_url: baseUrl,
       provider_id: state.selectedId || undefined,
     };
-    if (state.pendingKey) body.api_key = state.pendingKey;
+    if (state.pendingKey) {
+      body.api_key = state.pendingKey;
+    }
     const data = await api("/api/providers/models/preview", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -911,9 +1007,11 @@ async function fetchModels() {
       "#model-picker-status",
       state.modelOptions.length
         ? `共 ${state.modelOptions.length} 个模型`
-        : "没有获取到模型",
+        : "没有获取到模型"
     );
-    if (!state.modelOptions.length) toast("没有获取到模型列表", "err");
+    if (!state.modelOptions.length) {
+      toast("没有获取到模型列表", "err");
+    }
   } catch (err) {
     pickerStatus("#model-picker-status", "获取失败");
     showError(err.message);
@@ -931,7 +1029,7 @@ async function scanModels() {
       "#local-picker-status",
       state.localOptions.length
         ? `共 ${state.localOptions.length} 个 GGUF`
-        : "models/ 下没有 GGUF",
+        : "models/ 下没有 GGUF"
     );
   } catch (err) {
     pickerStatus("#local-picker-status", "扫描失败");
@@ -962,7 +1060,7 @@ async function loadServedModels() {
       "#local-picker-status",
       state.localServed.length
         ? `运行中服务有 ${state.localServed.length} 个模型`
-        : "运行中服务没有返回模型",
+        : "运行中服务没有返回模型"
     );
   } catch (err) {
     pickerStatus("#local-picker-status", "读取失败");
@@ -977,11 +1075,11 @@ async function localAction(action) {
   }
   if (action === "logs") {
     try {
-      const data = await api(
-        `/api/providers/${state.selectedId}/local/logs`,
-      );
+      const data = await api(`/api/providers/${state.selectedId}/local/logs`);
       const pre = $("#local-log");
-      if (!pre) return;
+      if (!pre) {
+        return;
+      }
       pre.textContent = data.log || "（没有日志）";
       pre.classList.remove("hidden");
     } catch (err) {
@@ -1051,10 +1149,7 @@ async function submitKey(event) {
     closeKeyDialog();
     renderKeyRow(data.provider);
     await refreshModelsView();
-    toast(
-      data.encrypted ? "API Key 已加密保存" : "API Key 已以明文保存",
-      "ok",
-    );
+    toast(data.encrypted ? "API Key 已加密保存" : "API Key 已以明文保存", "ok");
   } catch (err) {
     error.textContent = err.message;
     error.classList.remove("hidden");
@@ -1068,7 +1163,9 @@ async function clearKey() {
     toast("已清除待保存的 API Key", "ok");
     return;
   }
-  if (!confirm("清除这个 Provider 的 API Key？")) return;
+  if (!confirm("清除这个 Provider 的 API Key？")) {
+    return;
+  }
   try {
     const data = await api(`/api/providers/${state.selectedId}/key`, {
       method: "DELETE",
@@ -1088,14 +1185,22 @@ function bindList() {
       moveProvider(move.dataset.id, move.dataset.move);
       return;
     }
-    if (event.target.closest(".switch")) return;
+    if (event.target.closest(".switch")) {
+      return;
+    }
     const row = event.target.closest("[data-select]");
-    if (row) openProvider(row.dataset.select);
+    if (row) {
+      openProvider(row.dataset.select);
+    }
   });
   $("#provider-list").addEventListener("change", (event) => {
-    if (state.readOnly) return;
+    if (state.readOnly) {
+      return;
+    }
     const toggle = event.target.closest("[data-toggle]");
-    if (toggle) toggleProvider(toggle.dataset.toggle, toggle.checked);
+    if (toggle) {
+      toggleProvider(toggle.dataset.toggle, toggle.checked);
+    }
   });
 }
 
@@ -1103,27 +1208,36 @@ function bindDetail() {
   const pane = $("#provider-detail");
 
   pane.addEventListener("submit", (event) => {
-    if (event.target?.id === "provider-form") saveProvider(event);
+    if (event.target?.id === "provider-form") {
+      saveProvider(event);
+    }
   });
 
   pane.addEventListener("input", (event) => {
     const target = event.target;
     if (target.id === "pf-name") {
       const title = $("#provider-detail-title");
-      if (title) title.textContent = target.value || "新增 Provider";
+      if (title) {
+        title.textContent = target.value || "新增 Provider";
+      }
     }
-    if (target.id === "pf-model") renderModelOptions();
-    if (target.id === "pf-model-path") renderLocalOptions();
+    if (target.id === "pf-model") {
+      renderModelOptions();
+    }
+    if (target.id === "pf-model-path") {
+      renderLocalOptions();
+    }
   });
 
   pane.addEventListener("change", (event) => {
     if (event.target.id === "pf-type") {
       state.formType = event.target.value;
-      if (isLocalType(state.formType)) state.pendingKey = "";
+      if (isLocalType(state.formType)) {
+        state.pendingKey = "";
+      }
       const typeBadge = $("#detail-type");
       if (typeBadge) {
-        typeBadge.textContent =
-          TYPE_LABELS[state.formType] || state.formType;
+        typeBadge.textContent = TYPE_LABELS[state.formType] || state.formType;
       }
       toggleSections();
       renderKeyRow(currentProvider());
@@ -1156,26 +1270,45 @@ function bindDetail() {
       return;
     }
     const action = event.target.closest("[data-action]")?.dataset.action;
-    if (!action) return;
-    if (action === "test") testProvider();
-    else if (action === "delete") deleteProvider();
-    else if (action === "cancel") {
+    if (!action) {
+      return;
+    }
+    if (action === "test") {
+      testProvider();
+    } else if (action === "delete") {
+      deleteProvider();
+    } else if (action === "cancel") {
       if (state.formMode === "new") {
-        if (confirmDiscard()) renderNewDetail();
+        if (confirmDiscard()) {
+          renderNewDetail();
+        }
       } else if (confirmDiscard()) {
         const provider = currentProvider();
-        if (provider) renderDetail(provider);
+        if (provider) {
+          renderDetail(provider);
+        }
       }
-    } else if (action === "set-key") openKeyDialog();
-    else if (action === "clear-key") clearKey();
-    else if (action === "encrypt-key") encryptProvider();
-    else if (action === "fetch-models") fetchModels();
-    else if (action === "scan-models") scanModels();
-    else if (action === "served-models") loadServedModels();
-    else if (action === "local-start") localAction("start");
-    else if (action === "local-stop") localAction("stop");
-    else if (action === "local-restart") localAction("restart");
-    else if (action === "local-logs") localAction("logs");
+    } else if (action === "set-key") {
+      openKeyDialog();
+    } else if (action === "clear-key") {
+      clearKey();
+    } else if (action === "encrypt-key") {
+      encryptProvider();
+    } else if (action === "fetch-models") {
+      fetchModels();
+    } else if (action === "scan-models") {
+      scanModels();
+    } else if (action === "served-models") {
+      loadServedModels();
+    } else if (action === "local-start") {
+      localAction("start");
+    } else if (action === "local-stop") {
+      localAction("stop");
+    } else if (action === "local-restart") {
+      localAction("restart");
+    } else if (action === "local-logs") {
+      localAction("logs");
+    }
   });
 }
 
@@ -1183,7 +1316,9 @@ function bindKeyDialog() {
   $("#key-dialog-close").addEventListener("click", closeKeyDialog);
   $("#key-cancel").addEventListener("click", closeKeyDialog);
   $("#key-dialog").addEventListener("click", (event) => {
-    if (event.target.id === "key-dialog") closeKeyDialog();
+    if (event.target.id === "key-dialog") {
+      closeKeyDialog();
+    }
   });
   $("#key-form").addEventListener("submit", submitKey);
   $("#key-reveal").addEventListener("click", () => {
@@ -1202,10 +1337,17 @@ async function loadProviders() {
   state.providers = data.providers || [];
   state.encryption = data.encryption || state.encryption;
   state.presets = data.presets || [];
-  if (catalog) state.catalog = catalog;
+  if (catalog) {
+    state.catalog = catalog;
+  }
   return data;
 }
 
+/**
+ * Reload providers and repaint the list, banner and active editor.
+ *
+ * @returns {Promise<void>} Resolves after the view is rendered.
+ */
 export async function refreshModelsView() {
   try {
     const data = await loadProviders();
@@ -1217,7 +1359,9 @@ export async function refreshModelsView() {
         showEmptyDetail();
       } else {
         const title = $("#provider-detail-title");
-        if (title && !isDirty()) title.textContent = provider.name;
+        if (title && !isDirty()) {
+          title.textContent = provider.name;
+        }
         const health = healthFor(provider);
         const badge = $("#detail-health");
         if (badge) {
@@ -1236,23 +1380,32 @@ export async function refreshModelsView() {
     const list = $("#provider-list");
     if (list) {
       list.innerHTML = `<div class="notice err">加载失败：${esc(
-        err.message,
+        err.message
       )}</div>`;
     }
   }
 }
 
+/**
+ * Refresh the provider selector used by OCR and batch actions.
+ *
+ * @param {object} [data] - Provider payload to avoid an extra request.
+ * @returns {Promise<void>} Resolves after the selector is updated.
+ */
 export async function refreshProviderSelect(data) {
   const select = $("#provider-select");
-  if (!select) return;
+  if (!select) {
+    return;
+  }
   const previous = select.value || "auto";
   try {
-    const providers = data?.providers || (await api("/api/providers")).providers;
+    const providers =
+      data?.providers || (await api("/api/providers")).providers;
     const options = ['<option value="auto">自动（按优先级）</option>'];
     for (const provider of providers || []) {
       const suffix = provider.enabled ? "" : "（已禁用）";
       options.push(
-        `<option value="${esc(provider.id)}">${esc(provider.name)}${suffix}</option>`,
+        `<option value="${esc(provider.id)}">${esc(provider.name)}${suffix}</option>`
       );
     }
     select.innerHTML = options.join("");
@@ -1267,21 +1420,35 @@ export async function refreshProviderSelect(data) {
 function maybeFastPoll() {
   const servers = state.catalog.servers || {};
   const starting = Object.values(servers).some(
-    (item) => item?.state === "starting",
+    (item) => item?.state === "starting"
   );
-  if (!starting || state.fastTimer) return;
+  if (!starting || state.fastTimer) {
+    return;
+  }
   state.fastTimer = setTimeout(async () => {
     state.fastTimer = null;
     const view = $("#view-models");
-    if (view && !view.classList.contains("hidden")) await refreshModelsView();
+    if (view && !view.classList.contains("hidden")) {
+      await refreshModelsView();
+    }
   }, 2000);
 }
 
-export function initModelsView({ isAdmin = true } = {}) {
+/**
+ * Bind the model settings view once and apply the current role.
+ *
+ * @param {object} [options] - View options.
+ * @param {boolean} [options.isAdmin] - Whether the user may edit providers.
+ * @returns {void}
+ */
+export function initModelsView(options = {}) {
+  const { isAdmin = true } = options;
   state.readOnly = !isAdmin;
   $("#btn-provider-new").classList.toggle("hidden", state.readOnly);
   $("#btn-provider-probe").classList.toggle("hidden", state.readOnly);
-  if (state.bound) return;
+  if (state.bound) {
+    return;
+  }
   state.bound = true;
   bindList();
   bindDetail();

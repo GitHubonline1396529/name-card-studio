@@ -1,4 +1,4 @@
-/* 手机拍照上传：系统相机、浏览器内压缩、立即上传、最后统一识别 */
+/* Mobile capture: system camera, browser-side compression and immediate upload. */
 
 import { $, api, toast } from "./shared.js";
 import { refreshSummary } from "./taskbar.js";
@@ -76,7 +76,8 @@ async function compress(file) {
   const { maxSide, quality } = preset();
   const width = bitmap.width || bitmap.naturalWidth;
   const height = bitmap.height || bitmap.naturalHeight;
-  const scale = maxSide > 0 ? Math.min(1, maxSide / Math.max(width, height)) : 1;
+  const scale =
+    maxSide > 0 ? Math.min(1, maxSide / Math.max(width, height)) : 1;
   const targetW = Math.max(1, Math.round(width * scale));
   const targetH = Math.max(1, Math.round(height * scale));
   const canvas = document.createElement("canvas");
@@ -86,12 +87,14 @@ async function compress(file) {
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, targetW, targetH);
   context.drawImage(bitmap, 0, 0, targetW, targetH);
-  if (bitmap.close) bitmap.close();
+  if (bitmap.close) {
+    bitmap.close();
+  }
   const blob = await new Promise((resolve, reject) => {
     canvas.toBlob(
       (value) => (value ? resolve(value) : reject(new Error("图片压缩失败"))),
       "image/jpeg",
-      quality,
+      quality
     );
   });
   return new File([blob], `capture-${Date.now()}.jpg`, { type: "image/jpeg" });
@@ -105,8 +108,11 @@ async function uploadFront(file) {
   state.cardId = data.card?.id || "";
   state.front = true;
   state.back = false;
-  document.querySelector('.capture-slot[data-slot="back"]').textContent = "背面未拍摄";
-  document.querySelector('.capture-slot[data-slot="back"]').classList.remove("done");
+  document.querySelector('.capture-slot[data-slot="back"]').textContent =
+    "背面未拍摄";
+  document
+    .querySelector('.capture-slot[data-slot="back"]')
+    .classList.remove("done");
   markSlot("front");
   setStatus("正面已上传，可以补拍背面，或直接点「完成」。", "ok");
 }
@@ -127,7 +133,9 @@ async function uploadBack(file) {
 async function handleFile(input, uploader) {
   const file = input.files?.[0];
   input.value = "";
-  if (!file) return;
+  if (!file) {
+    return;
+  }
   state.busy = true;
   updateButtons();
   setStatus("正在压缩并上传…");
@@ -140,12 +148,16 @@ async function handleFile(input, uploader) {
     state.busy = false;
     updateButtons();
     refreshSummary();
-    if (state.onChanged) state.onChanged();
+    if (state.onChanged) {
+      state.onChanged();
+    }
   }
 }
 
 function finish() {
-  if (!state.cardId) return;
+  if (!state.cardId) {
+    return;
+  }
   toast("已上传，稍后点右上角「批量识别」统一识别", "ok");
   close();
 }
@@ -156,7 +168,8 @@ function open() {
   state.back = false;
   state.busy = false;
   document.querySelectorAll(".capture-slot").forEach((slot) => {
-    slot.textContent = slot.dataset.slot === "front" ? "正面未拍摄" : "背面未拍摄";
+    slot.textContent =
+      slot.dataset.slot === "front" ? "正面未拍摄" : "背面未拍摄";
     slot.classList.remove("done");
   });
   $("#capture-status").classList.add("hidden");
@@ -172,26 +185,48 @@ function close() {
   dialog.setAttribute("aria-hidden", "true");
 }
 
-export function initCapture({ onChanged } = {}) {
-  if (state.bound) return;
+/**
+ * Bind the capture dialog once and restore the saved quality preset.
+ *
+ * @param {object} [options] - Capture options.
+ * @param {Function} [options.onChanged] - Called after a capture adds cards.
+ * @returns {void}
+ */
+export function initCapture(options = {}) {
+  const { onChanged } = options;
+  if (state.bound) {
+    return;
+  }
   state.bound = true;
   state.onChanged = onChanged || null;
   try {
     const saved = localStorage.getItem(QUALITY_KEY);
-    if (saved && PRESETS[saved]) $("#capture-quality").value = saved;
-  } catch (_) { /* ignore */ }
+    if (saved && PRESETS[saved]) {
+      $("#capture-quality").value = saved;
+    }
+  } catch (_) {
+    /* ignore */
+  }
   $("#capture-quality").addEventListener("change", () => {
     try {
       localStorage.setItem(QUALITY_KEY, $("#capture-quality").value);
-    } catch (_) { /* ignore */ }
+    } catch (_) {
+      /* ignore */
+    }
   });
   $("#btn-capture").addEventListener("click", open);
   $("#capture-close").addEventListener("click", close);
   $("#capture-dialog").addEventListener("click", (event) => {
-    if (event.target.id === "capture-dialog") close();
+    if (event.target.id === "capture-dialog") {
+      close();
+    }
   });
-  $("#btn-capture-front").addEventListener("click", () => $("#capture-front-input").click());
-  $("#btn-capture-back").addEventListener("click", () => $("#capture-back-input").click());
+  $("#btn-capture-front").addEventListener("click", () =>
+    $("#capture-front-input").click()
+  );
+  $("#btn-capture-back").addEventListener("click", () =>
+    $("#capture-back-input").click()
+  );
   $("#btn-capture-done").addEventListener("click", finish);
   $("#capture-front-input").addEventListener("change", (event) => {
     handleFile(event.target, uploadFront);

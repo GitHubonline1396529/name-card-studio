@@ -1,4 +1,4 @@
-/* 数据视图：左侧列表浏览，右侧详情与实时二维码 */
+/* Data view: list browsing, detail panel and live QR codes. */
 
 import { $, api, esc, onMediaChange, toast } from "./shared.js";
 import { watchJob } from "./jobs.js";
@@ -33,14 +33,18 @@ const RELATIONSHIP_FALLBACK = {
 };
 
 const WECHAT_CONTACT_TAGS = {
-  "已加": { className: "added", label: "已加微信" },
-  "待通过": { className: "pending", label: "待通过" },
-  "已拒绝": { className: "rejected", label: "已拒绝" },
-  "未加": { className: "not-added", label: "未加微信" },
+  已加: { className: "added", label: "已加微信" },
+  待通过: { className: "pending", label: "待通过" },
+  已拒绝: { className: "rejected", label: "已拒绝" },
+  未加: { className: "not-added", label: "未加微信" },
 };
 
 const STATUS_FILTERS = [
-  { id: "unrecognized", label: "未识别", statuses: ["collecting", "ocr_pending", "ocr_done", "stale"] },
+  {
+    id: "unrecognized",
+    label: "未识别",
+    statuses: ["collecting", "ocr_pending", "ocr_done", "stale"],
+  },
   { id: "running", label: "识别中", statuses: ["ocr_running", "processing"] },
   { id: "done", label: "已完成", statuses: ["done"] },
   { id: "failed", label: "失败", statuses: ["failed", "ocr_failed"] },
@@ -104,28 +108,47 @@ function isMobileData() {
 function setDetailOpen(open, { restoreList = true, focus = true } = {}) {
   const view = $("#view-data");
   const wasOpen = view.classList.contains("detail-open");
-  if (open === wasOpen) return;
+  if (open === wasOpen) {
+    return;
+  }
   if (open) {
     state.listScrollTop = window.scrollY;
     view.classList.add("detail-open");
     $("#data-detail").scrollTop = 0;
     window.scrollTo(0, 0);
-    if (focus) $("#data-back").focus({ preventScroll: true });
+    if (focus) {
+      $("#data-back").focus({ preventScroll: true });
+    }
     return;
   }
   view.classList.remove("detail-open");
-  if (!restoreList) return;
+  if (!restoreList) {
+    return;
+  }
   const item = state.selectedId
     ? $(`#data-list [data-card-id="${state.selectedId}"]`)
     : null;
   if (item) {
     item.scrollIntoView({ block: "center" });
-    if (focus) item.focus({ preventScroll: true });
+    if (focus) {
+      item.focus({ preventScroll: true });
+    }
     return;
   }
   window.scrollTo(0, state.listScrollTop);
 }
 
+/**
+ * Bind the data view once and apply server-provided filter options.
+ *
+ * @param {object} [options] - View options.
+ * @param {(id: string) => void} [options.onOpenArchive] - Open a card in the
+ * archive view.
+ * @param {object} [options.relationshipOptions] - WeChat and nature options.
+ * @param {string[]} [options.wechatMarkOptions] - Legacy WeChat option list.
+ * @param {string[]} [options.natureOptions] - Legacy nature option list.
+ * @returns {void}
+ */
 export function initDataView(options = {}) {
   state.onOpenArchive = options.onOpenArchive || null;
   if (Array.isArray(options.relationshipOptions?.wechat_contact)) {
@@ -146,7 +169,9 @@ export function initDataView(options = {}) {
   });
   $("#data-list").addEventListener("click", (event) => {
     const item = event.target.closest("[data-card-id]");
-    if (item) openEntry(item.dataset.cardId);
+    if (item) {
+      openEntry(item.dataset.cardId);
+    }
   });
   $("#data-detail").addEventListener("click", async (event) => {
     const remove = event.target.closest("[data-delete-card]");
@@ -154,12 +179,14 @@ export function initDataView(options = {}) {
       await deleteCard(remove.dataset.deleteCard);
       return;
     }
-    const relationship = event.target.closest("[data-rel-field][data-rel-value]");
+    const relationship = event.target.closest(
+      "[data-rel-field][data-rel-value]"
+    );
     if (relationship) {
       await saveRelationship(
         relationship.dataset.relCard,
         relationship.dataset.relField,
-        relationship.dataset.relValue,
+        relationship.dataset.relValue
       );
       return;
     }
@@ -192,13 +219,15 @@ export function initDataView(options = {}) {
       return;
     }
     const option = event.target.closest(
-      "[data-filter-group][data-filter-value]",
+      "[data-filter-group][data-filter-value]"
     );
     if (option) {
       toggleFilter(option.dataset.filterGroup, option.dataset.filterValue);
       return;
     }
-    if (event.target.closest("[data-filter-clear]")) clearFilters();
+    if (event.target.closest("[data-filter-clear]")) {
+      clearFilters();
+    }
     event.stopPropagation();
   });
   document.addEventListener("click", (event) => {
@@ -210,9 +239,13 @@ export function initDataView(options = {}) {
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape") {
+      return;
+    }
     closeFilterPanel();
-    if (isMobileData()) setDetailOpen(false);
+    if (isMobileData()) {
+      setDetailOpen(false);
+    }
   });
 
   $("#data-back").addEventListener("click", () => setDetailOpen(false));
@@ -248,22 +281,39 @@ async function exportExcel() {
   }
 }
 
+/**
+ * Return the mobile data view to the list panel.
+ *
+ * @returns {void}
+ */
 export function resetDataView() {
   setDetailOpen(false, { restoreList: false, focus: false });
 }
 
-export async function refreshDataView({ refreshDetail = false } = {}) {
+/**
+ * Reload the card list and keep the current selection when possible.
+ *
+ * @param {object} [options] - Refresh options.
+ * @param {boolean} [options.refreshDetail] - Reload the selected detail card.
+ * @returns {Promise<void>} Resolves after the list is rendered.
+ */
+export async function refreshDataView(options = {}) {
+  const { refreshDetail = false } = options;
   try {
     const data = await api("/api/cards");
     state.cards = data.cards || [];
-    if (state.selectedId && !state.cards.some((c) => c.id === state.selectedId)) {
+    if (
+      state.selectedId &&
+      !state.cards.some((c) => c.id === state.selectedId)
+    ) {
       state.selectedId = null;
       state.detailCard = null;
     }
     renderList();
     await ensureSelection({ refreshDetail });
   } catch (err) {
-    $("#data-list").innerHTML = `<div class="notice err">加载失败：${esc(err.message)}</div>`;
+    $("#data-list").innerHTML =
+      `<div class="notice err">加载失败：${esc(err.message)}</div>`;
   }
 }
 
@@ -275,8 +325,12 @@ function applyFilters() {
 function filteredCards() {
   const q = state.query.trim().toLowerCase();
   return state.cards.filter((card) => {
-    if (!matchesFilters(card)) return false;
-    if (!q) return true;
+    if (!matchesFilters(card)) {
+      return false;
+    }
+    if (!q) {
+      return true;
+    }
     const hay = [
       card.id,
       card.label,
@@ -292,11 +346,21 @@ function filteredCards() {
         entry.mobile,
         entry.wechat,
       ]),
-    ].join(" ").toLowerCase();
+    ]
+      .join(" ")
+      .toLowerCase();
     return hay.includes(q);
   });
 }
 
+/**
+ * Check whether a card matches a WeChat status in the selected scope.
+ *
+ * @param {object} card - Card payload from the API.
+ * @param {string} status - WeChat status label.
+ * @param {string} scope - `mine` or `team`.
+ * @returns {boolean} `true` when the card belongs to the status group.
+ */
 export function markMatchesScope(card, status, scope) {
   if (scope === "team") {
     const summary = card.wechat_mark_summary || {};
@@ -314,27 +378,28 @@ function wechatStatusForKey(card, status) {
 
 function matchesFilters(card) {
   const filters = state.filters;
-  if (
-    filters.nature.size &&
-    !filters.nature.has(card.nature || "未标记")
-  ) {
+  if (filters.nature.size && !filters.nature.has(card.nature || "未标记")) {
     return false;
   }
   if (
     filters.wechat_contact.size &&
     ![...filters.wechat_contact].some((status) =>
-      wechatStatusForKey(card, status),
+      wechatStatusForKey(card, status)
     )
   ) {
     return false;
   }
   if (filters.has_qr.size) {
     const hasQr = (card.entries || []).some((entry) => entry.has_qr);
-    if (!filters.has_qr.has(hasQr ? "yes" : "no")) return false;
+    if (!filters.has_qr.has(hasQr ? "yes" : "no")) {
+      return false;
+    }
   }
   if (filters.needs_review.size) {
     const key = card.needs_review ? "yes" : "no";
-    if (!filters.needs_review.has(key)) return false;
+    if (!filters.needs_review.has(key)) {
+      return false;
+    }
   }
   if (filters.status.size && !filters.status.has(statusGroup(card.status))) {
     return false;
@@ -356,14 +421,18 @@ async function ensureSelection({ refreshDetail = false } = {}) {
   const current = visible.find((card) => card.id === state.selectedId);
   const mobile = isMobileData();
   if (current) {
-    if (refreshDetail && !mobile) await openEntry(current.id);
+    if (refreshDetail && !mobile) {
+      await openEntry(current.id);
+    }
     return;
   }
   state.selectedId = null;
   state.detailCard = null;
   if (mobile) {
     setDetailOpen(false, { restoreList: false, focus: false });
-    if (visible.length) return;
+    if (visible.length) {
+      return;
+    }
   } else if (visible.length) {
     await openEntry(visible[0].id);
     return;
@@ -376,7 +445,9 @@ async function ensureSelection({ refreshDetail = false } = {}) {
 
 function renderList() {
   const cards = filteredCards();
-  const recognized = state.cards.filter((card) => (card.entries || []).length).length;
+  const recognized = state.cards.filter(
+    (card) => (card.entries || []).length
+  ).length;
   const filtered = hasActiveFilters() || Boolean(state.query.trim());
   $("#data-count").textContent = filtered
     ? `共 ${state.cards.length} 张 · 已识别 ${recognized} 张 · 筛选后 ${cards.length} 张`
@@ -394,10 +465,15 @@ function renderList() {
 
 function itemHtml(card) {
   const entry = (card.entries || [])[0] || {};
-  const recognized = Boolean(entry.name || entry.company || entry.main_business);
+  const recognized = Boolean(
+    entry.name || entry.company || entry.main_business
+  );
   const name = entry.name || card.label || "未识别";
-  const company = entry.company || (recognized ? "未填写公司" : "还没有识别结果");
-  const business = entry.main_business || (recognized ? "暂无主营业务" : "去名片归档处理这条数据");
+  const company =
+    entry.company || (recognized ? "未填写公司" : "还没有识别结果");
+  const business =
+    entry.main_business ||
+    (recognized ? "暂无主营业务" : "去名片归档处理这条数据");
   const tags = [];
   if (card.nature && card.nature !== "未标记") {
     tags.push(`<span class="tag nature">${esc(card.nature)}</span>`);
@@ -405,14 +481,18 @@ function itemHtml(card) {
   const wechatTag = WECHAT_CONTACT_TAGS[card.my_wechat_contact];
   if (wechatTag) {
     tags.push(
-      `<span class="tag ${wechatTag.className}">${wechatTag.label}</span>`,
+      `<span class="tag ${wechatTag.className}">${wechatTag.label}</span>`
     );
   }
-  if (entry.has_qr) tags.push('<span class="tag">微信二维码</span>');
-  if (card.is_duplicate) tags.push('<span class="tag dup">重复卡</span>');
+  if (entry.has_qr) {
+    tags.push('<span class="tag">微信二维码</span>');
+  }
+  if (card.is_duplicate) {
+    tags.push('<span class="tag dup">重复卡</span>');
+  }
   const active = card.id === state.selectedId ? "active" : "";
   return `
-    <button class="data-item ${active}" data-card-id="${card.id}">
+    <button type="button" class="data-item ${active}" data-card-id="${card.id}">
       <div class="data-item-top">
         <strong>${esc(name)}</strong>
         <span class="badge" data-status="${esc(card.status)}">${esc(card.status_label || card.status)}</span>
@@ -427,30 +507,41 @@ function itemHtml(card) {
 async function openEntry(cardId) {
   state.selectedId = cardId;
   renderList();
-  if (isMobileData()) setDetailOpen(true);
+  if (isMobileData()) {
+    setDetailOpen(true);
+  }
   const seq = ++state.detailSeq;
   $("#data-detail").innerHTML = '<p class="muted">加载中…</p>';
   try {
     const card = await api(`/api/cards/${cardId}`);
-    if (seq !== state.detailSeq) return;
+    if (seq !== state.detailSeq) {
+      return;
+    }
     state.detailCard = card;
     renderDetail(card);
   } catch (err) {
-    if (seq !== state.detailSeq) return;
-    $("#data-detail").innerHTML = `<div class="notice err">加载失败：${esc(err.message)}</div>`;
+    if (seq !== state.detailSeq) {
+      return;
+    }
+    $("#data-detail").innerHTML =
+      `<div class="notice err">加载失败：${esc(err.message)}</div>`;
   }
 }
 
 function renderDetail(card) {
   const entries = card.entries || [];
   const metaBits = [];
-  if (card.created_by) metaBits.push(`上传者 ${esc(card.created_by)}`);
+  if (card.created_by) {
+    metaBits.push(`上传者 ${esc(card.created_by)}`);
+  }
   if (card.reviewed) {
     metaBits.push(card.reviewer ? `复核员 ${esc(card.reviewer)}` : "已复核");
   } else {
     metaBits.push("未复核");
   }
-  if (card.created_at) metaBits.push(`创建于 ${esc(shortTime(card.created_at))}`);
+  if (card.created_at) {
+    metaBits.push(`创建于 ${esc(shortTime(card.created_at))}`);
+  }
   const duplicateBadge = card.is_duplicate
     ? `<span class="badge dup" title="与 ${esc(card.duplicate_of)} 重复">重复卡</span>`
     : "";
@@ -460,11 +551,11 @@ function renderDetail(card) {
         <h2>${esc(displayName(card))}</h2>
         <p class="muted">${esc(displayCompany(card))}</p>
         <p class="data-meta">${metaBits.join(" · ")}</p>
-        <button class="id-copy" data-copy="${card.id}" title="点击复制 ID">ID ${card.id}</button>
+        <button type="button" class="id-copy" data-copy="${card.id}" title="点击复制 ID">ID ${card.id}</button>
       </div>
       <div class="data-detail-side">
-        ${card.can_delete ? `<button class="btn danger" data-delete-card="${card.id}">删除卡片</button>` : ""}
-        <button class="btn data-archive-link" data-open-archive="${card.id}">在名片归档中查看</button>
+        ${card.can_delete ? `<button type="button" class="btn danger" data-delete-card="${card.id}">删除卡片</button>` : ""}
+        <button type="button" class="btn data-archive-link" data-open-archive="${card.id}">在名片归档中查看</button>
         <div class="data-detail-badges">
           <span class="badge" data-status="${esc(card.status)}">${esc(card.status_label || card.status)}</span>
           ${card.reviewed ? '<span class="badge reviewed">已复核</span>' : ""}
@@ -477,7 +568,9 @@ function renderDetail(card) {
 
   const notices = [];
   if (!entries.length) {
-    notices.push('<div class="notice">还没有识别结果。可以到「名片归档」打开这张卡执行识别。</div>');
+    notices.push(
+      '<div class="notice">还没有识别结果。可以到「名片归档」打开这张卡执行识别。</div>'
+    );
   }
   if (!card.reviewed) {
     (card.errors || []).slice(-2).forEach((err) => {
@@ -521,7 +614,7 @@ function relationshipSection(card) {
             card.id,
             "wechat_contact",
             state.relationshipOptions.wechat_contact,
-            mine,
+            mine
           )}
         </div>
       </div>
@@ -536,7 +629,7 @@ function relationshipSection(card) {
             card.id,
             "nature",
             state.relationshipOptions.nature,
-            nature,
+            nature
           )}
         </div>
       </div>
@@ -555,9 +648,11 @@ function markSummaryHtml(card) {
           <b>${esc(status)}</b>
           ${summary[status].map((user) => esc(user)).join("、")}
         </span>
-      `,
+      `
     );
-  if (!rows.length) return '<span class="muted">还没有人标记这张卡</span>';
+  if (!rows.length) {
+    return '<span class="muted">还没有人标记这张卡</span>';
+  }
   return `<div class="mark-summary-list">${rows.join("")}</div>`;
 }
 
@@ -569,18 +664,22 @@ function choiceButtons(cardId, field, options, current) {
           data-rel-card="${cardId}" data-rel-field="${field}"
           data-rel-value="${esc(value)}"
           aria-pressed="${value === current}">${esc(value)}</button>
-      `,
+      `
     )
     .join("");
 }
 
 function currentMark(card, field) {
-  if (field === "wechat_contact") return card.my_wechat_contact || "未标记";
+  if (field === "wechat_contact") {
+    return card.my_wechat_contact || "未标记";
+  }
   return card[field] || "未标记";
 }
 
 function applyCardFields(target, source) {
-  if (!target || !source) return;
+  if (!target || !source) {
+    return;
+  }
   [
     "created_by",
     "reviewed",
@@ -594,14 +693,20 @@ function applyCardFields(target, source) {
     "wechat_mark_summary",
     "nature",
   ].forEach((key) => {
-    if (key in source) target[key] = source[key];
+    if (key in source) {
+      target[key] = source[key];
+    }
   });
 }
 
 async function saveRelationship(cardId, field, value) {
-  if (!cardId) return;
+  if (!cardId) {
+    return;
+  }
   const card = state.cards.find((item) => item.id === cardId);
-  if (!card || currentMark(card, field) === value) return;
+  if (!card || currentMark(card, field) === value) {
+    return;
+  }
   const previous = currentMark(card, field);
   if (field === "wechat_contact") {
     card.my_wechat_contact = value;
@@ -652,7 +757,9 @@ async function saveRelationship(cardId, field, value) {
       }
     } else {
       card[field] = previous;
-      if (state.detailCard?.id === cardId) state.detailCard[field] = previous;
+      if (state.detailCard?.id === cardId) {
+        state.detailCard[field] = previous;
+      }
     }
     paintRelationship();
     renderList();
@@ -661,8 +768,12 @@ async function saveRelationship(cardId, field, value) {
 }
 
 async function deleteCard(cardId) {
-  if (!cardId) return;
-  if (!confirm("删除后进入回收站（data/trash），确定？")) return;
+  if (!cardId) {
+    return;
+  }
+  if (!confirm("删除后进入回收站（data/trash），确定？")) {
+    return;
+  }
   try {
     await api(`/api/cards/${cardId}`, { method: "DELETE" });
     state.cards = state.cards.filter((item) => item.id !== cardId);
@@ -683,13 +794,17 @@ async function deleteCard(cardId) {
 
 function paintRelationship() {
   const card = state.detailCard;
-  if (!card) return;
-  $("#data-detail").querySelectorAll("[data-rel-field]").forEach((button) => {
-    const active =
-      currentMark(card, button.dataset.relField) === button.dataset.relValue;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
+  if (!card) {
+    return;
+  }
+  $("#data-detail")
+    .querySelectorAll("[data-rel-field]")
+    .forEach((button) => {
+      const active =
+        currentMark(card, button.dataset.relField) === button.dataset.relValue;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
 }
 
 function renderFilterPanel() {
@@ -710,7 +825,7 @@ function renderFilterPanel() {
                     type="button" data-filter-group="${group.key}"
                     data-filter-value="${esc(option.value)}"
                     aria-pressed="${selected.has(option.value)}">${esc(option.label)}</button>
-                `,
+                `
               )
               .join("")}
           </div>
@@ -726,7 +841,9 @@ function renderFilterPanel() {
 }
 
 function groupOptions(group) {
-  if (group.key === "nature") return state.relationshipOptions.nature;
+  if (group.key === "nature") {
+    return state.relationshipOptions.nature;
+  }
   if (group.key === "wechat_contact") {
     return state.relationshipOptions.wechat_contact;
   }
@@ -749,17 +866,20 @@ function scopeSwitchHtml() {
 
 function normalizeOptions(options) {
   return options.map((option) =>
-    typeof option === "string"
-      ? { value: option, label: option }
-      : option,
+    typeof option === "string" ? { value: option, label: option } : option
   );
 }
 
 function toggleFilter(group, value) {
   const selected = state.filters[group];
-  if (!selected) return;
-  if (selected.has(value)) selected.delete(value);
-  else selected.add(value);
+  if (!selected) {
+    return;
+  }
+  if (selected.has(value)) {
+    selected.delete(value);
+  } else {
+    selected.add(value);
+  }
   renderFilterPanel();
   applyFilters();
 }
@@ -773,7 +893,7 @@ function clearFilters() {
 function updateFilterBadge() {
   const total = Object.values(state.filters).reduce(
     (sum, selected) => sum + selected.size,
-    0,
+    0
   );
   const button = $("#data-filter-toggle");
   const badge = $("#data-filter-count");
@@ -790,7 +910,9 @@ function toggleFilterPanel() {
 
 function closeFilterPanel() {
   const panel = $("#data-filter-panel");
-  if (!panel || panel.classList.contains("hidden")) return;
+  if (!panel || panel.classList.contains("hidden")) {
+    return;
+  }
   panel.classList.add("hidden");
   $("#data-filter-toggle").setAttribute("aria-expanded", "false");
 }
@@ -800,23 +922,29 @@ function entrySection(card, entry, entryIndex, total) {
     .split(/\r?\n/)
     .map((link) => link.trim())
     .filter(Boolean);
-  const qrCards = links.map((link, qrIndex) => `
+  const qrCards = links
+    .map(
+      (link, qrIndex) => `
     <div class="qr-tile">
       <img src="/api/cards/${card.id}/qr/${entryIndex}/${qrIndex}" alt="微信二维码" loading="lazy">
       <span class="qr-label">二维码 ${qrIndex + 1}</span>
-      <button class="btn ghost qr-copy" data-copy="${esc(link)}">复制链接</button>
+      <button type="button" class="btn ghost qr-copy" data-copy="${esc(link)}">复制链接</button>
     </div>
-  `).join("");
+  `
+    )
+    .join("");
   const qrSection = links.length
     ? `<div class="qr-grid">${qrCards}</div>
        <p class="muted">微信好友链接不能直接在浏览器打开，请用手机扫码添加。</p>`
     : `<div class="qr-empty">${
         entry.wechat
           ? `微信号：<b>${esc(entry.wechat)}</b>
-             <button class="btn ghost" data-copy="${esc(entry.wechat)}">复制微信号</button>`
+             <button type="button" class="btn ghost" data-copy="${esc(entry.wechat)}">复制微信号</button>`
           : "这张名片没有识别到微信二维码。"
       }</div>`;
-  const type = entry.qr_wx_type ? `<span class="tag">${esc(entry.qr_wx_type)}</span>` : "";
+  const type = entry.qr_wx_type
+    ? `<span class="tag">${esc(entry.qr_wx_type)}</span>`
+    : "";
   const heading = total > 1 ? `第 ${entryIndex + 1} 条名片信息` : "名片信息";
 
   return `
@@ -834,13 +962,21 @@ function entrySection(card, entry, entryIndex, total) {
 }
 
 function fieldTable(entry) {
-  const rows = FIELD_ROWS
-    .map(([label, key]) => [label, key, entry[key]])
-    .filter(([, , value]) => String(value ?? "").trim() !== "");
-  if (!rows.length) return '<p class="muted">还没有可展示的字段。</p>';
-  const body = rows.map(([label, key, value]) => `
+  const rows = FIELD_ROWS.map(([label, key]) => [
+    label,
+    key,
+    entry[key],
+  ]).filter(([, , value]) => String(value ?? "").trim() !== "");
+  if (!rows.length) {
+    return '<p class="muted">还没有可展示的字段。</p>';
+  }
+  const body = rows
+    .map(
+      ([label, key, value]) => `
     <tr><th>${label}</th><td>${cell(key, value)}</td></tr>
-  `).join("");
+  `
+    )
+    .join("");
   return `<table class="table data-table"><tbody>${body}</tbody></table>`;
 }
 
@@ -865,7 +1001,9 @@ function displayName(card) {
 }
 
 function shortTime(value) {
-  return String(value || "").slice(0, 16).replace("T", " ");
+  return String(value || "")
+    .slice(0, 16)
+    .replace("T", " ");
 }
 
 function displayCompany(card) {
@@ -874,10 +1012,14 @@ function displayCompany(card) {
 }
 
 function bindQrFallbacks() {
-  $("#data-detail").querySelectorAll(".qr-tile img").forEach((img) => {
-    img.addEventListener("error", () => {
-      const tile = img.closest(".qr-tile");
-      if (tile) tile.classList.add("qr-failed");
+  $("#data-detail")
+    .querySelectorAll(".qr-tile img")
+    .forEach((img) => {
+      img.addEventListener("error", () => {
+        const tile = img.closest(".qr-tile");
+        if (tile) {
+          tile.classList.add("qr-failed");
+        }
+      });
     });
-  });
 }

@@ -1,4 +1,4 @@
-/* 全局底部任务栏：关键统计、当前任务与右下角任务弹窗 */
+/* Global taskbar: key counts, active jobs and the bottom-right job popover. */
 
 import { $, api, esc } from "./shared.js";
 import { dismissJob, subscribeJobs } from "./jobs.js";
@@ -31,7 +31,9 @@ function jobLabel(job) {
 }
 
 function jobPercent(job) {
-  if (job.total) return Math.round((job.done / job.total) * 100);
+  if (job.total) {
+    return Math.round((job.done / job.total) * 100);
+  }
   return job.state === "running" ? 12 : 0;
 }
 
@@ -41,6 +43,11 @@ function renderSummary(summary) {
   $("#taskbar-review").textContent = number(summary.needs_review);
 }
 
+/**
+ * Refresh the three counters shown on the left side of the taskbar.
+ *
+ * @returns {Promise<void>} Resolves after the counters are rendered.
+ */
 export async function refreshSummary() {
   try {
     renderSummary(await api("/api/stats/summary"));
@@ -52,14 +59,16 @@ export async function refreshSummary() {
 function scheduleSummary() {
   clearInterval(state.summaryTimer);
   state.summaryTimer = setInterval(() => {
-    if (document.visibilityState !== "hidden") refreshSummary();
+    if (document.visibilityState !== "hidden") {
+      refreshSummary();
+    }
   }, SUMMARY_INTERVAL);
 }
 
 function renderJobs(jobs) {
   state.jobs = jobs;
   const active = jobs.filter(
-    (job) => job.state === "queued" || job.state === "running",
+    (job) => job.state === "queued" || job.state === "running"
   );
   const running = active.find((job) => job.state === "running") || active[0];
   const spinner = $("#taskbar-spinner");
@@ -67,9 +76,10 @@ function renderJobs(jobs) {
   const more = $("#taskbar-more");
   if (running) {
     spinner.classList.remove("hidden");
-    text.textContent = running.state === "queued"
-      ? `排队中 · ${jobLabel(running)}`
-      : `${jobLabel(running)}${running.total ? ` ${running.done}/${running.total}` : ""}`;
+    text.textContent =
+      running.state === "queued"
+        ? `排队中 · ${jobLabel(running)}`
+        : `${jobLabel(running)}${running.total ? ` ${running.done}/${running.total}` : ""}`;
     more.textContent = active.length > 1 ? `+${active.length - 1}` : "";
     more.classList.toggle("hidden", active.length <= 1);
   } else {
@@ -98,12 +108,14 @@ function renderPopover(jobs) {
         : queued
           ? '<span class="taskbar-job-note">排队中</span>'
           : `<span class="taskbar-job-note">${job.total ? `${job.done}/${job.total} · ${pct}%` : "进行中"}</span>`;
-    const bar = done || failed
-      ? ""
-      : `<span class="taskbar-bar"><i style="width:${Math.max(3, pct)}%"></i></span>`;
-    const dismiss = failed || done
-      ? `<button class="taskbar-dismiss" type="button" data-job="${job.id}" aria-label="移除任务">✕</button>`
-      : "";
+    const bar =
+      done || failed
+        ? ""
+        : `<span class="taskbar-bar"><i style="width:${Math.max(3, pct)}%"></i></span>`;
+    const dismiss =
+      failed || done
+        ? `<button class="taskbar-dismiss" type="button" data-job="${job.id}" aria-label="移除任务">✕</button>`
+        : "";
     return `
       <div class="taskbar-job ${failed ? "error" : ""}">
         <div class="taskbar-job-head">
@@ -132,8 +144,15 @@ function toggleOpen() {
   setOpen(!state.open);
 }
 
+/**
+ * Bind the taskbar and start listening for job updates.
+ *
+ * @returns {void}
+ */
 export function initTaskbar() {
-  if (state.bound) return;
+  if (state.bound) {
+    return;
+  }
   state.bound = true;
   subscribeJobs(renderJobs);
   $("#taskbar-toggle").addEventListener("click", (event) => {
@@ -145,10 +164,14 @@ export function initTaskbar() {
     event.stopPropagation();
   });
   document.addEventListener("click", () => {
-    if (state.open) setOpen(false);
+    if (state.open) {
+      setOpen(false);
+    }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && state.open) setOpen(false);
+    if (event.key === "Escape" && state.open) {
+      setOpen(false);
+    }
   });
   refreshSummary();
   scheduleSummary();

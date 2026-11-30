@@ -1,4 +1,4 @@
-/* 启动错误横幅：脚本加载或初始化失败时在页面顶部显示原因与浏览器 UA */
+/* Boot error banner: show script failures and the browser UA at the page top. */
 
 (function () {
   var BANNER_ID = "boot-error";
@@ -6,7 +6,9 @@
 
   function ensureBanner() {
     var banner = document.getElementById(BANNER_ID);
-    if (banner) return banner;
+    if (banner) {
+      return banner;
+    }
     banner = document.createElement("div");
     banner.id = BANNER_ID;
     banner.setAttribute("role", "alert");
@@ -57,12 +59,18 @@
 
   function report(title, detail) {
     var lines = [title];
-    if (detail) lines.push(detail);
-    if (navigator.userAgent) lines.push(navigator.userAgent);
+    if (detail) {
+      lines.push(detail);
+    }
+    if (navigator.userAgent) {
+      lines.push(navigator.userAgent);
+    }
     var message = lines.join("\n");
     var banner = ensureBanner();
     var text = banner.querySelector("#" + TEXT_ID);
-    if (text) text.textContent = message;
+    if (text) {
+      text.textContent = message;
+    }
     window.__bootError = message;
   }
 
@@ -77,18 +85,20 @@
         if (tag === "SCRIPT" || tag === "LINK") {
           report(
             "前端资源加载失败：" + (target.src || target.href || ""),
-            "请强制刷新页面；如果再次出现，请在手机浏览器直接打开该地址。",
+            "请强制刷新页面；如果再次出现，请在手机浏览器直接打开该地址。"
           );
         }
         return;
       }
-      if (!event.message) return;
+      if (!event.message) {
+        return;
+      }
       var where = event.filename
         ? event.filename + ":" + event.lineno + ":" + event.colno
         : "";
       report("页面脚本出错：" + event.message, where);
     },
-    true,
+    true
   );
 
   window.addEventListener("unhandledrejection", function (event) {
@@ -100,12 +110,14 @@
     report("页面脚本未处理异常", detail);
   });
 
-  // 旧内核可能直接忽略 type="module"，连 error 事件都没有。
+  // Old engines may ignore type="module" without firing an error event.
   setTimeout(function () {
-    if (window.__appBooted || window.__bootError) return;
+    if (window.__appBooted || window.__bootError) {
+      return;
+    }
     report(
       "页面脚本没有执行",
-      "浏览器可能不支持 ES module、脚本被拦截或网络未加载完成。请强制刷新后重试；仍然不行时换用系统浏览器或 Chrome。",
+      "浏览器可能不支持 ES module、脚本被拦截或网络未加载完成。请强制刷新后重试；仍然不行时换用系统浏览器或 Chrome。"
     );
   }, 10000);
 })();

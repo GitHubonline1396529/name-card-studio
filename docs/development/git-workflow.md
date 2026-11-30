@@ -2,7 +2,7 @@
 
 本页记录仓库初始化、提交规范、分支与合并、版本、更新日志、托管与发布流程。仓库已于 2026-11-18 初始化本地 Git，2026-11-30 以 MIT 许可证公开发布到 GitHub。
 
-当前进度：`main` 已发布 `0.2.0b1`，远程为 <https://github.com/User1396529/name-card-studio>；CI、文档站、issue 与 PR 模板、分支保护均已启用。`main` 是开发线，生产环境只跟随发布标签。
+当前进度：`main` 已发布 `0.2.0b1`，远程为 <https://github.com/GitHubonline1396529/name-card-studio>；CI、文档站、issue 与 PR 模板、分支保护均已启用。`main` 是开发线，生产环境只跟随发布标签。
 
 ## 背景与目标
 
@@ -34,8 +34,8 @@
 | D5 | 版本遵循 PEP 440 | 从 `0.1.0a1` 起，发版时才递增 |
 | D6 | `CHANGELOG.md` 是唯一正文源 | 文档站通过 snippet 展示，不维护第二份 |
 | D7 | 不写文件头版本 | 版本由 `pyproject.toml`、Git 标签与 CHANGELOG 管理 |
-| D8 | 公开发布到 GitHub | 仓库 `User1396529/name-card-studio`，默认 public |
-| D9 | 采用 MIT 许可证 | `LICENSE` 已添加，Copyright (c) 2026 User1396529 |
+| D8 | 公开发布到 GitHub | 仓库 `GitHubonline1396529/name-card-studio`，默认 public |
+| D9 | 采用 MIT 许可证 | `LICENSE` 已添加，Copyright (c) 2026 GitHubonline1396529 |
 | D10 | `.gitignore` 合并 GitHub 标准模板 | Python、Node/WebUI、操作系统与编辑器模板，再叠加项目条目 |
 
 ## 当前阶段与边界
@@ -477,8 +477,8 @@ git config commit.template .gitmessage
 
 | 项目 | 结果 |
 |---|---|
-| 仓库 | GitHub public `User1396529/name-card-studio`；`main` 保护，只允许 squash merge |
-| 许可证 | MIT，`Copyright (c) 2026 User1396529` |
+| 仓库 | GitHub public `GitHubonline1396529/name-card-studio`；`main` 保护，只允许 squash merge |
+| 许可证 | MIT，`Copyright (c) 2026 GitHubonline1396529` |
 | 发布物 | 标签 `v0.2.0b1` 与 GitHub pre-release；README、CHANGELOG 与版本号一致 |
 | 配套文件 | `LICENSE`、`CONTRIBUTING.md`、`SECURITY.md`、`CODEOWNERS`、issue 与 PR 模板、`dependabot.yml` |
 | CI | Windows 上跑格式、Lint、测试、文档构建与敏感路径检查；gitleaks 扫描历史 |
@@ -503,7 +503,7 @@ git config commit.template .gitmessage
 
 ### 已完成：托管与发布
 
-- [x] 仓库公开，许可证为 MIT，维护者为 `User1396529`。
+- [x] 仓库公开，许可证为 MIT，维护者为 `GitHubonline1396529`。
 - [x] 添加 `LICENSE`、`CONTRIBUTING.md`、`SECURITY.md`。
 - [x] 添加 PR 模板、issue 模板、`CODEOWNERS` 与 `dependabot.yml`。
 - [x] 添加 CI：`ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`、secret 扫描与敏感路径检查。

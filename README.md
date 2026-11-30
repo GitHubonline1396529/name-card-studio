@@ -1,7 +1,7 @@
 # Name Card Studio
 
-[![CI](https://github.com/User1396529/name-card-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/User1396529/name-card-studio/actions/workflows/ci.yml)
-[![Docs](https://github.com/User1396529/name-card-studio/actions/workflows/docs.yml/badge.svg)](https://User1396529.github.io/name-card-studio/)
+[![CI](https://github.com/GitHubonline1396529/name-card-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/GitHubonline1396529/name-card-studio/actions/workflows/ci.yml)
+[![Docs](https://github.com/GitHubonline1396529/name-card-studio/actions/workflows/docs.yml/badge.svg)](https://GitHubonline1396529.github.io/name-card-studio/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 
@@ -118,7 +118,7 @@ python main.py user reset-password bob # 重置密码并强制下次改密
 
 ## 文档
 
-完整文档：[https://User1396529.github.io/name-card-studio/](https://User1396529.github.io/name-card-studio/)
+完整文档：[https://GitHubonline1396529.github.io/name-card-studio/](https://GitHubonline1396529.github.io/name-card-studio/)
 
 本地预览：
 
@@ -184,7 +184,7 @@ python -m mkdocs serve
 
 ## 许可证
 
-本项目使用 [MIT License](LICENSE)，Copyright (c) 2026 User1396529。
+本项目使用 [MIT License](LICENSE)，Copyright (c) 2026 GitHubonline1396529。
 
 ## 第三方资源
 

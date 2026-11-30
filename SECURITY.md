@@ -6,7 +6,7 @@
 
 ## 报告漏洞
 
-请不要在公开 issue 里写漏洞细节、利用步骤或真实数据。请通过 GitHub 的 [Security Advisories](https://github.com/User1396529/name-card-studio/security/advisories/new) 私下报告。
+请不要在公开 issue 里写漏洞细节、利用步骤或真实数据。请通过 GitHub 的 [Security Advisories](https://github.com/GitHubonline1396529/name-card-studio/security/advisories/new) 私下报告。
 
 报告里尽量包含：
 

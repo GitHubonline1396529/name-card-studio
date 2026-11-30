@@ -117,7 +117,7 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 只有 `GET /api/providers`、`GET /api/providers/local/catalog` 与 `GET /api/providers/{provider_id}/local/status` 对普通用户开放；其余 Provider 接口都需要 `admin` 或 `su`，普通用户调用返回 403。
 
-路径字段统一脱敏：`model_path` 与 `exe` 保留可编辑原值，列表展示用 `model_path_display` 和 `exe_display`；接口不返回 `config_path`、`log_path` 或 `exe` 的解析结果，本地日志回传前也会去掉项目根目录。规则见[部署信息与路径脱敏](coding-conventions.md#部署信息与路径脱敏)。
+路径字段统一脱敏：`model_path` 与 `exe` 保留可编辑原值，列表展示用 `model_path_display` 和 `exe_display`；接口不返回 `config_path`、`log_path` 或 `exe` 的解析结果，本地日志回传前也会去掉项目根目录。规则见[部署信息与路径脱敏](security.md#部署信息与路径脱敏)。
 
 ### 应用配置
 

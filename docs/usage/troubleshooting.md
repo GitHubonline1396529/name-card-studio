@@ -251,4 +251,11 @@ python -m ruff format .
 python -m ruff check .
 ```
 
-规则与约定见[编码规范](../development/coding-conventions.md)。
+修改前端时再运行：
+
+```powershell
+npm ci
+npm run check
+```
+
+Python 规则见[Python 规范](../development/python-style.md)，前端规则见[前端规范](../development/frontend-style.md)。

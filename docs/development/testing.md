@@ -2,7 +2,7 @@
 
 ## 运行
 
-以下命令假定已激活虚拟环境，`python` 指 `.venv` 内的解释器：
+以下 Python 命令假定已激活虚拟环境，`python` 指 `.venv` 内的解释器：
 
 ```powershell
 python -m pytest
@@ -14,6 +14,15 @@ python -m pytest --cov=src --cov-report=term-missing
 ```powershell
 python -m pytest -m slow
 ```
+
+前端测试使用 Vitest，需要 Node.js 24.15 及以上：
+
+```powershell
+npm ci
+npm run test
+```
+
+`vitest.config.js` 只收集 `tests/web/**/*.test.js`，使用 jsdom 环境。`pytest` 不会收集这些 `.js` 文件，两套测试可以并行运行。
 
 ## 测试布局
 
@@ -46,10 +55,12 @@ python -m pytest -m slow
 | `tests/test_users_api.py` | 用户列表、创建、一次性密码、软删除、角色矩阵与管理员边界 |
 | `tests/test_web_settings.py` | 应用配置读写、YAML 注释与未知字段保留、非法值、配置权限与 Provider 读写拆分 |
 | `tests/test_web_jobs.py` | 任务归属检查、管理员可见性、批量与导出占用、未知任务 404 |
+| `tests/web/shared.test.js` | HTML 转义、短 ID、时间格式与前端共享工具 |
+| `tests/web/archive-model.test.js` | 归档筛选、搜索、标题与卡片合并逻辑 |
 
 ## 手动走查
 
-前端没有自动化测试框架，改动交互后至少走一遍这些路径：
+前端已有 Vitest 单元测试，但真实浏览器交互仍需要手动走查。改动交互后至少走一遍这些路径：
 
 1. 数据视图把微信口径切到「我的」与「团队」，确认团队口径按整卡汇总命中，全部为空时才算未标记。
 2. 打开一张卡片的详情，确认上传者、复核员、团队标记汇总与重复徽标可见；普通用户在他人卡片上只看到可删除的重复卡按钮。
@@ -61,6 +72,17 @@ python -m pytest -m slow
 8. 刷新首页，确认 `<script>` 与 `<link>` 的地址带 `/static/<10 位构建号>/`；改动任一前端文件后刷新，构建号变化，旧地址返回 404。
 9. 在 390×844 下打开一张卡片的详情，确认标题与右上角关闭按钮在顶部品牌栏下方完整可见、可以点击；正文滚动正常，关闭按钮、遮罩与 Esc 都能关闭详情。
 
+## 前端测试
+
+完整规则见[前端规范](frontend-style.md#测试)。要点如下：
+
+- 测试文件放在 `tests/web/`，文件名以 `.test.js` 结尾，避免进入 `web/` 静态目录与构建号。
+- 使用 Vitest 与 jsdom，描述用英文，例如 `it("escapes HTML special characters")`。
+- 优先测试 `web/*-model.js` 中的纯函数与 `web/shared.js` 的工具函数，不启动真实后端。
+- 需要网络时模拟 `fetch`，需要计时器时使用 fake timers；不连接真实 `data/`、`input/` 或 `output/`。
+- 新增共享逻辑必须补测试；只改样式或文案时，按下节手动走查。
+- 不写整页快照，避免样式小改动产生无关 diff。
+
 ## 命名
 
 - 测试文件以 `test_` 开头，放在 `tests/` 下。
@@ -71,7 +93,7 @@ python -m pytest -m slow
 
 ## Docstring
 
-测试代码与业务代码同标准，规则见[编码规范](coding-conventions.md#docstring-规范)。
+测试代码与业务代码同标准，规则见[Python 规范](python-style.md#docstring-规范)。
 
 - 每个测试模块写一句英文摘要，说明该文件覆盖的行为范围。
 - 每个 `test_*` 函数写一句祈使句摘要，例如 `Verify hotline numbers keep their leading zero.`。
@@ -110,3 +132,4 @@ python scripts/run_eval.py --labels input/labels.json --no-llm
 - 新增模块时优先测公开行为，不测私有实现细节。
 - OCR 冒烟测试使用 `slow` 标记并默认跳过；LLM 外部调用在测试中仍应避免。
 - 覆盖率不是目标，关键路径与兼容性约定必须有护栏。
+- 改 `web/` 时先跑 `npm run check`，再按手动走查覆盖真实交互；只跑单元测试不能替代浏览器检查。

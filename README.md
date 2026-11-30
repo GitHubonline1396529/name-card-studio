@@ -143,6 +143,10 @@ python -m mkdocs serve
 | 常见问题 | [docs/usage/troubleshooting.md](docs/usage/troubleshooting.md) |
 | 架构与数据流 | [docs/development/architecture.md](docs/development/architecture.md) |
 | 编码规范 | [docs/development/coding-conventions.md](docs/development/coding-conventions.md) |
+| Python 规范 | [docs/development/python-style.md](docs/development/python-style.md) |
+| 前端规范 | [docs/development/frontend-style.md](docs/development/frontend-style.md) |
+| Markdown 规范 | [docs/development/markdown-style.md](docs/development/markdown-style.md) |
+| 安全与路径脱敏 | [docs/development/security.md](docs/development/security.md) |
 | Git 与发布 | [docs/development/git-workflow.md](docs/development/git-workflow.md) |
 | 更新日志 | [CHANGELOG.md](CHANGELOG.md) |
 
@@ -166,6 +170,8 @@ python -m mkdocs serve
 | `src/exporter.py` | Excel 导出入口 |
 | `src/web/` | FastAPI 应用、任务队列、路由与数据视图接口 |
 | `web/` | 前端静态文件，含归档、数据视图、模型配置、用户管理与应用配置 |
+| `tests/web/` | Vitest 前端单元测试 |
+| `package.json` | 前端 lint、格式化与测试工具链，仅用于开发与 CI |
 | `config/*.default.yaml` | 全局与 Provider 默认配置 |
 | `config/providers.example.yaml` | Provider 完整注释模板 |
 | `config/prompts/` | LLM 提示词，按语言分目录 |
@@ -178,7 +184,7 @@ python -m mkdocs serve
 
 ## 贡献与安全
 
-欢迎提 issue 与 PR。开始前请读[贡献指南](CONTRIBUTING.md)与[编码规范](docs/development/coding-conventions.md)；较大的改动请先开 issue 讨论方向。
+欢迎提 issue 与 PR。开始前请读[贡献指南](CONTRIBUTING.md)与[编码规范](docs/development/coding-conventions.md)；修改 WebUI 时再读[前端规范](docs/development/frontend-style.md)。较大的改动请先开 issue 讨论方向。
 
 安全问题不要公开提 issue，请按[安全策略](SECURITY.md)通过 GitHub Security Advisories 私下报告。
 

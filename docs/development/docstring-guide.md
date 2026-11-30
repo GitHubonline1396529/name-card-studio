@@ -1,6 +1,6 @@
 # Docstring 示例
 
-本页给出五类对象的完整写法与常见错误对照。规则条文见[编码规范](coding-conventions.md#docstring-规范)，本页只提供可直接模仿的样例。
+本页给出五类对象的完整写法与常见错误对照。规则条文见[Python 规范](python-style.md#docstring-规范)，本页只提供可直接模仿的样例。
 
 ## 段落速查
 

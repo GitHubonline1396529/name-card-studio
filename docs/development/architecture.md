@@ -22,6 +22,23 @@
 
 依赖方向是 `web → services → pipeline/llm/storage → core`，`providers` 被 `llm`、`services` 与 `web` 共享。`pipeline` 与 `storage` 互不依赖，`core` 不依赖任何业务包。
 
+前端是无构建步骤的 ES module，按职责拆成以下文件。纯数据变换放在 `*-model.js`，便于 Vitest 直接测试；DOM 渲染与事件绑定留在视图模块。
+
+| 文件 | 职责 |
+|---|---|
+| `web/app.js` | 启动流程、归档视图、详情抽屉、上传与批量入口 |
+| `web/archive-model.js` | 归档状态筛选、搜索、标题与卡片合并的纯函数 |
+| `web/shared.js` | `$`、`esc`、`api`、`toast` 等共享工具 |
+| `web/data-view.js` | 数据视图列表、详情、筛选与二维码 |
+| `web/models.js` | Provider 列表、编辑面板、模型选择与本地服务控制 |
+| `web/settings.js` | 应用配置读写、网络与广播面板 |
+| `web/users.js` | 用户列表、创建、角色与密码重置 |
+| `web/capture.js` | 手机拍照、压缩与上传 |
+| `web/taskbar.js` | 底部任务栏与任务弹窗 |
+| `web/jobs.js` | 任务表轮询与订阅 |
+| `web/theme.js` | 主题切换与持久化 |
+| `web/boot-errors.js` | 启动错误横幅，保留 ES5 兼容旧内核 |
+
 ## 归档数据流
 
 1. Web 上传图片，调用 `CardStore.create_card()`。

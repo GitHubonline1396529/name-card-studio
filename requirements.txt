@@ -19,7 +19,7 @@ qrcode>=8.0
 # WebUI（拖拽上传 + 后台任务）
 fastapi>=0.115
 uvicorn>=0.30
-python-multipart>=0.0.9
+python-multipart>=0.0.34
 # 可选：只用于从 hf-mirror / ModelScope 下载本地 GGUF 模型，不参与推理
 # pip install huggingface_hub
 huggingface_hub>=0.34

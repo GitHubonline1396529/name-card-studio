@@ -69,6 +69,7 @@ $SLOTS = 'cards', 'pipeline', 'models', 'auth', 'platform', 'shell', 'docs', 've
 foreach ($slot in $SLOTS) {
   $dir = "$WTROOT\ncs-$slot"
   python -m venv "$dir\.venv"
+  & "$dir\.venv\Scripts\python.exe" -m pip install --upgrade pip
   & "$dir\.venv\Scripts\python.exe" -m pip install -r "$dir\requirements-dev.txt"
   Push-Location $dir
   npm ci
@@ -76,7 +77,7 @@ foreach ($slot in $SLOTS) {
 }
 ```
 
-`python` 用机器上的 3.11.9 即可，不要指向生产 venv。首次安装大约 20–40 分钟，之后只有改了依赖的分支需要重装。
+`python` 用机器上的 3.11.9 即可，不要指向生产 venv。先升级 pip 是因为旧版 pip 在中文 Windows 上可能按 GBK 读取带中文注释的 `requirements-dev.txt`；如果仍然失败，再设置 `PYTHONUTF8=1`。首次安装大约 20–40 分钟，之后只有改了依赖的分支需要重装。
 
 约定：
 

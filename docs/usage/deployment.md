@@ -71,10 +71,10 @@ v1 没有审计表与审计页面，只有账号、角色与归属检查。把�
 | 角色 | 目录 | 分支 | 规则 |
 |---|---|---|---|
 | 生产 | 主目录 | `main` 或发布标签 | 只 `git pull --ff-only`，不在上面改代码 |
-| 开发 | 独立目录 | `feat/xxx` 等短分支 | 从 `origin/main` 拉出，push 后走 PR |
-| 远程 | GitHub | `main` 与 `v*` | 保护分支与标签，只接受 squash merge |
+| 开发 | 一个或多个独立目录 | `feat/xxx` 等短分支 | 从 `origin/main` 拉出，push 后走 PR |
+| 远程 | GitHub | `main` 与 `v*` | 保护分支与标签；团队约定 squash merge，平台也允许 rebase |
 
-`data/`、`config/app.yaml`、`config/providers.yaml`、`input/`、`output/`、`models/` 与 `samples/` 都在 `.gitignore` 里，更新不会覆盖这些内容。每个 worktree 各有一份运行时数据，不要用符号链接指向同一份。
+`data/`、`config/app.yaml`、`config/providers.yaml`、`input/`、`output/`、`models/` 与 `samples/` 都在 `.gitignore` 里，更新不会覆盖这些内容。每个 worktree 各有一份运行时数据，也不要共享 `.venv` 或 `node_modules`；开发侧的槽位、依赖安装与端口约定见[并行开发与 worktree](../development/worktrees.md)。
 
 ### 更新步骤
 

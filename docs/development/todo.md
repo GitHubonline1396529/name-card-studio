@@ -24,6 +24,7 @@
 | P2 | 归档页「手机访问」入口 | `web/index.html`、`web/settings.js` | 归档页可直接开启共享并显示二维码；非 `su` 点击时给出明确提示 | [名片归档](../usage/webui-archive.md) |
 | P2 | 防火墙引导与可信网络 | `src/core/network.py`、安装包 | 开启共享时提示防火墙设置；可选按 Wi-Fi 名称决定是否自动开启 | [部署与并发](../usage/deployment.md) |
 | P2 | 六位验证码本机确认 | `src/cli.py`、`src/web/routes/settings.py` | 需要本机管理通道，暂挂起；等有托盘或本机命令行入口时再评估 | [应用配置](../usage/webui-settings.md) |
+| P2 | 评估 GitHub merge queue | `.github/workflows/`、GitHub 设置 | PR 与队列头组合验证，`main` 保持线性；两周复盘后决定是否启用 | [Git 与发布](git-workflow.md) |
 
 ## 维护约定
 

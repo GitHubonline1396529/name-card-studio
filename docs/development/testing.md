@@ -24,9 +24,9 @@ npm run test
 
 `vitest.config.js` 只收集 `tests/web/**/*.test.js`，使用 jsdom 环境。`pytest` 不会收集这些 `.js` 文件，两套测试可以并行运行。
 
-## Worktree 与并行检查
+## 多个 checkout 的检查 (可选)
 
-每个 worktree 在自己的根目录有独立的 `.venv` 与 `node_modules`。在槽位内直接用自己的解释器，不需要激活，也不需要写主目录的绝对路径：
+如果你并行使用多个 checkout，可以在每个根目录使用独立的 `.venv` 与 `node_modules`；只用一个 checkout 时按本节开头即可。在 checkout 内直接用自己的解释器，不需要激活，也不需要写其他目录的绝对路径：
 
 ```powershell
 $PY = '.\.venv\Scripts\python.exe'
@@ -37,7 +37,7 @@ $PY = '.\.venv\Scripts\python.exe'
 npm run check
 ```
 
-首次创建槽位后的依赖安装、分支依赖变化与常见故障见[并行开发与 worktree](worktrees.md)。
+首次创建多个 checkout 后的依赖安装、分支依赖变化与常见故障见[并行开发与 worktree](worktrees.md)。
 
 ## 测试布局
 

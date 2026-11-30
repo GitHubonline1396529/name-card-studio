@@ -48,7 +48,7 @@
 | 数据 | 各自的 `data/`，不要共享 | 用合成数据与测试夹具 | 不存任何运行时数据 |
 | 许可证 | MIT | MIT | MIT |
 
-并行槽位、独立依赖与端口约定见[并行开发与 worktree](worktrees.md)。
+可选的并行开发参考见[并行开发与 worktree](worktrees.md)。
 
 ## 提交信息规范
 
@@ -230,7 +230,7 @@ git switch feat/upload-retry
 
 当前使用方式 1。平台允许 squash 与 rebase，团队约定使用 squash；仓库未开启合并后自动删除源分支，远程分支需要手动删除。
 
-建完 worktree 后，`integration` 只在 `ncs-verify` 检出，主目录始终留在 `main`。一轮验证的命令：
+维护者当前在 `ncs-verify` 中检出 `integration`，主目录始终留在 `main`；不采用多 worktree 的贡献者可以跳过这一节。一轮验证的命令：
 
 ```powershell
 $WTROOT = 'E:\dev\worktrees'
@@ -265,7 +265,7 @@ git push --force-with-lease origin integration
 3. 后落地的分支需要同样的解法时，先在它自己的 worktree 里 `git rebase origin/main`，把解法回写进去，再推 PR。
 4. 落地完成后重新跑该 PR 的 CI，不要假设组合分支绿了单条分支就一定绿。
 
-`integration` 负责发现和记录冲突，源分支负责携带最终解法。槽位、依赖安装与端口见[并行开发与 worktree](worktrees.md)。
+`integration` 负责发现和记录冲突，源分支负责携带最终解法。可选的槽位与依赖布局见[并行开发与 worktree](worktrees.md)。
 
 ### Git 与平台各自能强制什么
 
@@ -593,7 +593,7 @@ git config commit.template .gitmessage
 | `docs/index.md` | 项目状态说明 |
 | `docs/development/coding-conventions.md` | 作为规范索引；提交规范由本页维护 |
 | `docs/development/about-docs.md` | 增加 Git 流程与项目定位的文档对应关系 |
-| `docs/development/worktrees.md` | 并行开发槽位、独立依赖、端口与集成验证命令 |
+| `docs/development/worktrees.md` | 可选的并行开发参考：槽位、依赖、端口与集成验证命令 |
 | `docs/development/docs-workflow.md` | 登记本页与更新日志页；注明 snippet 例外 |
 | `docs/development/todo.md` | 把 Git 条目链接到本页 |
 | `mkdocs.yml` | 登记本页与更新日志页；启用 `pymdownx.snippets` |
@@ -614,5 +614,5 @@ git config commit.template .gitmessage
 - [编码规范](coding-conventions.md)：通用原则、语言边界与规范分页索引。
 - [关于开发文档](about-docs.md)：代码改动与文档的对应关系。
 - [文档工作流](docs-workflow.md)：新增页面、导航与构建检查。
-- [并行开发与 worktree](worktrees.md)：槽位、独立依赖、端口与日常命令。
+- [并行开发与 worktree (可选)](worktrees.md)：槽位、独立依赖、端口与日常命令。
 - [待办](todo.md)：当前未完成事项与维护约定。

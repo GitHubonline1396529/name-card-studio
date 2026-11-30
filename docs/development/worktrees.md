@@ -1,19 +1,32 @@
-# 并行开发与 worktree
+# 并行开发与 worktree (可选)
 
-本页记录本仓库的并行开发槽位、独立依赖、`integration` 组合验证与常见故障。目标是在多条短分支同时推进时，工作区互不覆盖、依赖互不影响，冲突在 PR 与集成阶段显式处理。
+> 本页是可选的并行开发参考，不是参与前提。单个 checkout 同样可以提交 PR；无论采用哪种方式，只需遵守下面的“必须遵守的边界”。
 
-## 总体流程
+本页记录维护者当前使用的多 worktree 布局、依赖安装、`integration` 组合验证与常见故障。它适合需要同时推进多条短分支的场景；只做一个改动时，按 `CONTRIBUTING.md` 的普通流程即可。
 
-1. 主目录常驻 `main`，只做落地、发布与必要的集成验证。
+## 必须遵守的边界
+
+这些与具体 Flow 无关：
+
+1. `main` 走 PR、线性历史，团队约定 squash。
+2. `integration` 只做组合验证，每轮复位，不作为 PR 目标。
+3. 运行时 `data/`、`config/*.yaml` 与 `models/` 不跨 checkout 共享；`%APPDATA%` 的主密钥可以共享。
+4. 一个分支同一时间只在一个 checkout 检出。
+5. 同时运行多个实例时避开生产端口 8765；只跑一个实例时用默认端口即可。
+6. 改 `web/` 时跑 `npm run check`，提交前跑 Python 与文档检查。
+
+## 参考流程
+
+1. 如果采用这套布局，主目录常驻 `main`，只做落地、发布与必要的集成验证。
 2. 需要并行开发时，在对应槽位从 `origin/main` 拉一条短分支。
 3. 槽位内使用自己的 `.venv` 与 `node_modules` 跑检查，不跨目录借用主目录依赖。
 4. 推送分支、开 PR，等必需检查通过后 squash 合并，手动删除源分支。
 5. 多条分支需要组合验证时，在 `ncs-verify` 里把它们 squash 到 `integration`，跑一遍本地检查与手动冒烟，再推送。
 6. 验证完立即把 `integration` 复位到 `origin/main`；落地仍然逐条走 PR。
 
-## 槽位与端口
+## 参考布局：槽位与端口
 
-所有工作树放在同一个根目录下，与主仓库同级。下面的命令用 `E:\dev\worktrees` 作示例，按本机实际路径替换 `$WTROOT`。
+如果采用这套布局，工作树放在同一个根目录下，与主仓库同级。下面的槽位、路径与端口都是维护者当前的示例，不是项目要求；命令用 `E:\dev\worktrees` 作示例，按本机实际路径替换 `$WTROOT`。
 
 | 目录 | 端口 | 定位 |
 |---|---|---|
@@ -40,9 +53,9 @@
 | `ncs-docs` | 新文档页面、`mkdocs.yml`、`AGENTS.md`、`README.md`、`CONTRIBUTING.md`、`SECURITY.md`、`LICENSE`、`CHANGELOG.md` 的最终措辞 |
 | `ncs-verify` | 无业务主写，只解决 `integration` 上的组合冲突并提交验证结果 |
 
-“建议主写”不是提交门槛。某个槽位需要改别的模块时，直接在 PR 描述里写清楚，不要因为归属表放弃必要的修改。所有槽位都可以修改 `docs/**`；功能槽位优先只动自己认领的页面，新页面与导航交给 `ncs-docs`。
+“建议主写”不是提交门槛。某个 checkout 需要改别的模块时，直接在 PR 描述里写清楚，不要因为归属表放弃必要的修改。所有 checkout 都可以修改 `docs/**`；功能 checkout 优先只动自己认领的页面，新页面与导航交给 `ncs-docs`。
 
-下面这些文件跨领域，排期时尽量一次只让一个槽位改：
+下面这些文件跨领域，排期时尽量一次只让一个 checkout 改：
 
 | 文件 | 原因 |
 |---|---|
@@ -54,14 +67,14 @@
 | `src/messages.py` | 全站用户可见文本 |
 | `src/web/app.py` | 路由注册与中间件接线 |
 | `mkdocs.yml` | 导航只有一份 |
-| `CHANGELOG.md` | 所有槽位都会追加 |
+| `CHANGELOG.md` | 所有 checkout 都会追加 |
 | `.github/workflows/*`、`pyproject.toml`、`requirements*.txt`、`package*.json` | 构建与 CI 配置 |
 
-## 依赖与运行环境
+## 参考布局：依赖与运行环境
 
-每个 worktree 在自己的根目录有独立的 `.venv` 与 `node_modules`，不使用 junction，也不跨目录调用主目录的解释器。某个槽位升级依赖不会影响其他槽位，某条分支改了依赖也不会污染 `main`。
+采用这套布局时，每个 worktree 在自己的根目录有独立的 `.venv` 与 `node_modules`，不使用 junction，也不跨目录调用主目录的解释器。某个槽位升级依赖不会影响其他槽位，某条分支改了依赖也不会污染 `main`。只用一个 checkout 时，按 `CONTRIBUTING.md` 或[快速开始](../usage/quickstart.md)安装一份即可。
 
-首次创建槽位后，为 8 个槽位分别安装依赖；主目录的依赖单独安装一次：
+采用这套布局时，首次创建槽位后为 8 个槽位分别安装依赖；主目录的依赖单独安装一次：
 
 ```powershell
 $WTROOT = 'E:\dev\worktrees'
@@ -77,7 +90,7 @@ foreach ($slot in $SLOTS) {
 }
 ```
 
-`python` 用机器上的 3.11.9 即可，不要指向生产 venv。先升级 pip 是因为旧版 pip 在中文 Windows 上可能按 GBK 读取带中文注释的 `requirements-dev.txt`；如果仍然失败，再设置 `PYTHONUTF8=1`。首次安装大约 20–40 分钟，之后只有改了依赖的分支需要重装。
+`python` 用机器上的 3.11.9 即可，不要指向生产 venv。先升级 pip 是因为旧版 pip 在中文 Windows 上可能按 GBK 读取带中文注释的 `requirements-dev.txt`；如果仍然失败，再设置 `PYTHONUTF8=1`。首次安装大约 20–40 分钟，之后只有改了依赖的分支需要重装。以上是 Windows PowerShell 示例；其他平台用对应的 `python -m venv`、`pip` 与 `npm ci` 命令。
 
 约定：
 
@@ -94,34 +107,34 @@ foreach ($slot in $SLOTS) {
 
 `CHANGELOG.md`：
 
-1. 所有槽位都可以往 `Unreleased` 的对应小节追加条目。
+1. 所有 checkout 都可以往 `Unreleased` 的对应小节追加条目。
 2. 条目尽量一行说完，追加在本小节末尾，减少冲突区块。
 3. `ncs-docs` 负责最终措辞、顺序与发版时的归档。
 
 `src/messages.py`：
 
-1. 所有槽位都可以按域分组在本域块内追加常量。
+1. 所有 checkout 都可以按域分组在本域块内追加常量。
 2. 不移动已有常量，不跨域重排。
 3. `ncs-platform` 负责结构、命名与去重。
 
 文档：
 
-1. 功能槽位可以在现有页面追加或局部修改自己那部分。
+1. 功能 checkout 可以在现有页面追加或局部修改自己那部分。
 2. 新页面、导航、跨页面重写、README 与 AGENTS 由 `ncs-docs` 负责。
 3. 文档冲突优先在 PR 里解决，不留给集成阶段堆积。
 
-## 分支生命周期
+## 参考布局：分支生命周期
 
-1. 主目录永远在 `main`，只做 `git pull --ff-only`、落地 PR、发版。
+1. 如果采用这套布局，主目录常驻 `main`，只做 `git pull --ff-only`、落地 PR、发版。
 2. 其他槽位空闲时 `git switch --detach origin/main`，保持干净。
 3. 开始任务时在槽位目录内 `git switch -c feat/<domain>-<topic> origin/main`。
 4. 任务结束后推送分支、开 PR、等必需检查；合并后在槽位上 `git switch --detach origin/main`，删除本地分支与远程分支。
 5. 一个分支同一时间只能出现在一个 worktree；报 `already checked out` 时不要强删，先确认另一个槽位是否还在用。
-6. `integration` 只在 `ncs-verify` 检出；建完槽位后不要在别的目录切到它。
+6. 维护者当前让 `integration` 只在 `ncs-verify` 检出；不采用多 worktree 时不需要检出它。
 
 分支名用 `<type>/<短横线短语>`，`type` 与提交类型一致：`feat/cards-upload-retry`、`fix/pipeline-ocr-lock`、`docs/worktree-page`。
 
-## 创建与初始化
+## 参考布局：创建与初始化
 
 先确认仓库只有主工作树：
 
@@ -132,7 +145,7 @@ Set-Location $PROJECT
 git worktree list
 ```
 
-预期只看到 `E:/我的开发/worktree@name-card-studio/name-card-studio`。如果出现旧的 `C:` 路径，先执行 `git worktree prune`，确认旧目录已不存在再继续。
+预期只看到主仓库路径。如果出现旧的 `C:` 路径或其他残留，先执行 `git worktree prune`，确认旧目录已不存在再继续。
 
 创建槽位：
 
@@ -154,7 +167,7 @@ git worktree add "$WTROOT\ncs-verify" integration
 
 ## 检查命令
 
-在任意槽位目录内：
+在任意 checkout 根目录内：
 
 ```powershell
 $PY = '.\.venv\Scripts\python.exe'
@@ -164,19 +177,19 @@ $PY = '.\.venv\Scripts\python.exe'
 & $PY -m mkdocs build --strict
 ```
 
-改过 `web/`、`package.json` 或前端工具链的槽位额外执行：
+改过 `web/`、`package.json` 或前端工具链的 checkout 额外执行：
 
 ```powershell
 npm run check
 ```
 
-测试约定见[测试](testing.md)。`npm run check` 依赖槽位根目录下自己的 `node_modules`，不需要也不能借用其他槽位。
+测试约定见[测试](testing.md)。`npm run check` 依赖当前 checkout 根目录下自己的 `node_modules`，不需要也不能借用其他 checkout。
 
-## 组合验证
+## 维护者组合验证
 
 `integration` 是临时镜像，只用于组合验证。完整规则与冲突回写纪律见 [Git 与发布](git-workflow.md#集成分支)。
 
-建完槽位后，在 `ncs-verify` 内执行：
+维护者当前在 `ncs-verify` 内执行下面的命令；不采用多 worktree 的贡献者可以跳过这一节。
 
 ```powershell
 $WTROOT = 'E:\dev\worktrees'
@@ -213,7 +226,7 @@ git push --force-with-lease origin integration
 
 `integration` 不合并回 `main`。落地按 `git-workflow.md` 的逐条 PR 流程，冲突解法回写到后落地的源分支。
 
-## 删除槽位
+## 参考布局：删除槽位
 
 删除前先停止该槽位的 WebUI 与后台任务，避免 Windows 文件占用导致失败。槽位自己的 `.venv`、`node_modules` 与 `site/` 会随工作树一起删除；需要保留依赖时先把它们移到槽位外：
 
@@ -239,6 +252,10 @@ git worktree prune
 | 删除 worktree 失败 | WebUI、pytest 或编辑器仍占用文件 | 停进程后重试；确认没有未提交改动再用 `--force` |
 | `mkdocs build --strict` 报缺页 | 新页面没有登记导航或链接写错 | 检查 `mkdocs.yml` 与相对链接 |
 | 本地模型找不到 | `model_path` 写成了相对路径或指向别的槽位 | 在 `config/providers.yaml` 用绝对路径指向共享 GGUF |
+
+## 如果你有自己的 Flow
+
+只要满足“必须遵守的边界”，可以用单个 checkout、自己的 worktree 管理器、容器或 IDE 的多根工作区。日常提交 PR 不需要了解槽位布局；需要 `integration` 组合验证时再按维护者流程处理。
 
 ## 为什么不做 scope 硬隔离
 

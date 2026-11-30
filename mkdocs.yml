@@ -57,7 +57,7 @@ nav:
       - Markdown 规范: development/markdown-style.md
       - 安全与路径脱敏: development/security.md
       - Git 与发布: development/git-workflow.md
-      - 并行开发与 worktree: development/worktrees.md
+      - 并行开发与 worktree (可选): development/worktrees.md
       - Docstring 示例: development/docstring-guide.md
       - 文档工作流: development/docs-workflow.md
       - 测试: development/testing.md

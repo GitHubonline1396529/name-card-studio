@@ -48,7 +48,7 @@ def test_messages_include_preferred_language(
     extractor_instance = extractor.LLMExtractor(
         _llm_config(), cache_path=tmp_path / "cache.json"
     )
-    messages = extractor_instance._messages("张伟", {})
+    messages = extractor_instance._messages("张三", {})
     extractor_instance.close()
 
     assert "当前语言：中文" in messages[1]["content"]

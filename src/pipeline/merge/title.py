@@ -25,7 +25,7 @@ EN_TITLE_WORD_RE = re.compile(
     re.I,
 )
 
-# 英文人名（Qian LIU / Emily Chen）+ 职位，只保留职位部分
+# 英文人名（Qian LIU / Alice Chen）+ 职位，只保留职位部分
 EN_NAME_PREFIX_RE = re.compile(
     r"^([A-Z][A-Za-z'’.-]+(?:\s+[A-Z][A-Za-z'’.-]+){0,2})\s+(.+)$"
 )

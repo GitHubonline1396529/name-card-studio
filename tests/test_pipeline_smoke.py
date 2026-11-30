@@ -30,6 +30,6 @@ def test_rendered_card_is_read_by_the_full_pipeline(tmp_path: Path) -> None:
     result = ocr.run(prepared.image)
     rule = fields.extract(result.full_text)
 
-    assert rule.values["mobile"] == "18688881234"
-    assert rule.values["email"] == "emily.chen@novarobotics.com"
-    assert rule.values["website"] == "novarobotics.com"
+    assert rule.values["mobile"] == "13800138001"
+    assert rule.values["email"] == "alice.chen@example.com"
+    assert rule.values["website"] == "example.com"

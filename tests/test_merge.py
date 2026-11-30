@@ -9,7 +9,7 @@ from src.pipeline.merge import language
 
 def test_norm_removes_punctuation_and_case() -> None:
     """Normalise text to lowercase without punctuation or spaces."""
-    assert merge.norm("上海 Douying，物流！") == "上海douying物流"
+    assert merge.norm("上海 Example，物流！") == "上海example物流"
 
 
 def test_split_values_handles_slash_and_semicolon() -> None:
@@ -24,19 +24,19 @@ def test_split_values_handles_slash_and_semicolon() -> None:
 
 def test_ground_exact_match() -> None:
     """Report an exact match for text copied from the OCR output."""
-    assert merge.ground("张伟", "张伟 销售经理") == (True, True)
+    assert merge.ground("张三", "张三 销售经理") == (True, True)
 
 
 def test_ground_rejects_short_fabricated_name() -> None:
     """Reject a short value that does not appear in the OCR text."""
-    assert merge.ground("李娜", "张伟 销售经理") == (False, False)
+    assert merge.ground("李四", "张三 销售经理") == (False, False)
 
 
 def test_ground_allows_minor_ocr_differences_for_long_values() -> None:
     """Accept a long address that differs only in spacing."""
     ok, exact = merge.ground(
-        "上海市浦东新区世纪大道100号",
-        "上海市浦东新区世纪大道 100 号",
+        "上海市浦东新区示例路3号",
+        "上海市浦东新区示例路 3 号",
     )
     assert ok
     assert exact
@@ -50,7 +50,7 @@ def test_has_overlap_uses_bigrams() -> None:
 
 def test_business_from_company_recognizes_industry() -> None:
     """Infer the business from explicit industry words in the company name."""
-    assert merge.business_from_company("上海斗鹰国际物流有限公司") == "物流服务"
+    assert merge.business_from_company("上海示例国际物流有限公司") == "物流服务"
     assert merge.business_from_company("某某科技有限公司") == ""
 
 
@@ -61,10 +61,10 @@ def test_merge_prefers_rule_contacts(sample_text: str) -> None:
         raw_text=sample_text,
         rule=rule,
         llm_values={
-            "name": "张伟",
-            "company": "上海斗鹰国际物流有限公司",
+            "name": "张三",
+            "company": "上海示例国际物流有限公司",
             "title": "销售经理",
-            "address": "上海市浦东新区世纪大道 100 号环球金融中心 18 楼",
+            "address": "上海市浦东新区示例路 3 号",
             "main_business": "国际货运代理",
             "mobile": "13900139000",
         },
@@ -73,8 +73,8 @@ def test_merge_prefers_rule_contacts(sample_text: str) -> None:
     )
 
     assert result.record["mobile"] == "13800138000"
-    assert result.record["name"] == "张伟"
-    assert result.record["company"] == "上海斗鹰国际物流有限公司"
+    assert result.record["name"] == "张三"
+    assert result.record["company"] == "上海示例国际物流有限公司"
     assert result.record["title"] == "销售经理"
     assert result.record["main_business"] == "国际货运代理"
     assert result.confidence >= 0.7
@@ -87,9 +87,9 @@ def test_merge_drops_ungrounded_address(sample_text: str) -> None:
         raw_text=sample_text,
         rule=rule,
         llm_values={
-            "name": "张伟",
-            "company": "上海斗鹰国际物流有限公司",
-            "address": "北京市朝阳区建国路 1 号",
+            "name": "张三",
+            "company": "上海示例国际物流有限公司",
+            "address": "北京市朝阳区示例路 1 号",
         },
         ocr_mean=0.95,
         ocr_min=0.9,
@@ -124,8 +124,8 @@ def test_merge_splits_department_tail_title(sample_text: str) -> None:
         raw_text=raw_text,
         rule=rule,
         llm_values={
-            "name": "张伟",
-            "company": "上海斗鹰国际物流有限公司",
+            "name": "张三",
+            "company": "上海示例国际物流有限公司",
             "department": "业务部经理",
             "title": "经理",
         },
@@ -142,16 +142,16 @@ def test_dedupe_keys_priority() -> None:
     keys = merge.dedupe_keys(
         {
             "mobile": "13800138000",
-            "landline": "021-66775102",
-            "email": "ZHANGWEI@douying.com",
-            "name": "张伟",
-            "company": "上海斗鹰国际物流有限公司",
+            "landline": "021-00000002",
+            "email": "ZHANGSAN@example.com",
+            "name": "张三",
+            "company": "上海示例国际物流有限公司",
         }
     )
 
     assert keys[0] == "mobile:13800138000"
-    assert "tel:02166775102" in keys
-    assert "email:zhangwei@douying.com" in keys
+    assert "tel:02100000002" in keys
+    assert "email:zhangsan@example.com" in keys
     assert any(key.startswith("nc:") for key in keys)
 
 
@@ -160,12 +160,12 @@ def test_merge_prefers_chinese_name_and_title(monkeypatch) -> None:
     monkeypatch.setattr(config, "PREFERRED_LANGUAGE", "zh")
     raw_text = "\n".join(
         [
-            "上海斗鹰国际物流有限公司",
-            "Emily Chen",
-            "张垚",
+            "上海示例国际物流有限公司",
+            "Alice Chen",
+            "陈晨",
             "Sales",
             "销售",
-            "邮箱：ozzy.zhang@shfhlogistics.com",
+            "邮箱：alex.chen@example.com",
         ]
     )
     rule = fields.extract(raw_text)
@@ -173,8 +173,8 @@ def test_merge_prefers_chinese_name_and_title(monkeypatch) -> None:
         raw_text=raw_text,
         rule=rule,
         llm_values={
-            "name": "Emily Chen",
-            "company": "上海斗鹰国际物流有限公司",
+            "name": "Alice Chen",
+            "company": "上海示例国际物流有限公司",
             "department": "",
             "title": "Sales",
             "address": "",
@@ -184,7 +184,7 @@ def test_merge_prefers_chinese_name_and_title(monkeypatch) -> None:
         ocr_min=0.9,
     )
 
-    assert result.record["name"] == "张垚"
+    assert result.record["name"] == "陈晨"
     assert result.record["title"] == "销售"
     assert any("姓名原为英文" in reason for reason in result.reasons)
     assert any("职位原为英文" in reason for reason in result.reasons)
@@ -196,11 +196,11 @@ def test_merge_keeps_english_name_without_chinese_variant(monkeypatch) -> None:
     monkeypatch.setattr(config, "PREFERRED_LANGUAGE", "zh")
     raw_text = "\n".join(
         [
-            "深圳诺瓦机器人有限公司",
-            "Emily Chen",
+            "深圳示例机器人有限公司",
+            "Alice Chen",
             "Business Development · Business Development Manager",
-            "Email: emily.chen@novarobotics.com",
-            "地址：深圳市南山区科技园科苑路 15 号",
+            "Email: alice.chen@example.com",
+            "地址：深圳市南山区示例路 2 号",
         ]
     )
     rule = fields.extract(raw_text)
@@ -208,18 +208,18 @@ def test_merge_keeps_english_name_without_chinese_variant(monkeypatch) -> None:
         raw_text=raw_text,
         rule=rule,
         llm_values={
-            "name": "Emily Chen",
-            "company": "深圳诺瓦机器人有限公司",
+            "name": "Alice Chen",
+            "company": "深圳示例机器人有限公司",
             "department": "Business Development",
             "title": "Business Development Manager",
-            "address": "深圳市南山区科技园科苑路 15 号",
+            "address": "深圳市南山区示例路 2 号",
             "main_business": "",
         },
         ocr_mean=0.95,
         ocr_min=0.9,
     )
 
-    assert result.record["name"] == "Emily Chen"
+    assert result.record["name"] == "Alice Chen"
     assert result.record["title"] == "Business Development Manager"
     assert not any("当前语言" in reason for reason in result.reasons)
 
@@ -231,10 +231,10 @@ def test_merge_skips_language_checks_on_english_only_card(
     monkeypatch.setattr(config, "PREFERRED_LANGUAGE", "zh")
     raw_text = "\n".join(
         [
-            "Shenzhen Nova Robotics Co., Ltd",
-            "Emily Chen",
+            "Shenzhen Example Robotics Co., Ltd",
+            "Alice Chen",
             "Business Development Manager",
-            "emily.chen@novarobotics.com",
+            "alice.chen@example.com",
         ]
     )
     rule = fields.extract(raw_text)
@@ -242,8 +242,8 @@ def test_merge_skips_language_checks_on_english_only_card(
         raw_text=raw_text,
         rule=rule,
         llm_values={
-            "name": "Emily Chen",
-            "company": "Shenzhen Nova Robotics Co., Ltd",
+            "name": "Alice Chen",
+            "company": "Shenzhen Example Robotics Co., Ltd",
             "department": "",
             "title": "Business Development Manager",
             "address": "",
@@ -253,7 +253,7 @@ def test_merge_skips_language_checks_on_english_only_card(
         ocr_min=0.9,
     )
 
-    assert result.record["name"] == "Emily Chen"
+    assert result.record["name"] == "Alice Chen"
     assert not any("当前语言" in reason for reason in result.reasons)
 
 
@@ -265,7 +265,7 @@ def test_merge_flags_ambiguous_company_language(monkeypatch) -> None:
             "上海甲物流有限公司",
             "上海乙供应链有限公司",
             "Example Trading Co., Ltd",
-            "张伟",
+            "张三",
             "销售经理",
         ]
     )
@@ -274,7 +274,7 @@ def test_merge_flags_ambiguous_company_language(monkeypatch) -> None:
         raw_text=raw_text,
         rule=rule,
         llm_values={
-            "name": "张伟",
+            "name": "张三",
             "company": "Example Trading Co., Ltd",
             "department": "",
             "title": "销售经理",
@@ -294,10 +294,10 @@ def test_merge_flags_ambiguous_name_language(monkeypatch) -> None:
     monkeypatch.setattr(config, "PREFERRED_LANGUAGE", "zh")
     raw_text = "\n".join(
         [
-            "上海斗鹰国际物流有限公司",
-            "Emily Chen",
-            "张垚",
-            "李娜",
+            "上海示例国际物流有限公司",
+            "Alice Chen",
+            "陈晨",
+            "李四",
             "销售经理",
         ]
     )
@@ -306,8 +306,8 @@ def test_merge_flags_ambiguous_name_language(monkeypatch) -> None:
         raw_text=raw_text,
         rule=rule,
         llm_values={
-            "name": "Emily Chen",
-            "company": "上海斗鹰国际物流有限公司",
+            "name": "Alice Chen",
+            "company": "上海示例国际物流有限公司",
             "department": "",
             "title": "销售经理",
             "address": "",
@@ -317,7 +317,7 @@ def test_merge_flags_ambiguous_name_language(monkeypatch) -> None:
         ocr_min=0.9,
     )
 
-    assert result.record["name"] == "Emily Chen"
+    assert result.record["name"] == "Alice Chen"
     assert any("姓名同时存在" in reason for reason in result.reasons)
 
 
@@ -326,8 +326,8 @@ def test_merge_accepts_mixed_language_value(monkeypatch) -> None:
     monkeypatch.setattr(config, "PREFERRED_LANGUAGE", "zh")
     raw_text = "\n".join(
         [
-            "上海斗鹰国际物流有限公司",
-            "张伟",
+            "上海示例国际物流有限公司",
+            "张三",
             "IT 经理",
         ]
     )
@@ -336,8 +336,8 @@ def test_merge_accepts_mixed_language_value(monkeypatch) -> None:
         raw_text=raw_text,
         rule=rule,
         llm_values={
-            "name": "张伟",
-            "company": "上海斗鹰国际物流有限公司",
+            "name": "张三",
+            "company": "上海示例国际物流有限公司",
             "department": "",
             "title": "IT 经理",
             "address": "",
@@ -357,7 +357,7 @@ def test_main_business_flags_wrong_language(monkeypatch) -> None:
     reasons: list[str] = []
     record = {"main_business": "Logistics services"}
 
-    language.check_main_business(record, "上海斗鹰国际物流有限公司", reasons)
+    language.check_main_business(record, "上海示例国际物流有限公司", reasons)
 
     assert reasons
     assert "公司主营业务" in reasons[0]

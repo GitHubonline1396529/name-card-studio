@@ -7,8 +7,8 @@ scored:
       {
         "file": "card_01.jpg",
         "expected": {
-          "name": "张伟",
-          "company": "北京星河科技有限公司",
+          "name": "张三",
+          "company": "北京示例科技有限公司",
           "mobile": "13800138000"
         }
       }

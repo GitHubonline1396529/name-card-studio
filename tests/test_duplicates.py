@@ -85,13 +85,13 @@ def test_deleting_the_canonical_promotes_the_next_card() -> None:
 def test_name_and_company_build_one_key() -> None:
     """A name is only a key together with the company."""
     cards = [
-        _card("a", "2026-01-01", name="张伟"),
-        _card("b", "2026-01-02", name="张伟"),
+        _card("a", "2026-01-01", name="张三"),
+        _card("b", "2026-01-02", name="张三"),
     ]
     assert duplicates.duplicate_index(cards) == {}
 
-    cards[0]["entries"][0]["company"] = "斗鹰"
-    cards[1]["entries"][0]["company"] = "斗鹰"
+    cards[0]["entries"][0]["company"] = "示例"
+    cards[1]["entries"][0]["company"] = "示例"
     assert duplicates.duplicate_index(cards)["b"]["duplicate_of"] == "a"
 
 

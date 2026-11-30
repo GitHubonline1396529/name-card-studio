@@ -62,7 +62,7 @@
 
 `can_delete` 由服务端按卡主、`admin`、`su` 与非 canonical 重复卡计算。重复卡由 `src.core.duplicates` 实时计算，不写入 `meta.json`；`duplicate_of` 指向该组最早创建的卡片。删除整卡与删除图片使用同一套判断，失败返回 403。
 
-`PATCH /api/cards/{card_id}/fields` 接受 `{"entries": [{"name": "张伟", "company": "..."}]}`。每项只需带要修改的字段，数组长度必须与现有 `entries` 一致，只接受 `config.FIELDS` 中的字段。内部键 `entry_index`、`confidence` 与复核元数据会保留。已复核卡返回 400，更新成功后返回完整详情。
+`PATCH /api/cards/{card_id}/fields` 接受 `{"entries": [{"name": "张三", "company": "..."}]}`。每项只需带要修改的字段，数组长度必须与现有 `entries` 一致，只接受 `config.FIELDS` 中的字段。内部键 `entry_index`、`confidence` 与复核元数据会保留。已复核卡返回 400，更新成功后返回完整详情。
 
 `PATCH /api/cards/{card_id}/review` 接受 `{"reviewed": true}` 或 `{"reviewed": false}`。卡片没有 `entries` 时不能标记为已复核。标记已复核会记录当前用户为 `reviewer`，切回未复核会清空。已复核后，`needs_review` 与 `review_reasons` 在 API 中按空处理，原始原因仍保存在 `meta.json`；切回未复核后自动恢复。已复核卡的 `/ocr` 与 `/reprocess` 返回 400。
 

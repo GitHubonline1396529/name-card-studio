@@ -106,7 +106,7 @@ def test_write_dataset_reuses_cards_when_count_exceeds_specs(
     paths = card_factory.write_dataset(tmp_path, count=5, seed=5)
 
     assert len(paths) == 5
-    assert paths[4].name.startswith("名片_05_张伟")
+    assert paths[4].name.startswith("名片_05_张三")
 
 
 def test_font_falls_back_when_candidates_are_missing(

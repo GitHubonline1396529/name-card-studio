@@ -74,7 +74,7 @@ def test_add_upload_marks_existing_result_stale(
 ) -> None:
     """Flag a card for another LLM pass after a new image arrives."""
     meta, _ = card_store.create_card([(image_bytes, "front.png")])
-    meta["entries"] = [{"entry_index": 1, "name": "张伟"}]
+    meta["entries"] = [{"entry_index": 1, "name": "张三"}]
     card_store.save(meta)
 
     updated = card_store.add_upload(meta["id"], second_image_bytes, "back.png")
@@ -263,8 +263,8 @@ def test_set_nature_rejects_unknown_values(
 def _seed_entry(card_store: CardStore, meta: dict, **values: object) -> dict:
     entry = {
         "entry_index": 1,
-        "name": "张伟",
-        "company": "上海斗鹰国际物流有限公司",
+        "name": "张三",
+        "company": "上海示例国际物流有限公司",
         "mobile": "13800138000",
         "confidence": 0.61,
         "needs_review": True,
@@ -369,17 +369,17 @@ def test_update_fields_persists_values_and_label(
 
     updated = card_store.update_fields(
         meta["id"],
-        [{"name": "李娜", "company": "新公司", "mobile": "13900139000"}],
+        [{"name": "李四", "company": "新公司", "mobile": "13900139000"}],
     )
 
     entry = updated["entries"][0]
-    assert entry["name"] == "李娜"
+    assert entry["name"] == "李四"
     assert entry["company"] == "新公司"
     assert entry["mobile"] == "13900139000"
     assert entry["confidence"] == 0.61
     assert entry["needs_review"] is True
     assert entry["review_reasons"] == ["手机号置信度偏低"]
-    assert updated["label"] == "李娜 · 新公司"
+    assert updated["label"] == "李四 · 新公司"
 
 
 def test_update_fields_rejects_unknown_field(
@@ -404,7 +404,7 @@ def test_update_fields_rejects_reviewed_card(
     card_store.set_reviewed(meta["id"], True)
 
     with pytest.raises(CardError, match="已复核"):
-        card_store.update_fields(meta["id"], [{"name": "李娜"}])
+        card_store.update_fields(meta["id"], [{"name": "李四"}])
 
 
 def test_add_upload_clears_reviewed_state(
@@ -433,11 +433,11 @@ def test_public_list_entries_expose_data_view_fields(
     meta["entries"] = [
         {
             "entry_index": 1,
-            "name": "张伟",
-            "company": "上海斗鹰国际物流有限公司",
+            "name": "张三",
+            "company": "上海示例国际物流有限公司",
             "main_business": "国际物流与货运代理",
             "mobile": "13800138000",
-            "wechat": "zhangwei_tech",
+            "wechat": "zhangsan_tech",
             "qr_wx": "https://u.wechat.com/abc",
         }
     ]
@@ -447,11 +447,11 @@ def test_public_list_entries_expose_data_view_fields(
     assert public["entries"] == [
         {
             "entry_index": 1,
-            "name": "张伟",
-            "company": "上海斗鹰国际物流有限公司",
+            "name": "张三",
+            "company": "上海示例国际物流有限公司",
             "main_business": "国际物流与货运代理",
             "mobile": "13800138000",
-            "wechat": "zhangwei_tech",
+            "wechat": "zhangsan_tech",
             "has_qr": True,
         }
     ]
@@ -466,7 +466,7 @@ def test_public_detail_strips_legacy_qr_prefix(
     meta["entries"] = [
         {
             "entry_index": 1,
-            "name": "张伟",
+            "name": "张三",
             "qr_wx": "个人微信 https://u.wechat.com/abc",
         }
     ]

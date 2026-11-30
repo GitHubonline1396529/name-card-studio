@@ -14,7 +14,7 @@ from src.pipeline.ocr import (
 def test_normalize_output_reads_text_scores_and_boxes() -> None:
     """Convert a RapidOCR result object into line records."""
     out = SimpleNamespace(
-        txts=["张伟", " 销售经理 "],
+        txts=["张三", " 销售经理 "],
         scores=[0.98, 0.91],
         boxes=[
             [[0, 0], [20, 0], [20, 10], [0, 10]],
@@ -24,14 +24,14 @@ def test_normalize_output_reads_text_scores_and_boxes() -> None:
 
     lines = _normalize_output(out)
 
-    assert [line.text for line in lines] == ["张伟", "销售经理"]
+    assert [line.text for line in lines] == ["张三", "销售经理"]
     assert [line.score for line in lines] == [0.98, 0.91]
     assert lines[0].box == [[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]]
 
 
 def test_normalize_output_defaults_missing_scores_and_boxes() -> None:
     """Fall back to full confidence and empty boxes when fields are absent."""
-    out = SimpleNamespace(txts=["张伟"], scores=None, boxes=None)
+    out = SimpleNamespace(txts=["张三"], scores=None, boxes=None)
 
     lines = _normalize_output(out)
 
@@ -42,11 +42,11 @@ def test_normalize_output_defaults_missing_scores_and_boxes() -> None:
 
 def test_normalize_output_skips_blank_text() -> None:
     """Drop empty and whitespace-only recognitions."""
-    out = SimpleNamespace(txts=["张伟", "", "   "], scores=[0.9, 0.8, 0.7])
+    out = SimpleNamespace(txts=["张三", "", "   "], scores=[0.9, 0.8, 0.7])
 
     lines = _normalize_output(out)
 
-    assert [line.text for line in lines] == ["张伟"]
+    assert [line.text for line in lines] == ["张三"]
 
 
 def test_normalize_output_returns_empty_without_txts() -> None:
@@ -58,11 +58,11 @@ def test_sort_reading_order_groups_rows_and_sorts_columns() -> None:
     """Read rows top to bottom and each row left to right."""
     top_left = _line("公司", x=0, y=0)
     top_right = _line("部门", x=100, y=0)
-    bottom = _line("张伟", x=0, y=40)
+    bottom = _line("张三", x=0, y=40)
 
     ordered = _sort_reading_order([top_right, bottom, top_left])
 
-    assert [line.text for line in ordered] == ["公司", "部门", "张伟"]
+    assert [line.text for line in ordered] == ["公司", "部门", "张三"]
 
 
 def test_sort_reading_order_keeps_lines_without_boxes() -> None:

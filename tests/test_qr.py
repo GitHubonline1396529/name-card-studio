@@ -100,9 +100,9 @@ def test_fill_record_flags_undecodable_symbol() -> None:
 
 def test_fill_record_ignores_scan_without_codes() -> None:
     """Leave the record untouched when no symbol was found."""
-    record = {"name": "张伟"}
+    record = {"name": "张三"}
     assert fill_record(record, QRScan()) == []
-    assert record == {"name": "张伟"}
+    assert record == {"name": "张三"}
 
 
 def _barcode(text: str, valid: bool) -> SimpleNamespace:

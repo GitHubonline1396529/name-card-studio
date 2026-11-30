@@ -150,15 +150,15 @@ def sample_text() -> str:
     """Return OCR text of one complete business card."""
     return "\n".join(
         [
-            "上海斗鹰国际物流有限公司",
-            "张伟",
+            "上海示例国际物流有限公司",
+            "张三",
             "销售经理",
             "手机：138 0013 8000",
-            "电话：021-6677 5102",
-            "传真：021-6677 5103",
-            "邮箱：zhangwei@douying.com",
-            "网址：www.douying.com",
-            "微信：zhangwei_tech",
-            "地址：上海市浦东新区世纪大道 100 号环球金融中心 18 楼",
+            "电话：021-0000 0002",
+            "传真：021-0000 0003",
+            "邮箱：zhangsan@example.com",
+            "网址：www.example.com",
+            "微信：zhangsan_tech",
+            "地址：上海市浦东新区示例路 3 号",
         ]
     )

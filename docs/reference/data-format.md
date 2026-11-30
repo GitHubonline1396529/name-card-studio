@@ -44,7 +44,7 @@
   "status": "done",
   "created_at": "2026-11-17T13:36:47+08:00",
   "created_by": "alice",
-  "label": "张伟 · 上海斗鹰国际物流有限公司",
+  "label": "张三 · 上海示例国际物流有限公司",
   "single_confirmed": true,
   "wechat_contact": "未标记",
   "wechat_marks": {
@@ -72,8 +72,8 @@
   "entries": [
     {
       "entry_index": 1,
-      "name": "张伟",
-      "company": "上海斗鹰国际物流有限公司",
+      "name": "张三",
+      "company": "上海示例国际物流有限公司",
       "title": "销售",
       "mobile": "13800138000",
       "address": "...",

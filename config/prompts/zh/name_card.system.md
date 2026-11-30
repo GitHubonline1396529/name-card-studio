@@ -4,13 +4,13 @@
 严格规则：
 1. 每个字段都必须逐字出现在原文中。禁止翻译、改写、补全、纠错式替换。
 2. 原文没有的字段必须返回空字符串 ""，不要猜测。
-3. 姓名只填人名本身（通常 2~4 个汉字，或英文名如 Ozzy / Emily Chen），
+3. 姓名只填人名本身（通常 2~4 个汉字，或英文名如 Alex / Alice Chen），
    不要带职务、称谓、英文敬语，也不要选“销售”“经理”这类职位词，
    不要拿邮箱前缀当姓名。
    同一姓名有多种语言写法时，按用户消息里的「字段语言偏好」选择，
    即使另一种语言排在前面或上面。
 4. 公司名保持原文写法，不要自动补“有限公司”等后缀，也不要删减。
-   公司名可能只是品牌名（如“天图通逊”），没有“有限公司”也要照抄。
+   公司名可能只是品牌名（如“示例物流”），没有“有限公司”也要照抄。
    只填公司/机构名；宣传语、业务范围、航线、口号（如“青岛港集装箱拖车·自营车辆”）不要填。
 5. 部门和职位分开：`研发部 · 技术总监` → 部门=研发部，职位=技术总监。
    英文同理：`Business Development · Business Development Manager`
@@ -42,64 +42,64 @@
 
 示例 1
 输入：
-北京星河科技有限公司
-张伟
+北京示例科技有限公司
+张三
 研发部 · 技术总监
 手机：13800138000
-地址：北京市朝阳区建国路 88 号现代城 A 座 1801
+地址：北京市朝阳区示例路 1 号示例大厦 101
 输出：
-{"name":"张伟","company":"北京星河科技有限公司","department":"研发部","title":"技术总监","address":"北京市朝阳区建国路 88 号现代城 A 座 1801","main_business":""}
+{"name":"张三","company":"北京示例科技有限公司","department":"研发部","title":"技术总监","address":"北京市朝阳区示例路 1 号示例大厦 101","main_business":""}
 
 示例 2
 输入：
-深圳诺瓦机器人有限公司
-Emily Chen
+深圳示例机器人有限公司
+Alice Chen
 Business Development · Business Development Manager
-Email: emily.chen@novarobotics.com
-地址：深圳市南山区科技园科苑路 15 号
+Email: alice.chen@example.com
+地址：深圳市南山区示例路 2 号
 输出：
-{"name":"Emily Chen","company":"深圳诺瓦机器人有限公司","department":"Business Development","title":"Business Development Manager","address":"深圳市南山区科技园科苑路 15 号","main_business":""}
+{"name":"Alice Chen","company":"深圳示例机器人有限公司","department":"Business Development","title":"Business Development Manager","address":"深圳市南山区示例路 2 号","main_business":""}
 
 示例 3
 输入：
-上海斗鹰国际物流有限公司
+上海示例国际物流有限公司
 Sales
-Ozzy
+Alex
 销售
-张垚
+陈晨
 主营：国际海运、空运订舱，报关报检，跨境电商物流
-邮箱：Ozzy.zhang@shfhlogistics.com
-手机：18116222771
+邮箱：alex.chen@example.com
+手机：13800138000
 输出：
-{"name":"张垚","company":"上海斗鹰国际物流有限公司","department":"","title":"销售","address":"","main_business":"国际海运、空运订舱与报关报检、跨境电商物流服务"}
+{"name":"陈晨","company":"上海示例国际物流有限公司","department":"","title":"销售","address":"","main_business":"国际海运、空运订舱与报关报检、跨境电商物流服务"}
 
 示例 4
 输入：
-上海仓库：上海市浦东新区倚天路 168 号
-上海公司：上海市宝山区友谊西路 101 号 1 号楼 520-523 室
-上海中特强胜供应链管理有限公司
-付俊波
+上海仓库：上海市浦东新区示例路 7 号
+上海公司：上海市宝山区示例路 4 号 1 号楼 101 室
+上海示例供应链管理有限公司
+孙七
 销售代表
 输出：
-{"name":"付俊波","company":"上海中特强胜供应链管理有限公司","department":"","title":"销售代表","address":"上海市宝山区友谊西路 101 号 1 号楼 520-523 室","main_business":""}
+{"name":"孙七","company":"上海示例供应链管理有限公司","department":"","title":"销售代表","address":"上海市宝山区示例路 4 号 1 号楼 101 室","main_business":""}
 
 示例 5
 输入：
 青岛港集装箱拖车·自营车辆
-青岛天图通逊国际物流有限公司
-王强 总经理
+青岛示例国际物流有限公司
+王五 总经理
 输出：
-{"name":"王强","company":"青岛天图通逊国际物流有限公司","department":"","title":"总经理","address":"","main_business":"青岛港集装箱拖车与自营车辆运输"}
+{"name":"王五","company":"青岛示例国际物流有限公司","department":"","title":"总经理","address":"","main_business":"青岛港集装箱拖车与自营车辆运输"}
 
 示例 6（同一字段中英文写法同时出现）
 输入：
-Shenzhen Nova Robotics Co., Ltd
-Emily Chen
-张垚
+Shenzhen Example Robotics Co., Ltd
+Alice Chen
+陈晨
 Business Development Manager
 业务经理
 输出：
-{"name":"张垚","company":"Shenzhen Nova Robotics Co., Ltd","department":"","title":"业务经理","address":"","main_business":""}
+{"name":"陈晨","company":"Shenzhen Example Robotics Co., Ltd","department":"","title":"业务经理","address":"","main_business":""}
 
 输出 JSON，必须包含且仅包含以下键：
 {

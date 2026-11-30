@@ -35,7 +35,7 @@ def test_export_creates_data_and_ocr_sheets(
 ) -> None:
     """Write both sheets with the documented header order."""
     meta, _ = card_store.create_card([(image_bytes, "front.png")])
-    _add_entry(card_store, meta, name="张伟", mobile="13800138000")
+    _add_entry(card_store, meta, name="张三", mobile="13800138000")
 
     path = exporter.export_cards(card_store, tmp_path / "out.xlsx")
     workbook = load_workbook(path)
@@ -46,7 +46,7 @@ def test_export_creates_data_and_ocr_sheets(
     assert headers == config.EXPORT_HEADERS
     assert sheet.max_row == 2
     assert sheet.cell(row=2, column=1).value == meta["id"]
-    assert sheet.cell(row=2, column=2).value == "张伟"
+    assert sheet.cell(row=2, column=2).value == "张三"
 
 
 def test_export_writes_nature_and_salesperson_columns(
@@ -58,7 +58,7 @@ def test_export_writes_nature_and_salesperson_columns(
     meta, _ = card_store.create_card(
         [(image_bytes, "front.png")], created_by="alice"
     )
-    _add_entry(card_store, meta, name="张伟")
+    _add_entry(card_store, meta, name="张三")
     card_store.set_nature(meta["id"], "潜在客户")
     card_store.set_wechat_mark(meta["id"], "alice", "已加")
     card_store.set_wechat_mark(meta["id"], "bob", "待通过")
@@ -108,7 +108,7 @@ def test_export_joins_multiple_users_in_sorted_order(
 ) -> None:
     """Usernames in one salesperson column are sorted and joined with `、`."""
     first, _ = card_store.create_card([(image_bytes, "front.png")])
-    _add_entry(card_store, first, name="张伟")
+    _add_entry(card_store, first, name="张三")
     for username in ("carol", "alice"):
         card_store.set_wechat_mark(first["id"], username, "已加")
 
@@ -131,8 +131,8 @@ def test_export_marks_duplicates_across_cards(
     """Mark both rows when two cards share the same mobile number."""
     first, _ = card_store.create_card([(image_bytes, "a.png")])
     second, _ = card_store.create_card([(second_image_bytes, "b.png")])
-    _add_entry(card_store, first, name="张伟", mobile="13800138000")
-    _add_entry(card_store, second, name="李娜", mobile="13800138000")
+    _add_entry(card_store, first, name="张三", mobile="13800138000")
+    _add_entry(card_store, second, name="李四", mobile="13800138000")
 
     path = exporter.export_cards(card_store, tmp_path / "out.xlsx")
     sheet = load_workbook(path)[config.DATA_SHEET]
@@ -149,7 +149,7 @@ def test_export_clears_review_columns_for_reviewed_cards(
 ) -> None:
     """Export a reviewed card as not needing review, without reasons."""
     meta, _ = card_store.create_card([(image_bytes, "front.png")])
-    _add_entry(card_store, meta, name="张伟")
+    _add_entry(card_store, meta, name="张三")
     meta = card_store.get(meta["id"])
     meta["entries"][0]["needs_review"] = True
     meta["entries"][0]["review_reasons"] = ["手机号置信度偏低"]
@@ -172,7 +172,7 @@ def test_export_uses_timestamped_file_when_target_locked(
 ) -> None:
     """Write a timestamped workbook when the target file is locked."""
     meta, _ = card_store.create_card([(image_bytes, "front.png")])
-    _add_entry(card_store, meta, name="张伟")
+    _add_entry(card_store, meta, name="张三")
     target = tmp_path / "out.xlsx"
 
     from openpyxl import Workbook

@@ -23,11 +23,11 @@ def _seed_card(card_store: CardStore, image_bytes: bytes) -> tuple[str, dict]:
     meta["entries"] = [
         {
             "entry_index": 1,
-            "name": "张伟",
-            "company": "上海斗鹰国际物流有限公司",
+            "name": "张三",
+            "company": "上海示例国际物流有限公司",
             "main_business": "国际物流与货运代理",
             "mobile": "13800138000",
-            "wechat": "zhangwei_tech",
+            "wechat": "zhangsan_tech",
             "qr_wx": WECHAT_LINK,
         }
     ]
@@ -126,11 +126,11 @@ def test_list_cards_returns_data_view_fields(
 
     assert response.status_code == 200
     entry = response.json()["cards"][0]["entries"][0]
-    assert entry["name"] == "张伟"
-    assert entry["company"] == "上海斗鹰国际物流有限公司"
+    assert entry["name"] == "张三"
+    assert entry["company"] == "上海示例国际物流有限公司"
     assert entry["main_business"] == "国际物流与货运代理"
     assert entry["mobile"] == "13800138000"
-    assert entry["wechat"] == "zhangwei_tech"
+    assert entry["wechat"] == "zhangsan_tech"
     assert entry["has_qr"] is True
     card = response.json()["cards"][0]
     assert card["id"] == card_id
@@ -154,7 +154,7 @@ def test_update_wechat_mark_persists_per_user(
     assert card["my_wechat_contact"] == "已加"
     assert card["wechat_contact"] == "已加"
     assert card["wechat_mark_summary"]["已加"] == ["su"]
-    assert card["entries"][0]["name"] == "张伟"
+    assert card["entries"][0]["name"] == "张三"
     stored = card_store.get(card_id)
     assert stored["wechat_marks"]["su"]["status"] == "已加"
     assert stored["wechat_contact"] == "未标记"
@@ -320,7 +320,7 @@ def test_update_fields_persists_edited_values(
         json={
             "entries": [
                 {
-                    "name": "李娜",
+                    "name": "李四",
                     "company": "新公司",
                     "mobile": "13900139000",
                 }
@@ -330,10 +330,10 @@ def test_update_fields_persists_edited_values(
 
     assert response.status_code == 200
     card = response.json()["card"]
-    assert card["entries"][0]["name"] == "李娜"
+    assert card["entries"][0]["name"] == "李四"
     assert card["entries"][0]["company"] == "新公司"
     assert card["entries"][0]["confidence"] == 0.8
-    assert card["label"] == "李娜 · 新公司"
+    assert card["label"] == "李四 · 新公司"
 
 
 def test_update_fields_rejects_unknown_field(
@@ -379,7 +379,7 @@ def test_review_hides_badge_and_locks_fields(
 
     rejected = client.patch(
         f"/api/cards/{card_id}/fields",
-        json={"entries": [{"name": "李娜"}]},
+        json={"entries": [{"name": "李四"}]},
     )
     assert rejected.status_code == 400
 
@@ -470,7 +470,7 @@ def test_reprocess_runs_ocr_and_extraction(
 
     fresh = card_store.get(card_id)
     assert fresh["status"] == "done"
-    assert fresh["entries"][0]["name"] == "张伟"
+    assert fresh["entries"][0]["name"] == "张三"
     assert fresh["entries"][0]["mobile"] == "13800138000"
 
 

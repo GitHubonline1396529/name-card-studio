@@ -2,7 +2,7 @@
 
 ## 运行
 
-以下 Python 命令假定已激活虚拟环境，`python` 指 `.venv` 内的解释器：
+以下 Python 命令在槽位或主目录根目录执行，`python` 指该 worktree 自己的 `.venv` 内的解释器：
 
 ```powershell
 python -m pytest
@@ -23,6 +23,21 @@ npm run test
 ```
 
 `vitest.config.js` 只收集 `tests/web/**/*.test.js`，使用 jsdom 环境。`pytest` 不会收集这些 `.js` 文件，两套测试可以并行运行。
+
+## Worktree 与并行检查
+
+每个 worktree 在自己的根目录有独立的 `.venv` 与 `node_modules`。在槽位内直接用自己的解释器，不需要激活，也不需要写主目录的绝对路径：
+
+```powershell
+$PY = '.\.venv\Scripts\python.exe'
+& $PY -m ruff format --check .
+& $PY -m ruff check .
+& $PY -m pytest
+& $PY -m mkdocs build --strict
+npm run check
+```
+
+首次创建槽位后的依赖安装、分支依赖变化与常见故障见[并行开发与 worktree](worktrees.md)。
 
 ## 测试布局
 

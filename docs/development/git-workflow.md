@@ -42,11 +42,13 @@
 
 | 事项 | 生产 checkout | 开发 worktree | 远程 |
 |---|---|---|---|
-| 位置 | 主目录，长期占用 `main` | 独立目录，短分支 | GitHub `name-card-studio` |
-| 操作 | 只 `git pull --ff-only` 或检出标签 | 开发、跑检查、push、开 PR | 保护 `main` 与 `v*` |
-| 检查 | 启动后抽查 | 本地四项检查加 CI | 必需检查通过才可合并 |
+| 位置 | 主目录，长期占用 `main` | 一个或多个独立目录，短分支 | GitHub `name-card-studio` |
+| 操作 | 只 `git pull --ff-only` 或检出标签 | 开发、跑检查、push、开 PR | `main` 要求 PR 与线性历史；`v*` 受保护 |
+| 检查 | 启动后抽查 | 本地检查加 CI；改 `web/` 时含 `npm run check` | 必需检查通过才可合并 |
 | 数据 | 各自的 `data/`，不要共享 | 用合成数据与测试夹具 | 不存任何运行时数据 |
 | 许可证 | MIT | MIT | MIT |
+
+并行槽位、独立依赖与端口约定见[并行开发与 worktree](worktrees.md)。
 
 ## 提交信息规范
 
@@ -127,7 +129,7 @@ No unrelated behavior changes are intended.
 
 1. 只涉及一个提交，且能用一个 `git revert` 完整撤销。
 2. 不改变运行时行为、数据格式、导出列、配置语义或隐私边界。
-3. 提交前 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict` 全部通过。
+3. 提交前 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict` 全部通过；改 `web/` 时再加 `npm run check`。
 4. 改动范围一目了然，不需要中途暂停或反复试错。
 
 任何一条不满足就开分支。「不确定算不算」按开分支处理。
@@ -136,9 +138,9 @@ No unrelated behavior changes are intended.
 
 - `main` 始终可运行，任何时候检出它都能启动 WebUI 并跑通测试。
 - 只在 `main` 上打标签，标签只标记已经通过检查的提交。
-- 使用短分支，用完即删；唯一长期分支是用于组合验证的 `integration`，规则见[集成分支](#集成分支)；不设 `develop`、`release` 之类的集成分支。
-- 本地合并使用 `--ff-only` 或 `--squash`，不产生 merge commit，保持线性历史。
-- 本地不启用 fork 与分支保护；没有远程仓库时它们没有意义。
+- 使用短分支，用完即删；`integration` 是本地与远程同名的临时镜像，只做组合验证，规则见[集成分支](#集成分支)；不设 `develop`、`release` 之类的长期集成分支。
+- 短分支通过 PR 以 squash 合入 `main`，不产生 merge commit，保持线性历史。
+- fork 与分支保护由托管平台承担；当前仓库已公开且 `main` 受保护，细则见[托管规则](#托管规则)。
 
 ### 可以直接提交到 `main`
 
@@ -150,7 +152,7 @@ No unrelated behavior changes are intended.
 | 更新日志 | `CHANGELOG.md` 的 `Unreleased` 条目 | 与对应改动同批提交 |
 | 纯格式化 | `ruff format` 产生的空白与换行 | 单独一个提交，不夹带逻辑改动 |
 | 回滚 | `git revert` 撤销一次已进入 `main` 的提交 | 回滚本身就是恢复到已知状态 |
-| 发版 | 版本号递增、`CHANGELOG` 收口、打标签 | 四项检查全绿后执行 |
+| 发版 | 版本号递增、`CHANGELOG` 收口、打标签 | 检查全绿后执行 |
 | 仓库基础设施 | `.gitignore`、`.gitattributes` | 必须附 `git check-ignore` 与 `git ls-files` 的检查结果 |
 
 这张表是白名单，不在表里的改动一律走分支。新增类别前先确认它确实不改变运行时行为。
@@ -178,27 +180,23 @@ No unrelated behavior changes are intended.
 - 在 `main` 上留 WIP 提交，或提交明知检查不过的改动。
 - 改写已经推送过的 `main` 历史，或对它执行 `push --force`。
 - 在非 `main` 分支上打发布标签。
-- 在 `integration` 上直接写业务代码、打标签，或让它长期领先 `main`。
+- 在 `integration` 上直接写业务代码、打标签、作为 PR 目标，或让它长期领先 `main`。
 
 ### 操作方式
 
 ```powershell
 git switch -c fix/ocr-lock        # 未提交的改动会一起带过去
 # ... 修改、提交、跑检查 ...
-git switch main
-git merge --ff-only fix/ocr-lock  # 线性历史
-git branch -d fix/ocr-lock
+git push -u origin fix/ocr-lock
+# 在 GitHub 开 PR，必需检查通过后 squash 合并
+git switch --detach origin/main
+git branch -D fix/ocr-lock
+git push origin --delete fix/ocr-lock
 ```
 
 分支名用 `<type>/<短横线短语>`，`type` 与提交类型一致：`feat/upload-retry`、`fix/ocr-lock`、`docs/readme-status`。
 
-分支上有多个 WIP 提交时，先压成一个再合并：
-
-```powershell
-git switch main
-git merge --squash feat/upload-retry
-git commit
-```
+分支上有多个 WIP 提交时不用手动压；squash merge 会把 PR 合成一个提交。需要整理历史时，在推送前用 `git rebase -i origin/main`。
 
 已经在 `main` 上提交了才发现应该开分支，只要还没推送，可以这样纠正：
 
@@ -212,35 +210,62 @@ git switch feat/upload-retry
 
 ### 集成分支
 
-单独一条短分支验证通过，不代表多条改动组合起来也没问题。仓库保留一条长期分支 `integration` 专门承载这种组合验证，它替代 `develop`、`release` 那类长期集成分支，但规则更窄。
+单独一条短分支验证通过，不代表多条改动组合起来也没问题。`integration` 是本地与 `origin/integration` 同名的临时镜像，专门承载这种组合验证；它不是长期分叉，也不替代正常的 PR 落地。
 
 | 项目 | 规则 |
 |---|---|
 | 用途 | 只做组合验证，不在上面直接写业务代码 |
-| 起点 | 始终从 `main` 拉出，只追加提交，不改写已有历史 |
+| 起点 | 每轮从 `origin/main` 复位，允许改写上一轮的验证提交 |
 | 合并方式 | 短分支以 `--squash` 合入，不产生 merge commit |
-| 检查 | 每合入一条跑四项检查，全部合完再手动点一遍组合场景 |
-| 收口 | 验证通过后 `git switch main && git merge --ff-only integration` |
-| 复位 | 合入 `main` 后立即 `git switch integration && git merge --ff-only main` |
-| 禁止 | 打标签、推送、长期存放未验证的 WIP |
+| 检查 | 每合入一条跑本地检查，全部合完再手动点一遍组合场景 |
+| 远程 CI | `ci.yml` 的 `push.branches` 包含 `integration`；文档站仍只跟随 `main` |
+| 收口 | 不合并回 `main`；落地逐条走 PR |
+| 复位 | 一轮结束 `git reset --hard origin/main`，用 `--force-with-lease` 同步远程 |
+| 禁止 | 打标签、作为 PR 目标、开启分支保护、长期存放未验证的 WIP |
 
-`integration` 与 `main` 的唯一区别是状态：`main` 任何时候检出都能用，`integration` 允许短暂处于「组合验证中」。因此它不能领先 `main` 超过一轮验证，验证完立刻合并并复位，避免重新变成规范想避免的长期分叉。
+`main` 已开启分支保护且要求 PR 与线性历史，因此不能把 `integration` 直接 ff 进 `main` 再推送。落地只有两种方式：
 
-短分支以 `--squash` 合入后，Git 不认为原分支已合并，删除要用 `-D`：
+1. 逐条 PR：按集成顺序合并，每次合并后下一条 PR 重新 rebase 到最新 `main`，CI 重跑。
+2. GitHub merge queue：平台在合并前把 PR 与队列头组合验证，然后 squash 合入，`main` 保持线性。
+
+当前使用方式 1。平台允许 squash 与 rebase，团队约定使用 squash；仓库未开启合并后自动删除源分支，远程分支需要手动删除。
+
+建完 worktree 后，`integration` 只在 `ncs-verify` 检出，主目录始终留在 `main`。一轮验证的命令：
 
 ```powershell
+$WTROOT = 'E:\dev\worktrees'
+Set-Location "$WTROOT\ncs-verify"
+$PY = '.\.venv\Scripts\python.exe'
+
+git fetch origin
 git switch integration
-git merge --squash fix/ocr-lock
-git commit
-# ... 四项检查 + 手动验证组合场景 ...
-git switch main
-git merge --ff-only integration
-git switch integration
-git merge --ff-only main
-git branch -D fix/ocr-lock
+git reset --hard origin/main
+
+git merge --squash origin/feat/cards-<topic>
+git commit -m "feat(cards): 该 PR 的最终标题"
+
+# ... 本地检查 + 手动验证组合场景 ...
+& $PY -m ruff format --check .
+& $PY -m ruff check .
+& $PY -m pytest
+& $PY -m mkdocs build --strict
+npm run check
+
+git push --force-with-lease origin integration
 ```
 
-一条短分支就能验证清楚时不必经过 `integration`，直接 `git switch main && git merge --ff-only fix/xxx` 即可。
+如果合入的分支改了依赖，先在 `ncs-verify` 执行 `& $PY -m pip install -r requirements-dev.txt` 与 `npm ci`，再跑检查。建槽位前还没有 `ncs-verify` 时，把 `Set-Location` 换成主目录，其余命令不变。
+
+短分支以 `--squash` 合入后，Git 不认为原分支已合并，删除要用 `-D`。一轮结束复位后，本地 `integration` 回到 `origin/main`，验证提交不进 `main`。
+
+冲突回写纪律：
+
+1. 记录这一轮在哪些文件、哪些行发生了冲突，以及最终保留了什么。
+2. 按 `integration` 里的合入顺序落地 PR。
+3. 后落地的分支需要同样的解法时，先在它自己的 worktree 里 `git rebase origin/main`，把解法回写进去，再推 PR。
+4. 落地完成后重新跑该 PR 的 CI，不要假设组合分支绿了单条分支就一定绿。
+
+`integration` 负责发现和记录冲突，源分支负责携带最终解法。槽位、依赖安装与端口见[并行开发与 worktree](worktrees.md)。
 
 ### Git 与平台各自能强制什么
 
@@ -248,17 +273,17 @@ git branch -D fix/ocr-lock
 |---|---|---|
 | 禁止直接向 `main` 提交 | 只能靠 `pre-commit`、`pre-push` 钩子，`--no-verify` 可绕过 | 分支保护可强制 |
 | 要求 PR 与审查 | 无法表达 | 平台功能 |
-| 只允许 squash 合并 | 无法表达 | 平台功能 |
+| 约定 squash 合并 | 无法表达 | 平台可以限制合并方式；当前允许 squash 与 rebase，团队约定 squash |
 | 保护 `v*` 标签 | `pre-push` 只能拦截，可绕过 | 标签保护规则 |
 | fork 工作流 | 不是 Git 的概念 | 平台权限模型 |
 
-本地阶段的分支策略靠约定与自查；托管后同一张判定表变成 PR 的合并规则：白名单里的改动允许维护者自合并，其余必须走 PR 并通过检查。
+本地阶段的分支策略靠约定与自查；托管后同一张判定表变成 PR 的合并规则：白名单里的改动可以由维护者自己开 PR 并合并，其余也要走 PR 并通过检查。
 
 ### 托管规则
 
 - 外部贡献者只给 `read` 权限，必须 fork 后提 PR。
 - `main` 禁止直接 push，要求 PR、CI 通过、线性历史与对话解决。
-- 只开 squash merge，合并后自动删除分支。
+- 团队约定 squash merge；平台也允许 rebase；合并后源分支需要手动删除，未开启自动删除。
 - `v*` 标签只允许维护者创建。
 - 维护者默认可以在 upstream 开短分支，但 `main` 仍然只接受 PR；如果要求所有人都在 fork 上工作，需要额外把维护者权限降为 `read`，由发布流程单独授权。
 
@@ -267,7 +292,7 @@ git branch -D fix/ocr-lock
 没有安装 `pre-commit` 或 `commitizen` 的贡献者仍然可以参与：
 
 - 规范是纯文本，手写 `git commit -m "feat(web): ..."` 完全合法。
-- CI 只检查 PR 标题，fork 分支里的 WIP 提交不需要逐个合规。
+- PR 合并只保留最终 squash 提交的标题，fork 分支里的 WIP 提交不需要逐个合规。
 - 维护者可以在合并前直接编辑 PR 标题。
 - 本地 hook 只防手滑，不是准入条件。
 
@@ -303,7 +328,7 @@ git config user.email "..."
 
 ### 发布流程
 
-1. 确认 `main` 上的 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict` 全部通过。
+1. 确认 `main` 上的 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict` 全部通过；改过 `web/` 时再加 `npm run check`。
 2. 把 `CHANGELOG.md` 的 `Unreleased` 内容移到新版本标题下，补日期。
 3. 递增 `pyproject.toml` 的版本号。
 4. 提交 `chore(release): 0.1.0a2`。
@@ -477,7 +502,7 @@ git config commit.template .gitmessage
 
 | 项目 | 结果 |
 |---|---|
-| 仓库 | GitHub public `GitHubonline1396529/name-card-studio`；`main` 保护，只允许 squash merge |
+| 仓库 | GitHub public `GitHubonline1396529/name-card-studio`；`main` 保护，要求 PR 与线性历史；团队约定 squash merge |
 | 许可证 | MIT，`Copyright (c) 2026 GitHubonline1396529` |
 | 发布物 | 标签 `v0.2.0b1` 与 GitHub pre-release；README、CHANGELOG 与版本号一致 |
 | 配套文件 | `LICENSE`、`CONTRIBUTING.md`、`SECURITY.md`、`CODEOWNERS`、issue 与 PR 模板、`dependabot.yml` |
@@ -508,8 +533,8 @@ git config commit.template .gitmessage
 - [x] 添加 PR 模板、issue 模板、`CODEOWNERS` 与 `dependabot.yml`。
 - [x] 添加 CI：`ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict`、secret 扫描与敏感路径检查。
 - [x] 配置 `main` 分支保护：禁止直接 push、要求 PR、要求 CI、线性历史、禁止 force push 与删除。
-- [x] `integration` 只用于本机组合验证，验证完合并回 `main` 并复位，不长期存在。
-- [x] 只开 squash merge，合并后自动删除分支。
+- [x] `integration` 是本地与远程同名的临时镜像，只做组合验证，验证完复位，不合并回 `main`。
+- [x] 团队约定 squash merge；平台也允许 rebase；合并后源分支手动删除。
 - [x] 保护 `v*` 标签。
 - [x] 添加 Release 流程，alpha 与 beta 标记为 pre-release。
 - [x] 更新 README 的许可证、贡献与安全入口。
@@ -534,7 +559,7 @@ git config commit.template .gitmessage
 |---|---|
 | 数据 | `git ls-files` 不含 `data/`、真实照片、运行时配置与密钥；`git check-ignore` 结果符合预期 |
 | 历史 | 首次提交信息符合规范；存在 `v0.2.0b1` 等发布标签；后续提交可读、可回退 |
-| 分支 | `main` 上每个提交都能单独 `revert`；不在白名单的改动都有对应短分支；`integration` 验证完即合并复位，不长期领先 `main` |
+| 分支 | `main` 上每个提交都能单独 `revert`；不在白名单的改动都有对应短分支；`integration` 验证完即复位，不合并回 `main` |
 | 版本 | `pyproject.toml` 是唯一来源；WebUI 与 OpenAPI 显示同一版本；测试通过 |
 | 更新日志 | `CHANGELOG.md` 可在文档站渲染；发版段落与标签一致 |
 | 文档 | `mkdocs build --strict` 通过；新增页面已登记导航与索引 |
@@ -568,6 +593,7 @@ git config commit.template .gitmessage
 | `docs/index.md` | 项目状态说明 |
 | `docs/development/coding-conventions.md` | 作为规范索引；提交规范由本页维护 |
 | `docs/development/about-docs.md` | 增加 Git 流程与项目定位的文档对应关系 |
+| `docs/development/worktrees.md` | 并行开发槽位、独立依赖、端口与集成验证命令 |
 | `docs/development/docs-workflow.md` | 登记本页与更新日志页；注明 snippet 例外 |
 | `docs/development/todo.md` | 把 Git 条目链接到本页 |
 | `mkdocs.yml` | 登记本页与更新日志页；启用 `pymdownx.snippets` |
@@ -588,4 +614,5 @@ git config commit.template .gitmessage
 - [编码规范](coding-conventions.md)：通用原则、语言边界与规范分页索引。
 - [关于开发文档](about-docs.md)：代码改动与文档的对应关系。
 - [文档工作流](docs-workflow.md)：新增页面、导航与构建检查。
+- [并行开发与 worktree](worktrees.md)：槽位、独立依赖、端口与日常命令。
 - [待办](todo.md)：当前未完成事项与维护约定。

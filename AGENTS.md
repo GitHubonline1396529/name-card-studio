@@ -20,9 +20,7 @@
 - 前端共享逻辑放 `web/*-model.js` 并补 `tests/web/` 测试；`web/boot-errors.js` 与 HTML 内联启动脚本保留 ES5 豁免。
 - 提交信息用 Conventional Commits，标题与正文用英文；用户可见变更写 `CHANGELOG.md`。
 - 默认开短分支；`main` 只接受能一次 `revert` 的白名单改动；多条改动同时落地时先在 `integration` 组合验证，验证完复位，不合并回 `main`。判定表见[Git 与发布](docs/development/git-workflow.md#分支与合并)。
-- 主目录常驻 `main`；`integration` 只在 `ncs-verify` 检出；开发实例端口从 8780 起。
-- 每个槽位自带 `.venv` 与 `node_modules`，进槽位直接用自己的解释器；不跨目录调用主目录依赖。
-- 槽位与模块的建议归属不是提交门槛；跨域修改在 PR 描述里说明。
+- 多 worktree 并行开发是可选的，参考[并行开发与 worktree](docs/development/worktrees.md)；无论采用哪种方式，都不要共享 `data/`、运行时配置或模型，开发实例避开 8765，`integration` 只做组合验证并复位。
 - 不要在源码文件头写版本号；版本以 `pyproject.toml` 为准，发版后补 Git 标签。
 - 发布或改分支流程前先读[Git 与发布](docs/development/git-workflow.md)。
 - `.py` 行宽 80 列；`.md` 一段一行，不硬折行。
@@ -83,7 +81,7 @@
 | Markdown 规范 | `docs/development/markdown-style.md` |
 | 安全与路径脱敏 | `docs/development/security.md` |
 | Git 与发布 | `docs/development/git-workflow.md` |
-| 并行开发与 worktree | `docs/development/worktrees.md` |
+| 并行开发与 worktree (可选) | `docs/development/worktrees.md` |
 | Docstring 示例 | `docs/development/docstring-guide.md` |
 | 文档工作流 | `docs/development/docs-workflow.md` |
 | 待办 | `docs/development/todo.md` |
@@ -107,7 +105,7 @@
 
 ## 常用命令
 
-这里用槽位根目录的 `.\.venv\Scripts\python.exe`，不依赖虚拟环境是否已激活；每个 worktree 的依赖各自安装，槽位与命令见[并行开发与 worktree](docs/development/worktrees.md)。面向用户的文档则用 `python` 简写并就地说明，区别见[快速开始](docs/usage/quickstart.md#命令写法)。
+这里用当前 checkout 根目录的 `.\.venv\Scripts\python.exe`，不依赖虚拟环境是否已激活；多 worktree 的依赖安装与端口约定见[并行开发与 worktree](docs/development/worktrees.md)。面向用户的文档则用 `python` 简写并就地说明，区别见[快速开始](docs/usage/quickstart.md#命令写法)。
 
 ```powershell
 .\.venv\Scripts\python.exe main.py            # 启动 WebUI
@@ -155,7 +153,7 @@ npm run format                                # 前端格式化
 | Lint | `ruff check` 输出 `All checks passed!`；ESLint、Stylelint、html-validate 无错误 |
 | 测试 | `pytest` 与 `npm run test` 全绿，且未触碰真实 `data/` |
 | 前端 | 改 `web/` 时 `npm run check` 通过，导出函数有 JSDoc |
-| 依赖 | 每个槽位使用自己的 `.venv` 与 `node_modules`，没有跨目录路径 |
+| 依赖 | 不共享 `data/` 与运行时配置；多 checkout 时依赖与端口按需隔离 |
 | 文档 | `mkdocs build --strict` 通过 |
 | 提交信息 | 安装可选工具后，`cz check --rev-range HEAD~1..HEAD` 通过 |
 | 排版 | 树形字符、全角括号、单独 `---` 行为 0 |

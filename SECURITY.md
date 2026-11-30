@@ -17,6 +17,10 @@
 
 我会在 7 天内确认收到，并在修复可用后同步说明。涉及真实名片数据时，请先用合成数据复现，不要上传 `data/`、`input/` 或 `config/*.yaml`。
 
+## 开发安全
+
+前端 XSS、CSRF、路径脱敏与依赖管理规则见[docs/development/security.md](docs/development/security.md)。
+
 ## 部署边界
 
 本项目按单机、可信团队使用设计，默认只监听 `127.0.0.1`。以下配置不属于漏洞：

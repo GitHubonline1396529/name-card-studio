@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- WebUI 前端纳入统一质量检查：ESLint、Prettier、Stylelint、html-validate 与 Vitest，Node 仅作为开发依赖，不影响运行时部署。
+- 归档页的筛选、搜索、标题与卡片合并逻辑抽到 `web/archive-model.js`，并补充 `tests/web/` 单元测试。
+- 开发文档拆分为编码规范索引、Python 规范、前端规范、Markdown 规范与安全页，提交规范继续由 Git 与发布页维护。
+
 ## [0.2.0b1] - 2026-11-30
 
 ### Added

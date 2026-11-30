@@ -1,4 +1,4 @@
-/* 名片归档前端：拖拽上传、卡片网格、详情、批量进度 */
+/* Archive view: drag-and-drop upload, card grid, detail drawer and batch jobs. */
 
 import {
   $,
@@ -10,6 +10,14 @@ import {
   shortId,
   toast,
 } from "./shared.js";
+import {
+  FAILED_STATUSES,
+  FILTERS,
+  UNRECOGNIZED_STATUSES,
+  cardTitle,
+  mergeCardList,
+  selectVisibleCards,
+} from "./archive-model.js";
 import { initDataView, refreshDataView, resetDataView } from "./data-view.js";
 import { isWatching, startJobPolling, watchJob } from "./jobs.js";
 import { initCapture } from "./capture.js";
@@ -54,15 +62,21 @@ function readSidebarCollapsed() {
 function setSidebarCollapsed(collapsed) {
   document.documentElement.classList.toggle("sidebar-collapsed", collapsed);
   const btn = $("#sidebar-toggle");
-  if (!btn) return;
+  if (!btn) {
+    return;
+  }
   const label = collapsed ? "展开侧边栏" : "收起侧边栏";
   btn.setAttribute("aria-expanded", String(!collapsed));
   btn.setAttribute("aria-label", label);
   const text = btn.querySelector(".sidebar-toggle-label");
-  if (text) text.textContent = label;
+  if (text) {
+    text.textContent = label;
+  }
   try {
     localStorage.setItem(SIDEBAR_KEY, collapsed ? "0" : "1");
-  } catch (_) { /* ignore */ }
+  } catch (_) {
+    /* ignore */
+  }
 }
 
 function setSidebarOpen(open, { restoreFocus = true } = {}) {
@@ -85,8 +99,12 @@ function setSidebarOpen(open, { restoreFocus = true } = {}) {
   }
   const workspace = $(".workspace");
   const taskbar = $(".taskbar");
-  if (workspace) workspace.inert = next;
-  if (taskbar) taskbar.inert = next;
+  if (workspace) {
+    workspace.inert = next;
+  }
+  if (taskbar) {
+    taskbar.inert = next;
+  }
   if (next) {
     const first = panel?.querySelector(".nav-item[data-view]:not(.hidden)");
     if (first) {
@@ -115,10 +133,11 @@ function initSidebarToggle() {
   const desktopBtn = $("#sidebar-toggle");
   if (desktopBtn) {
     desktopBtn.addEventListener("click", () => {
-      if (isMobileLayout()) return;
-      const collapsed = document.documentElement.classList.contains(
-        "sidebar-collapsed",
-      );
+      if (isMobileLayout()) {
+        return;
+      }
+      const collapsed =
+        document.documentElement.classList.contains("sidebar-collapsed");
       setSidebarCollapsed(!collapsed);
     });
   }
@@ -137,12 +156,16 @@ function initSidebarToggle() {
 
   document.querySelectorAll(".nav-item[data-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      if (isMobileLayout()) setSidebarOpen(false);
+      if (isMobileLayout()) {
+        setSidebarOpen(false);
+      }
     });
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape") {
+      return;
+    }
     if (document.documentElement.classList.contains("sidebar-open")) {
       setSidebarOpen(false);
     }
@@ -151,22 +174,6 @@ function initSidebarToggle() {
   onMediaChange(MOBILE_LAYOUT, syncSidebarLayout);
   syncSidebarLayout();
 }
-
-const FILTERS = [
-  { id: "all", label: "全部" },
-  { id: "unrecognized", label: "未识别" },
-  { id: "running", label: "识别中" },
-  { id: "done", label: "已完成" },
-  { id: "failed", label: "失败" },
-];
-
-const UNRECOGNIZED_STATUSES = new Set([
-  "collecting",
-  "ocr_pending",
-  "ocr_done",
-  "stale",
-]);
-const FAILED_STATUSES = new Set(["failed", "ocr_failed"]);
 
 const ENTRY_FIELDS = [
   ["name", "姓名"],
@@ -184,10 +191,12 @@ const ENTRY_FIELDS = [
   ["main_business", "主营业务"],
 ];
 
-/* ------------------------------------------------------------------ 数据 */
+/* ------------------------------------------------------------------ Data */
 function showGridNotice(kind, message, retry = false) {
   const grid = $("#grid");
-  if (!grid) return;
+  if (!grid) {
+    return;
+  }
   grid.innerHTML = `
     <div class="notice ${kind}">${esc(message)}${
       retry
@@ -219,7 +228,7 @@ async function refresh() {
 
 let refreshTimer = null;
 
-/* 连续上传时合并列表请求，避免每张卡都扫一遍全库 */
+/* Coalesce refresh requests during rapid uploads. */
 function scheduleRefresh(delay = 400) {
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
@@ -229,47 +238,18 @@ function scheduleRefresh(delay = 400) {
 }
 
 function mergeCard(card, created) {
-  if (!card?.id) return;
-  const index = state.cards.findIndex((item) => item.id === card.id);
-  if (index >= 0) {
-    state.cards[index] = { ...state.cards[index], ...card };
-  } else {
-    state.cards.unshift(card);
-  }
-  if (created) {
-    state.cards.sort((a, b) =>
-      String(b.created_at || "").localeCompare(String(a.created_at || "")),
-    );
-  }
+  state.cards = mergeCardList(state.cards, card, { created });
   render();
 }
 
-function matchesFilter(card) {
-  const s = card.status;
-  switch (state.filter) {
-    case "unrecognized": return UNRECOGNIZED_STATUSES.has(s);
-    case "running": return s === "ocr_running" || s === "processing";
-    case "failed": return FAILED_STATUSES.has(s);
-    case "done": return s === "done";
-    default: return true;
-  }
-}
-
 function visibleCards() {
-  const q = state.query.trim().toLowerCase();
-  return state.cards.filter((card) => {
-    if (!matchesFilter(card)) return false;
-    if (!q) return true;
-    const hay = [
-      card.id,
-      card.label,
-      ...(card.entries || []).flatMap((e) => [e.name, e.company]),
-    ].join(" ").toLowerCase();
-    return hay.includes(q);
+  return selectVisibleCards(state.cards, {
+    filter: state.filter,
+    query: state.query,
   });
 }
 
-/* ------------------------------------------------------------------ 渲染 */
+/* -------------------------------------------------------------- Rendering */
 function render() {
   renderStats();
   renderCards();
@@ -280,19 +260,41 @@ function renderStats() {
   const count = (fn) => cards.filter(fn).length;
   const items = [
     { label: "卡片总数", value: cards.length, cls: "accent" },
-    { label: "未识别", value: count((c) => UNRECOGNIZED_STATUSES.has(c.status)), cls: "warn" },
-    { label: "识别中", value: count((c) => c.status === "ocr_running" || c.status === "processing"), cls: "" },
+    {
+      label: "未识别",
+      value: count((c) => UNRECOGNIZED_STATUSES.has(c.status)),
+      cls: "warn",
+    },
+    {
+      label: "识别中",
+      value: count(
+        (c) => c.status === "ocr_running" || c.status === "processing"
+      ),
+      cls: "",
+    },
     { label: "已完成", value: count((c) => c.status === "done"), cls: "ok" },
-    { label: "需复核", value: count((c) => c.status === "done" && c.needs_review), cls: "warn" },
-    { label: "失败", value: count((c) => FAILED_STATUSES.has(c.status)), cls: "err" },
+    {
+      label: "需复核",
+      value: count((c) => c.status === "done" && c.needs_review),
+      cls: "warn",
+    },
+    {
+      label: "失败",
+      value: count((c) => FAILED_STATUSES.has(c.status)),
+      cls: "err",
+    },
   ];
-  $("#stats").innerHTML = items.map((i) => `
+  $("#stats").innerHTML = items
+    .map(
+      (i) => `
     <div class="stat ${i.cls}"><b>${i.value}</b><span>${i.label}</span></div>
-  `).join("");
+  `
+    )
+    .join("");
 
   $("#filters").innerHTML = FILTERS.map((f) => {
     const active = state.filter === f.id ? "active" : "";
-    return `<button class="chip ${active}" data-filter="${f.id}">${f.label}</button>`;
+    return `<button type="button" class="chip ${active}" data-filter="${f.id}">${f.label}</button>`;
   }).join("");
 }
 
@@ -311,7 +313,9 @@ function renderCards() {
 
   const filtered = state.cards.length > 0 && cards.length === 0;
   note.classList.toggle("hidden", !filtered);
-  note.textContent = filtered ? "没有符合条件的卡片，换个关键词或筛选试试。" : "";
+  note.textContent = filtered
+    ? "没有符合条件的卡片，换个关键词或筛选试试。"
+    : "";
 
   grid.querySelectorAll(".card[data-id]").forEach(bindCard);
 }
@@ -333,10 +337,12 @@ function newCardHtml() {
   `;
 }
 
-/* 新名片框：点击选图，整块接住拖入的文件 */
+/* New-card tile: click to pick images, drop files on the whole tile. */
 function bindNewCard() {
   const el = $("#grid").querySelector(".new-card");
-  if (!el) return;
+  if (!el) {
+    return;
+  }
 
   el.addEventListener("click", () => {
     state.uploadCardId = null;
@@ -344,7 +350,9 @@ function bindNewCard() {
   });
 
   el.addEventListener("dragover", (event) => {
-    if (!hasFiles(event)) return;
+    if (!hasFiles(event)) {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     if (imageFiles(event.dataTransfer).length > 2) {
@@ -357,7 +365,9 @@ function bindNewCard() {
   });
 
   el.addEventListener("dragleave", (event) => {
-    if (el.contains(event.relatedTarget)) return;
+    if (el.contains(event.relatedTarget)) {
+      return;
+    }
     el.classList.remove("dragover");
   });
 
@@ -374,7 +384,7 @@ function bindNewCard() {
   });
 }
 
-/* 已有卡片：整张是落点，“还差一张”占位点击 = 定向补图 */
+/* Existing card: the tile accepts drops; the missing slot targets one card. */
 function bindCard(el) {
   const id = el.dataset.id;
   const card = state.cards.find((c) => c.id === id);
@@ -384,13 +394,17 @@ function bindCard(el) {
 
   el.querySelector(".thumb.placeholder")?.addEventListener("click", (event) => {
     event.stopPropagation();
-    if (room <= 0) return;
+    if (room <= 0) {
+      return;
+    }
     state.uploadCardId = id;
     $("#card-file-input").click();
   });
 
   el.addEventListener("dragover", (event) => {
-    if (!hasFiles(event)) return;
+    if (!hasFiles(event)) {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     const count = imageFiles(event.dataTransfer).length;
@@ -404,7 +418,9 @@ function bindCard(el) {
   });
 
   el.addEventListener("dragleave", (event) => {
-    if (el.contains(event.relatedTarget)) return;
+    if (el.contains(event.relatedTarget)) {
+      return;
+    }
     el.classList.remove("dragover");
   });
 
@@ -429,22 +445,19 @@ function bindCard(el) {
   });
 }
 
-function cardTitle(card) {
-  if (!card) return "";
-  if (card.label) return card.label;
-  const entry = (card.entries || []).find((e) => e.name || e.company);
-  if (entry) return [entry.name, entry.company].filter(Boolean).join(" · ");
-  return "未识别";
-}
-
 function cardHtml(card) {
   const images = card.images || [];
-  const thumbs = images.map((img) => `
+  const thumbs = images
+    .map(
+      (img) => `
     <div class="thumb"><img loading="lazy" src="${img.thumb_url}" alt=""></div>
-  `).join("");
-  const slot = images.length < 2
-    ? `<div class="thumb placeholder">还差 ${2 - images.length} 张<br>拖图或点击补上</div>`
-    : "";
+  `
+    )
+    .join("");
+  const slot =
+    images.length < 2
+      ? `<div class="thumb placeholder">还差 ${2 - images.length} 张<br>拖图或点击补上</div>`
+      : "";
   const review = card.needs_review && card.status === "done" ? "review" : "";
   return `
     <article class="card ${review}" data-id="${card.id}">
@@ -462,7 +475,13 @@ function cardHtml(card) {
   `;
 }
 
-/* ------------------------------------------------------------------ 详情 */
+/* ----------------------------------------------------------------- Detail */
+/**
+ * Load one card and open it in the archive detail drawer.
+ *
+ * @param {string} id - Card identifier.
+ * @returns {Promise<void>} Resolves after the drawer is rendered.
+ */
 export async function openArchiveDetail(id) {
   state.detailId = id;
   const panel = $("#detail");
@@ -474,7 +493,8 @@ export async function openArchiveDetail(id) {
     const card = await api(`/api/cards/${id}`);
     renderDetail(card);
   } catch (err) {
-    $("#detail-body").innerHTML = `<div class="notice err">加载失败：${esc(err.message)}</div>`;
+    $("#detail-body").innerHTML =
+      `<div class="notice err">加载失败：${esc(err.message)}</div>`;
   }
 }
 
@@ -499,37 +519,55 @@ function renderDetail(card) {
   };
 
   const images = card.images || [];
-  const shots = images.map((img, idx) => `
+  const shots = images
+    .map(
+      (img, idx) => `
     <div class="shot">
-      ${images.length > 1 && card.can_delete ? `<button class="shot-del" data-del-image="${esc(img.sha256)}" title="删除这张图" aria-label="删除这张图">×</button>` : ""}
+      ${images.length > 1 && card.can_delete ? `<button type="button" class="shot-del" data-del-image="${esc(img.sha256)}" title="删除这张图" aria-label="删除这张图">×</button>` : ""}
       <img src="${img.image_url}" alt="" data-open="${img.image_url}">
       <div class="shot-meta"><span>图 ${idx + 1} · ${esc(img.original_name || "")}</span><span>${img.ocr_status === "done" ? `OCR ${(img.ocr_mean || 0).toFixed(2)}` : "未识别"}</span></div>
       <pre>${esc(img.ocr_text || "（还没有文字）")}</pre>
     </div>
-  `).join("");
+  `
+    )
+    .join("");
 
   const reviewed = !!card.reviewed;
   const entries = card.entries || [];
   const entryHtml = entries.length
-    ? entries.map((entry, idx) => {
-        const rows = reviewed ? readonlyEntryRows(entry) : editableEntryRows(entry);
-        const heading = entries.length > 1 ? `<p class="entry-label">第 ${idx + 1} 条</p>` : "";
-        return `${heading}<table class="table" data-entry-index="${idx}"><tbody>${rows}</tbody></table>`;
-      }).join("")
+    ? entries
+        .map((entry, idx) => {
+          const rows = reviewed
+            ? readonlyEntryRows(entry)
+            : editableEntryRows(entry);
+          const heading =
+            entries.length > 1
+              ? `<p class="entry-label">第 ${idx + 1} 条</p>`
+              : "";
+          return `${heading}<table class="table" data-entry-index="${idx}"><tbody>${rows}</tbody></table>`;
+        })
+        .join("")
     : '<p class="muted">还没有识别字段。点下方「识别文字与字段」开始识别。</p>';
 
-  const reasons = !reviewed && (card.review_reasons || []).length
-    ? `<ul class="reasons">${card.review_reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>`
-    : "";
+  const reasons =
+    !reviewed && (card.review_reasons || []).length
+      ? `<ul class="reasons">${card.review_reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>`
+      : "";
   const notices = [];
   if (card.status === "collecting") {
-    notices.push(`<div class="notice">还差一张图。补上第二张后再点「识别文字与字段」；单面卡可以直接识别。</div>`);
+    notices.push(
+      `<div class="notice">还差一张图。补上第二张后再点「识别文字与字段」；单面卡可以直接识别。</div>`
+    );
   }
   if (card.status === "stale" && entries.length) {
-    notices.push(`<div class="notice">字段是上次识别结果，图片已变化，需要重新识别。</div>`);
+    notices.push(
+      `<div class="notice">字段是上次识别结果，图片已变化，需要重新识别。</div>`
+    );
   }
   if (!reviewed && card.status === "ocr_failed") {
-    notices.push(`<div class="notice err">OCR 没有认出文字，可以换更清晰的照片，或点“重新识别”。</div>`);
+    notices.push(
+      `<div class="notice err">OCR 没有认出文字，可以换更清晰的照片，或点“重新识别”。</div>`
+    );
   }
   if (!reviewed) {
     (card.errors || []).slice(-3).forEach((err) => {
@@ -537,16 +575,16 @@ function renderDetail(card) {
     });
   }
   if (card.is_duplicate) {
-    notices.push(`<div class="notice">重复卡：最早的同组卡片是 ${esc(card.duplicate_of)}。</div>`);
+    notices.push(
+      `<div class="notice">重复卡：最早的同组卡片是 ${esc(card.duplicate_of)}。</div>`
+    );
   }
 
   const llm = card.llm || {};
   const llmLine = llm.model
     ? `${esc(llm.model)} · ${esc(llm.backend || "")} · ${esc(llm.prompt_version || "")}`
     : "尚未调用 LLM";
-  const reviewerLine = card.reviewed
-    ? (card.reviewer || "未记录")
-    : "未复核";
+  const reviewerLine = card.reviewed ? card.reviewer || "未记录" : "未复核";
 
   $("#detail-body").innerHTML = `
     ${notices.join("")}
@@ -561,7 +599,7 @@ function renderDetail(card) {
     <div class="section">
       <div class="section-head">
         <h3>已知字段 ${entries.length > 1 ? `（${entries.length} 条）` : ""}</h3>
-        ${!reviewed && entries.length ? '<button class="btn mini" data-act="save-fields" disabled>保存字段</button>' : ""}
+        ${!reviewed && entries.length ? '<button type="button" class="btn mini" data-act="save-fields" disabled>保存字段</button>' : ""}
       </div>
       ${entryHtml}
     </div>
@@ -570,23 +608,37 @@ function renderDetail(card) {
       <h3>模型</h3>
       <p class="muted">${llmLine}</p>
     </div>
-    ${card.combined_text ? `
+    ${
+      card.combined_text
+        ? `
       <div class="section">
         <h3>OCR 合并原文</h3>
         <div class="shot"><pre>${esc(card.combined_text)}</pre></div>
-      </div>` : ""}
+      </div>`
+        : ""
+    }
   `;
 
   const actions = [];
   if (images.length) {
     const label = entries.length ? "重新识别" : "识别文字与字段";
-    actions.push(`<button class="btn primary" data-act="ocr"${reviewed ? " disabled" : ""}>${label}</button>`);
-    if (images.length < 2) actions.push(`<button class="btn" data-act="add">补图</button>`);
+    actions.push(
+      `<button type="button" class="btn primary" data-act="ocr"${reviewed ? " disabled" : ""}>${label}</button>`
+    );
+    if (images.length < 2) {
+      actions.push(
+        `<button type="button" class="btn" data-act="add">补图</button>`
+      );
+    }
   }
   if (card.can_delete) {
-    actions.push(`<button class="btn danger" data-act="delete">删除卡片</button>`);
+    actions.push(
+      `<button type="button" class="btn danger" data-act="delete">删除卡片</button>`
+    );
   }
-  actions.push(`<button class="btn ghost" data-act="close">关闭</button>`);
+  actions.push(
+    `<button type="button" class="btn ghost" data-act="close">关闭</button>`
+  );
   actions.push(reviewToggleHtml(card));
 
   const actionsEl = $("#detail-actions");
@@ -595,14 +647,18 @@ function renderDetail(card) {
   actionsEl.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const act = btn.dataset.act;
-      if (act === "close") return closeDetail();
+      if (act === "close") {
+        return closeDetail();
+      }
       if (act === "add") {
         state.uploadCardId = card.id;
         $("#card-file-input").click();
         return;
       }
       if (act === "delete") {
-        if (!confirm("删除后进入回收站（data/trash），确定？")) return;
+        if (!confirm("删除后进入回收站（data/trash），确定？")) {
+          return;
+        }
         try {
           await api(`/api/cards/${card.id}`, { method: "DELETE" });
           closeDetail();
@@ -614,7 +670,9 @@ function renderDetail(card) {
         return;
       }
       if (act === "ocr") {
-        if (card.reviewed) return;
+        if (card.reviewed) {
+          return;
+        }
         try {
           const path = entries.length ? "reprocess" : "ocr";
           const res = await api(`/api/cards/${card.id}/${path}`, {
@@ -626,7 +684,10 @@ function renderDetail(card) {
           if (result?.ocr_saved === false) {
             toast("图片没有识别出文字，请换更清晰的照片", "err");
           } else if (result) {
-            toast(entries.length ? "已重新识别文字与字段" : "已识别文字与字段", "ok");
+            toast(
+              entries.length ? "已重新识别文字与字段" : "已识别文字与字段",
+              "ok"
+            );
           }
         } catch (err) {
           toast(`识别失败：${err.message}`, "err");
@@ -639,10 +700,14 @@ function renderDetail(card) {
   const saveBtn = bodyEl.querySelector("[data-act='save-fields']");
   if (saveBtn) {
     bodyEl.querySelectorAll("[data-field]").forEach((input) => {
-      input.addEventListener("input", () => { saveBtn.disabled = false; });
+      input.addEventListener("input", () => {
+        saveBtn.disabled = false;
+      });
     });
     saveBtn.addEventListener("click", () => {
-      saveFields(card.id).catch((err) => toast(`保存失败：${err.message}`, "err"));
+      saveFields(card.id).catch((err) =>
+        toast(`保存失败：${err.message}`, "err")
+      );
     });
   }
 
@@ -674,7 +739,9 @@ function renderDetail(card) {
   }
 
   bodyEl.querySelectorAll("img[data-open]").forEach((img) => {
-    img.addEventListener("click", () => window.open(img.dataset.open, "_blank"));
+    img.addEventListener("click", () =>
+      window.open(img.dataset.open, "_blank", "noopener")
+    );
   });
 
   bodyEl.querySelectorAll("[data-del-image]").forEach((btn) => {
@@ -686,16 +753,17 @@ function renderDetail(card) {
 }
 
 function readonlyEntryRows(entry) {
-  const rows = ENTRY_FIELDS
-    .filter(([key]) => entry[key])
-    .map(([key, label]) => `<tr><th>${label}</th><td>${esc(entry[key])}</td></tr>`);
+  const rows = ENTRY_FIELDS.filter(([key]) => entry[key]).map(
+    ([key, label]) => `<tr><th>${label}</th><td>${esc(entry[key])}</td></tr>`
+  );
   return rows.join("") || '<tr><td class="muted" colspan="2">（空）</td></tr>';
 }
 
 function editableEntryRows(entry) {
   return ENTRY_FIELDS.map(([key, label]) => {
     const value = esc(entry[key] ?? "");
-    const multiline = key === "address" || key === "main_business" || key === "qr_wx";
+    const multiline =
+      key === "address" || key === "main_business" || key === "qr_wx";
     const input = multiline
       ? `<textarea class="field-input" rows="2" data-field="${key}">${value}</textarea>`
       : `<input class="field-input" data-field="${key}" value="${value}">`;
@@ -718,19 +786,23 @@ function reviewToggleHtml(card) {
 async function saveFields(cardId, { silent = false } = {}) {
   const bodyEl = $("#detail-body");
   const top = bodyEl.scrollTop;
-  const entries = [...bodyEl.querySelectorAll("[data-entry-index]")].map((table) => {
-    const entry = {};
-    table.querySelectorAll("[data-field]").forEach((input) => {
-      entry[input.dataset.field] = input.value;
-    });
-    return entry;
-  });
+  const entries = [...bodyEl.querySelectorAll("[data-entry-index]")].map(
+    (table) => {
+      const entry = {};
+      table.querySelectorAll("[data-field]").forEach((input) => {
+        entry[input.dataset.field] = input.value;
+      });
+      return entry;
+    }
+  );
   const res = await api(`/api/cards/${cardId}/fields`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ entries }),
   });
-  if (!silent) toast("字段已保存", "ok");
+  if (!silent) {
+    toast("字段已保存", "ok");
+  }
   await refresh();
   renderDetail(res.card);
   bodyEl.scrollTop = top;
@@ -738,11 +810,19 @@ async function saveFields(cardId, { silent = false } = {}) {
 }
 
 async function deleteImage(cardId, sha) {
-  if (!confirm("删除这张图？文件会移到 data/trash，可以手动找回。")) return;
-  const wasReviewed = !!state.cards.find((card) => card.id === cardId)?.reviewed;
+  if (!confirm("删除这张图？文件会移到 data/trash，可以手动找回。")) {
+    return;
+  }
+  const wasReviewed = !!state.cards.find((card) => card.id === cardId)
+    ?.reviewed;
   try {
     await api(`/api/cards/${cardId}/images/${sha}`, { method: "DELETE" });
-    toast(wasReviewed ? "已删除这张图，已取消复核" : "已删除这张图，可以重新拖入正确的一张", "ok");
+    toast(
+      wasReviewed
+        ? "已删除这张图，已取消复核"
+        : "已删除这张图，可以重新拖入正确的一张",
+      "ok"
+    );
     await refresh();
     await openArchiveDetail(cardId);
   } catch (err) {
@@ -750,9 +830,11 @@ async function deleteImage(cardId, sha) {
   }
 }
 
-/* ------------------------------------------------------------------ 上传 */
+/* ----------------------------------------------------------------- Upload */
 function imageFiles(dataTransfer) {
-  return [...(dataTransfer?.files || [])].filter((f) => f.type.startsWith("image/"));
+  return [...(dataTransfer?.files || [])].filter((f) =>
+    f.type.startsWith("image/")
+  );
 }
 
 function hasFiles(event) {
@@ -760,19 +842,30 @@ function hasFiles(event) {
 }
 
 async function uploadNew(files) {
-  if (!files.length) return;
+  if (!files.length) {
+    return;
+  }
   if (files.length > 2) {
     toast("一次最多 2 张图，请一张卡一次", "err");
     return;
   }
   const fd = new FormData();
-  files.slice(0, 2).forEach((f) => fd.append("files", f, f.name || `paste-${Date.now()}.png`));
+  files
+    .slice(0, 2)
+    .forEach((f) => fd.append("files", f, f.name || `paste-${Date.now()}.png`));
   try {
     const res = await api("/api/cards", { method: "POST", body: fd });
     const count = res.card?.image_count || 0;
     mergeCard(res.card, res.created);
-    const msg = res.created ? `已上传（${count} 图），状态：未识别` : "这张图已在库中，已合并";
-    toast(count < 2 ? `${msg}；补第二张后点「批量识别」` : `${msg}，稍后点「批量识别」`, "ok");
+    const msg = res.created
+      ? `已上传（${count} 图），状态：未识别`
+      : "这张图已在库中，已合并";
+    toast(
+      count < 2
+        ? `${msg}；补第二张后点「批量识别」`
+        : `${msg}，稍后点「批量识别」`,
+      "ok"
+    );
     scheduleRefresh();
   } catch (err) {
     toast(`上传失败：${err.message}`, "err");
@@ -780,72 +873,110 @@ async function uploadNew(files) {
 }
 
 async function uploadToCard(cardId, files) {
-  if (!files.length) return;
+  if (!files.length) {
+    return;
+  }
   const fd = new FormData();
   files.forEach((f) => fd.append("files", f, f.name));
-  const wasReviewed = !!state.cards.find((card) => card.id === cardId)?.reviewed;
+  const wasReviewed = !!state.cards.find((card) => card.id === cardId)
+    ?.reviewed;
   try {
-    const res = await api(`/api/cards/${cardId}/images`, { method: "POST", body: fd });
+    const res = await api(`/api/cards/${cardId}/images`, {
+      method: "POST",
+      body: fd,
+    });
     mergeCard(res.card, false);
-    toast(wasReviewed ? "已补图，已取消复核，状态：未识别" : "已补图，状态：未识别", "ok");
+    toast(
+      wasReviewed ? "已补图，已取消复核，状态：未识别" : "已补图，状态：未识别",
+      "ok"
+    );
     scheduleRefresh();
-    if (state.detailId === cardId) await openArchiveDetail(cardId);
+    if (state.detailId === cardId) {
+      await openArchiveDetail(cardId);
+    }
   } catch (err) {
     toast(`补图失败：${err.message}`, "err");
   }
 }
 
-/* ------------------------------------------------------------------ 任务 */
+/* ------------------------------------------------------------------- Jobs */
 async function finishJob(jobId) {
   const result = await watchJob(jobId);
   await refresh();
-  if (state.detailId) await openArchiveDetail(state.detailId);
-  if (activeView === "data") await refreshDataView();
+  if (state.detailId) {
+    await openArchiveDetail(state.detailId);
+  }
+  if (activeView === "data") {
+    await refreshDataView();
+  }
   return result;
 }
 
 function toastExtractResult(result) {
-  if (!result) return;
-  const skipped = result.skipped_reviewed ? `，已复核 ${result.skipped_reviewed} 张跳过` : "";
-  const single = result.single_image ? `，其中单面 ${result.single_image} 张` : "";
+  if (!result) {
+    return;
+  }
+  const skipped = result.skipped_reviewed
+    ? `，已复核 ${result.skipped_reviewed} 张跳过`
+    : "";
+  const single = result.single_image
+    ? `，其中单面 ${result.single_image} 张`
+    : "";
   if (!result.targets) {
     toast(`没有需要识别的卡片${skipped}`, "ok");
     return;
   }
   const failed = result.failed ? `，失败 ${result.failed}` : "";
-  toast(`识别 ${result.processed}/${result.targets} 张${single}${failed}${skipped}`, result.failed ? "err" : "ok");
+  toast(
+    `识别 ${result.processed}/${result.targets} 张${single}${failed}${skipped}`,
+    result.failed ? "err" : "ok"
+  );
 }
 
-/* ------------------------------------------------------------------ 拖拽 */
-/* 不做全屏遮罩：只有“新名片”框和已有卡片接收文件，其余区域直接拒绝 */
+/* ---------------------------------------------------------- Drag and drop */
+/* No full-screen overlay: only the new-card tile and cards accept files. */
 window.addEventListener("dragover", (event) => {
-  if (!hasFiles(event)) return;
+  if (!hasFiles(event)) {
+    return;
+  }
   event.preventDefault();
   const target = event.target.closest?.("[data-drop='new'], .card[data-id]");
   event.dataTransfer.dropEffect = target ? "copy" : "none";
 });
 
 window.addEventListener("drop", (event) => {
-  if (!hasFiles(event)) return;
+  if (!hasFiles(event)) {
+    return;
+  }
   event.preventDefault();
-  if (event.target.closest?.("[data-drop='new'], .card[data-id]")) return; // 卡片自己处理
+  if (event.target.closest?.("[data-drop='new'], .card[data-id]")) {
+    return;
+  } // The card handles its own drop.
   toast("请把图片拖到“新名片”框或已有卡片上", "err");
 });
 
-/* Ctrl+V：焦点不在输入框/文本域时，粘贴的截图直接建卡 */
+/* Paste a screenshot as a new card when focus is not in an input. */
 document.addEventListener("paste", (event) => {
   const el = event.target;
-  if (el?.tagName === "INPUT" || el?.tagName === "TEXTAREA" || el?.isContentEditable) return;
+  if (
+    el?.tagName === "INPUT" ||
+    el?.tagName === "TEXTAREA" ||
+    el?.isContentEditable
+  ) {
+    return;
+  }
   const files = [...(event.clipboardData?.items || [])]
     .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
     .map((item) => item.getAsFile())
     .filter(Boolean);
-  if (!files.length) return;
+  if (!files.length) {
+    return;
+  }
   event.preventDefault();
   uploadNew(files);
 });
 
-/* ------------------------------------------------------------------ 事件 */
+/* ----------------------------------------------------------------- Events */
 document.addEventListener("click", (event) => {
   const chip = event.target.closest("[data-filter]");
   if (chip) {
@@ -871,7 +1002,9 @@ $("#card-file-input").addEventListener("change", async (event) => {
   event.target.value = "";
   const id = state.uploadCardId;
   state.uploadCardId = null;
-  if (!id || !files.length) return;
+  if (!id || !files.length) {
+    return;
+  }
   const card = state.cards.find((c) => c.id === id);
   const room = Math.max(0, 2 - (card?.images?.length || 0));
   if (room <= 0) {
@@ -894,7 +1027,11 @@ $("#btn-extract").addEventListener("click", async () => {
     const res = await api("/api/batch/extract", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ force: false, export: false, provider: selectedProvider() }),
+      body: JSON.stringify({
+        force: false,
+        export: false,
+        provider: selectedProvider(),
+      }),
     });
     toastExtractResult(await finishJob(res.job));
   } catch (err) {
@@ -903,12 +1040,22 @@ $("#btn-extract").addEventListener("click", async () => {
 });
 
 $("#btn-force").addEventListener("click", async () => {
-  if (!confirm("会对所有未复核卡片重新调用 LLM（消耗额度），已复核卡片会跳过，确定？")) return;
+  if (
+    !confirm(
+      "会对所有未复核卡片重新调用 LLM（消耗额度），已复核卡片会跳过，确定？"
+    )
+  ) {
+    return;
+  }
   try {
     const res = await api("/api/batch/extract", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ force: true, export: false, provider: selectedProvider() }),
+      body: JSON.stringify({
+        force: true,
+        export: false,
+        provider: selectedProvider(),
+      }),
     });
     toastExtractResult(await finishJob(res.job));
   } catch (err) {
@@ -918,13 +1065,17 @@ $("#btn-force").addEventListener("click", async () => {
 
 $("#detail-close").addEventListener("click", closeDetail);
 $("#detail").addEventListener("click", (event) => {
-  if (event.target.id === "detail") closeDetail();
+  if (event.target.id === "detail") {
+    closeDetail();
+  }
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeDetail();
+  if (event.key === "Escape") {
+    closeDetail();
+  }
 });
 
-/* ------------------------------------------------------------------ 视图 */
+/* ------------------------------------------------------------------ Views */
 function showView(name, { updateHash = true } = {}) {
   const view = VIEWS.includes(name) ? name : "archive";
   activeView = view;
@@ -968,7 +1119,7 @@ function bindSidebar() {
   });
 }
 
-/* ------------------------------------------------------------------ 账号 */
+/* ---------------------------------------------------------------- Account */
 const ROLE_LABELS = { su: "超级管理员", admin: "管理员", user: "普通用户" };
 
 function renderAccount(user) {
@@ -980,7 +1131,9 @@ function renderAccount(user) {
 async function logout() {
   try {
     await api("/api/auth/logout", { method: "POST" });
-  } catch (_) { /* ignore */ }
+  } catch (_) {
+    /* ignore */
+  }
   location.replace("/login");
 }
 
@@ -1012,7 +1165,9 @@ function openPasswordDialog({ forced = false } = {}) {
 
 function closePasswordDialog() {
   const dialog = $("#password-dialog");
-  if (dialog.dataset.forced === "1") return;
+  if (dialog.dataset.forced === "1") {
+    return;
+  }
   dialog.classList.add("hidden");
   dialog.setAttribute("aria-hidden", "true");
 }
@@ -1023,9 +1178,15 @@ async function submitPassword(event) {
   const current = $("#pw-current").value;
   const next = $("#pw-new").value;
   const confirm = $("#pw-confirm").value;
-  if (!current) return passwordError("请输入当前密码");
-  if (next.length < 8) return passwordError("新密码至少 8 位");
-  if (next !== confirm) return passwordError("两次输入的新密码不一致");
+  if (!current) {
+    return passwordError("请输入当前密码");
+  }
+  if (next.length < 8) {
+    return passwordError("新密码至少 8 位");
+  }
+  if (next !== confirm) {
+    return passwordError("两次输入的新密码不一致");
+  }
   const button = $("#password-form button[type='submit']");
   button.disabled = true;
   try {
@@ -1056,13 +1217,17 @@ function bindAccount() {
   $("#pw-cancel").addEventListener("click", closePasswordDialog);
   $("#password-close").addEventListener("click", closePasswordDialog);
   $("#password-dialog").addEventListener("click", (event) => {
-    if (event.target.id === "password-dialog") closePasswordDialog();
+    if (event.target.id === "password-dialog") {
+      closePasswordDialog();
+    }
   });
 }
 
-/* ------------------------------------------------------------------ 启动 */
+/* ------------------------------------------------------------------- Boot */
 function reportBootError(title, detail = "") {
-  if (window.__showBootError) window.__showBootError(title, detail);
+  if (window.__showBootError) {
+    window.__showBootError(title, detail);
+  }
   console.error(title, detail);
 }
 
@@ -1086,15 +1251,14 @@ async function boot() {
   try {
     me = await requestSession();
   } catch (err) {
-    if (err.status === 401) return;
+    if (err.status === 401) {
+      return;
+    }
     const title =
       err.name === "AbortError"
         ? "连接服务器超时"
         : `连接服务器失败：${err.message}`;
-    reportBootError(
-      title,
-      "请检查手机与电脑是否在同一网络，然后刷新重试。",
-    );
+    reportBootError(title, "请检查手机与电脑是否在同一网络，然后刷新重试。");
     return;
   }
   setCsrfToken(me.csrf_token);
@@ -1121,7 +1285,9 @@ async function boot() {
   try {
     stats = await api("/api/stats");
     state.labels = stats.labels || {};
-  } catch (_) { /* ignore */ }
+  } catch (_) {
+    /* ignore */
+  }
   initDataView({
     relationshipOptions: stats.relationship_options,
     wechatMarkOptions: stats.wechat_mark_options,
@@ -1135,9 +1301,13 @@ async function boot() {
   await refresh();
   await refreshProviderSelect();
   const initial = location.hash.replace("#", "");
-  showView(VIEWS.includes(initial) ? initial : "archive", { updateHash: false });
+  showView(VIEWS.includes(initial) ? initial : "archive", {
+    updateHash: false,
+  });
   setInterval(async () => {
-    if (isWatching()) return;
+    if (isWatching()) {
+      return;
+    }
     if (activeView === "models") {
       await refreshModelsView();
       return;
@@ -1152,7 +1322,10 @@ async function boot() {
     }
     const before = JSON.stringify(state.cards.map((c) => c.status));
     await refresh();
-    if (JSON.stringify(state.cards.map((c) => c.status)) !== before && state.detailId) {
+    if (
+      JSON.stringify(state.cards.map((c) => c.status)) !== before &&
+      state.detailId
+    ) {
       openArchiveDetail(state.detailId);
     }
   }, 6000);
@@ -1161,6 +1334,6 @@ async function boot() {
 boot().catch((err) => {
   reportBootError(
     `页面初始化失败：${err && err.message ? err.message : err}`,
-    "请刷新重试；如果反复出现，请把上面的信息反馈给开发者。",
+    "请刷新重试；如果反复出现，请把上面的信息反馈给开发者。"
   );
 });

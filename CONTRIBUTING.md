@@ -23,15 +23,33 @@ python main.py user init-su
 
 `python` 指虚拟环境内的解释器；未激活时用 `.\.venv\Scripts\python.exe`。
 
+### 前端开发环境
+
+只有修改 `web/` 下的 JavaScript、HTML 或 CSS 时才需要 Node.js 24.15 及以上。部署 WebUI 不需要 Node；只改 Python、文档或配置时不需要安装。
+
+```powershell
+npm ci
+npm run check
+```
+
+`npm ci` 按 `package-lock.json` 安装开发依赖，`npm run check` 依次运行 ESLint、Prettier、Stylelint、html-validate 与 Vitest。`node_modules/` 不提交，`package-lock.json` 需要随依赖变更一起提交。
+
 ## 提交前检查
 
-四项都必须通过：
+Python 与文档检查必须通过：
 
 ```powershell
 .\.venv\Scripts\python.exe -m ruff format --check .
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m mkdocs build --strict
+```
+
+修改 `web/` 时再运行：
+
+```powershell
+npm ci
+npm run check
 ```
 
 改动涉及 OCR、渲染或样例名片时，再跑一次慢测试：
@@ -44,11 +62,12 @@ python main.py user init-su
 
 ## 代码与文档约定
 
-1. 先读[编码规范](docs/development/coding-conventions.md)与[架构与数据流](docs/development/architecture.md)。
-2. docstring 用英文、Google 风格；用户可见中文集中在 `src/messages.py` 与 CLI 输出。
+1. 先读[编码规范](docs/development/coding-conventions.md)与[架构与数据流](docs/development/architecture.md)；改前端时再读[前端规范](docs/development/frontend-style.md)。
+2. docstring 与 JSDoc 用英文；用户可见中文集中在 `src/messages.py`、CLI 输出与前端页面。
 3. 改代码同时更新对应文档，对应关系见[关于开发文档](docs/development/about-docs.md)。
 4. 不提交真实名片、真实联系人、密钥或运行时配置；示例统一使用合成数据。
 5. 不新增 Emoji、ASCII art 或文件头版本号。
+6. 改前端共享逻辑时补 Vitest 测试；只改样式或文案时按[测试](docs/development/testing.md#手动走查)走查。
 
 ## 提交信息
 

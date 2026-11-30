@@ -1,0 +1,10 @@
+node_modules/
+site/
+data/
+input/
+output/
+models/
+samples/
+.venv/
+package-lock.json
+*.md

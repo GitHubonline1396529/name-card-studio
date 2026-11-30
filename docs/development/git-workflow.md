@@ -540,6 +540,7 @@ git config commit.template .gitmessage
 | 文档 | `mkdocs build --strict` 通过；新增页面已登记导航与索引 |
 | 换行 | `git ls-files --eol` 显示文本文件为 LF；没有 CRLF 混入 |
 | 工具 | 可选 `pre-commit` 与 `cz check` 可运行；不安装时不影响提交 |
+| 前端 | 修改 `web/` 时 `npm run check` 通过，交互已按手动清单走查 |
 | README | 项目状态、适用范围与当前限制清楚；不承诺未实现能力 |
 
 ## 风险与缓解
@@ -556,6 +557,7 @@ git config commit.template .gitmessage
 | 分支规则无法由 Git 强制 | `main` 上可能出现越界改动 | 本地靠约定与自查；托管环境靠分支保护与 PR 检查 |
 | 提交身份混用 | 归属证据混乱 | 首次提交前在仓库内单独设置 `user.name` 与 `user.email` |
 | README 过度承诺 | 公司或外部用户预期落空 | 增加状态、适用范围与当前限制；避免“通用企业系统”表述 |
+| 前端工具链增加 Node 依赖 | 只改 Python 的贡献者误以为也要安装 | 文档写明 Node 仅用于 `web/` 开发；CI 使用 Node 24 与 `npm ci`；`node_modules/` 不入库 |
 
 ## 文档同步清单
 
@@ -564,7 +566,7 @@ git config commit.template .gitmessage
 | `README.md` | 项目状态、适用与不适用、当前限制、版本与更新、许可与贡献、文档索引 |
 | `AGENTS.md` | 快速索引、硬规则摘要与实施提醒 |
 | `docs/index.md` | 项目状态说明 |
-| `docs/development/coding-conventions.md` | 提交规范改为摘要加本页链接；补文件头与敏感数据约束 |
+| `docs/development/coding-conventions.md` | 作为规范索引；提交规范由本页维护 |
 | `docs/development/about-docs.md` | 增加 Git 流程与项目定位的文档对应关系 |
 | `docs/development/docs-workflow.md` | 登记本页与更新日志页；注明 snippet 例外 |
 | `docs/development/todo.md` | 把 Git 条目链接到本页 |
@@ -583,7 +585,7 @@ git config commit.template .gitmessage
 | 公开发布新增 | `LICENSE`、`CONTRIBUTING.md`、`SECURITY.md`、`.github/` |
 ## 相关页面
 
-- [编码规范](coding-conventions.md)：代码、docstring 与 Markdown 的规范条文。
+- [编码规范](coding-conventions.md)：通用原则、语言边界与规范分页索引。
 - [关于开发文档](about-docs.md)：代码改动与文档的对应关系。
 - [文档工作流](docs-workflow.md)：新增页面、导航与构建检查。
 - [待办](todo.md)：当前未完成事项与维护约定。

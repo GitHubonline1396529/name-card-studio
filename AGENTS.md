@@ -2,7 +2,7 @@
 
 `name-card-studio` 的开发者索引。人和 AI 助手都从这里开始。
 
-> **改代码前**先读 `docs/development/coding-conventions.md`。
+> **改代码前**先读 `docs/development/coding-conventions.md`；改 Python 读 `python-style.md`，改前端读 `frontend-style.md`。
 > **改结构前**先读 `docs/development/architecture.md`。
 > **加页面或改 docstring 前**读 `docs/development/docs-workflow.md` 与 `docs/development/docstring-guide.md`。
 > **改完代码**同步更新对应文档，对应关系见 `docs/development/about-docs.md`。
@@ -13,8 +13,11 @@
 
 - docstring 用英文，Google 风格，公开模块、类、方法、函数都要有；`Args:` 不重复类型。
 - 改代码同时更新对应文档，别把“以后补文档”留到下一轮。
-- 用户可见中文集中在 `src/messages.py` 与 CLI 的 `print()`，业务代码里不散落中文字符串。
+- 用户可见中文集中在 `src/messages.py`、CLI 的 `print()` 与前端页面，业务代码里不散落中文字符串。
 - 日志用 `logging` 且写英文，不用 `print`；CLI 输出是例外。
+- 前端 `.js`、`.html`、`.css` 用 Prettier：2 空格、双引号、分号、80 列；注释与 JSDoc 用英文，用户可见文本用中文。
+- 改 `web/` 后运行 `npm run check`；Node 24+ 只用于前端开发与 CI，不是运行时依赖。
+- 前端共享逻辑放 `web/*-model.js` 并补 `tests/web/` 测试；`web/boot-errors.js` 与 HTML 内联启动脚本保留 ES5 豁免。
 - 提交信息用 Conventional Commits，标题与正文用英文；用户可见变更写 `CHANGELOG.md`。
 - 默认开短分支；`main` 只接受能一次 `revert` 的白名单改动；多条改动同时落地时先在 `integration` 组合验证，验证完合并并复位。判定表见[Git 与发布](docs/development/git-workflow.md#分支与合并)。
 - 不要在源码文件头写版本号；版本以 `pyproject.toml` 为准，发版后补 Git 标签。
@@ -43,7 +46,10 @@
 | `src/export/` | Excel 样式、重复检测、行写入 |
 | `src/exporter.py` | Excel 导出入口 |
 | `src/web/` | FastAPI 应用、任务队列、路由与数据视图接口 |
-| `web/` | 前端静态文件，含归档、数据视图、模型配置、用户管理与应用配置 |
+| `web/` | 前端静态文件，含归档、数据视图、模型配置、用户管理与应用配置；含纯逻辑 `*-model.js` |
+| `tests/web/` | Vitest + jsdom 前端单元测试 |
+| `package.json` | 前端 ESLint、Prettier、Stylelint、html-validate 与 Vitest 工具链 |
+| `eslint.config.js`、`.htmlvalidate.json`、`vitest.config.js` | 前端检查与测试配置 |
 | `config/*.default.yaml` | 全局与 Provider 默认配置，入库 |
 | `config/providers.example.yaml` | Provider 完整注释模板，入库 |
 | `config/prompts/` | LLM 提示词，按语言分目录 |
@@ -69,6 +75,10 @@
 | 关于开发文档 | `docs/development/about-docs.md` |
 | 架构与数据流 | `docs/development/architecture.md` |
 | 编码规范 | `docs/development/coding-conventions.md` |
+| Python 规范 | `docs/development/python-style.md` |
+| 前端规范 | `docs/development/frontend-style.md` |
+| Markdown 规范 | `docs/development/markdown-style.md` |
+| 安全与路径脱敏 | `docs/development/security.md` |
 | Git 与发布 | `docs/development/git-workflow.md` |
 | Docstring 示例 | `docs/development/docstring-guide.md` |
 | 文档工作流 | `docs/development/docs-workflow.md` |
@@ -104,6 +114,9 @@
 .\.venv\Scripts\python.exe -m pytest          # 测试
 .\.venv\Scripts\python.exe -m mkdocs serve    # 预览文档
 .\.venv\Scripts\python.exe -m mkdocs build --strict   # 严格构建，提交前必跑
+npm ci                                        # 安装前端开发依赖
+npm run check                                 # 前端 lint、格式检查与测试
+npm run format                                # 前端格式化
 ```
 
 可选的提交检查 (未安装不影响提交)：
@@ -118,7 +131,7 @@
 
 - **用户数据优先**：`data/` 是唯一数据源，`meta.json` 字段与 Excel 列顺序不能随意改。
 - **配置统一放 `config/`**：运行时读取 `app.yaml` 与 `providers.yaml`，不再读取 `.env`。
-- **中文用户提示**：不追求全英文；标识符和 docstring 用英文，提示与文档用中文。
+- **中文用户提示**：不追求全英文；标识符、docstring 与 JSDoc 用英文，提示与文档用中文。
 - **公开 API 必须有 docstring**：MkDocs 用 mkdocstrings 从 docstring 生成 API 参考。
 - **Provider 密钥不外泄**：API 与 WebUI 只返回 `key_mode` 和 `key_hint`，不返回原文或密文。
 - **图片和二维码不出本机**：只有 OCR 文本会发给云端 LLM。
@@ -126,14 +139,18 @@
 - **OCR 引擎不是线程安全的**：所有 OCR 调用必须经过全局锁串行。
 - **只跑单 worker**：任务表、批量占用与登录限流都在进程内存里，多 worker 会分叉状态。
 - **测试不碰真实数据**：统一使用 `isolated_config` 夹具。
+- **前端不引入构建步骤**：`web/` 直接由 FastAPI 托管，Node 只用于开发检查。
+- **动态 HTML 必须转义**：前端所有插值走 `esc()` 或 `textContent`。
+- **前端测试放 `tests/web/`**：不要放进 `web/`，否则会被静态托管并影响构建号。
 
 ## 提交前检查
 
 | 项目 | 通过标准 |
 |---|---|
-| 格式 | `ruff format --check` 无输出 |
-| Lint | `ruff check` 输出 `All checks passed!` |
-| 测试 | `pytest` 全绿，且未触碰真实 `data/` |
+| 格式 | `ruff format --check` 无输出；`npm run format:check` 通过 |
+| Lint | `ruff check` 输出 `All checks passed!`；ESLint、Stylelint、html-validate 无错误 |
+| 测试 | `pytest` 与 `npm run test` 全绿，且未触碰真实 `data/` |
+| 前端 | 改 `web/` 时 `npm run check` 通过，导出函数有 JSDoc |
 | 文档 | `mkdocs build --strict` 通过 |
 | 提交信息 | 安装可选工具后，`cz check --rev-range HEAD~1..HEAD` 通过 |
 | 排版 | 树形字符、全角括号、单独 `---` 行为 0 |

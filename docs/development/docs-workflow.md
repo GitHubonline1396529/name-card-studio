@@ -1,6 +1,6 @@
 # 文档工作流
 
-本页说明文档站的工具链、目录约定、写作流程与常见渲染问题。写作规范本身见[编码规范](coding-conventions.md#markdown-文档规范)，本页只讲“怎么落地”。
+本页说明文档站的工具链、目录约定、写作流程与常见渲染问题。写作规范本身见[Markdown 文档规范](markdown-style.md)，本页只讲“怎么落地”。
 
 ## 工具链
 
@@ -36,6 +36,10 @@ python -m pip install -r requirements-dev.txt
 | `docs/business/index.md` | 公司业务规则与客户口径 |
 | `docs/reference/` | 数据格式等参考信息 |
 | `docs/development/` | 架构、规范、测试、文档与 API 参考 |
+| `docs/development/python-style.md` | Python 风格与 docstring 规则 |
+| `docs/development/frontend-style.md` | JavaScript、HTML、CSS 与前端测试规则 |
+| `docs/development/markdown-style.md` | Markdown 段落、标题、链接与中文排版 |
+| `docs/development/security.md` | 路径脱敏、XSS、CSRF、密钥与依赖 |
 | `docs/development/git-workflow.md` | Git 初始化、提交、版本与发布流程 |
 | `docs/development/todo.md` | 未完成事项与维护约定 |
 | `docs/changelog.md` | 更新日志聚合页，正文来自根目录 `CHANGELOG.md` |
@@ -60,7 +64,7 @@ python -m mkdocs build --strict
 
 1. 先确定页面职责，避免与现有页面重复。
 2. 正文先写结论与操作步骤，再补充背景与原理。
-3. 对照[编码规范](coding-conventions.md#markdown-文档规范)检查段落、标点与括号。
+3. 对照[Markdown 文档规范](markdown-style.md)检查段落、标点与括号。
 4. 本地预览确认渲染效果，尤其是表格、提示块与代码块。
 5. 提交前执行严格构建。
 
@@ -82,7 +86,7 @@ python -m mkdocs serve
 | `## LLM 工具注册与参数类型解析` | `#llm-工具注册与参数类型解析` |
 | `## Markdown 文档规范` | `#markdown-文档规范` |
 
-跨页引用直接写中文锚点，例如 `[编码规范](coding-conventions.md#markdown-文档规范)`。
+跨页引用直接写中文锚点，例如 `[Markdown 文档规范](markdown-style.md#markdown-文档规范)`。
 
 !!! warning "不要移除 toc 的 slugify 覆盖"
     Python-Markdown 默认的 slugify 会剥离非 ASCII 字符，纯中文标题会退化成 `_1`、`_2` 这类由顺序决定的锚点。一旦插入新标题，旧链接全部漂移。

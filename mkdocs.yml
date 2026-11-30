@@ -52,6 +52,10 @@ nav:
       - 关于开发文档: development/about-docs.md
       - 架构与数据流: development/architecture.md
       - 编码规范: development/coding-conventions.md
+      - Python 规范: development/python-style.md
+      - 前端规范: development/frontend-style.md
+      - Markdown 规范: development/markdown-style.md
+      - 安全与路径脱敏: development/security.md
       - Git 与发布: development/git-workflow.md
       - Docstring 示例: development/docstring-guide.md
       - 文档工作流: development/docs-workflow.md

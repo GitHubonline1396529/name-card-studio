@@ -1,10 +1,11 @@
-/* 登录页：提交凭据、首次登录强制改密，然后跳回原页面 */
+/* Login page: submit credentials, force the first password change and redirect. */
 
 window.__appBooted = true;
 
 const params = new URLSearchParams(location.search);
 const rawNext = params.get("next") || "/";
-const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+const next =
+  rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
 
 const loginForm = document.querySelector("#login-form");
 const passwordForm = document.querySelector("#password-form");
@@ -31,8 +32,12 @@ async function post(path, body) {
   let data = {};
   try {
     data = await res.json();
-  } catch (_) { /* ignore */ }
-  if (!res.ok) throw new Error(data.detail || `${res.status} ${res.statusText}`);
+  } catch (_) {
+    /* ignore */
+  }
+  if (!res.ok) {
+    throw new Error(data.detail || `${res.status} ${res.statusText}`);
+  }
   return data;
 }
 

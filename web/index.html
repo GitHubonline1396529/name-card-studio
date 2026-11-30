@@ -1,619 +1,992 @@
 <!doctype html>
 <html lang="zh-CN" data-theme-default="__APP_THEME__">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>名片归档</title>
-  <script src="__STATIC_PREFIX__/boot-errors.js"></script>
-  <script>
-    (function () {
-      var root = document.documentElement;
-      try {
-        if (localStorage.getItem("name-card-studio.sidebar-expanded") !== "1") {
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>名片归档</title>
+    <script src="__STATIC_PREFIX__/boot-errors.js"></script>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        try {
+          if (
+            localStorage.getItem("name-card-studio.sidebar-expanded") !== "1"
+          ) {
+            root.classList.add("sidebar-collapsed");
+          }
+        } catch (_) {
           root.classList.add("sidebar-collapsed");
         }
-      } catch (_) {
-        root.classList.add("sidebar-collapsed");
-      }
-      var pref = null;
-      try {
-        pref = localStorage.getItem("name-card-studio.theme");
-      } catch (_) { /* ignore */ }
-      if (pref !== "light" && pref !== "dark" && pref !== "auto") {
-        pref = root.dataset.themeDefault || "auto";
-      }
-      if (pref !== "light" && pref !== "dark") pref = "auto";
-      var dark =
-        pref === "dark" ||
-        (pref === "auto" &&
-          window.matchMedia("(prefers-color-scheme: dark)").matches);
-      root.dataset.theme = dark ? "dark" : "light";
-      root.dataset.themePref = pref;
-    })();
-  </script>
-  <link rel="stylesheet" href="__STATIC_PREFIX__/style.css">
-</head>
-<body>
-  <!-- Icons: Lucide (https://lucide.dev), ISC License. See web/icons/LICENSE.txt. -->
-  <svg class="icon-sprite" aria-hidden="true" focusable="false">
-    <symbol id="icon-id-card" viewBox="0 0 24 24">
-      <path d="M13 19a4 4 0 00-8 0" />
-      <path d="M16 10h2" />
-      <path d="M16 14h2" />
-      <circle cx="9" cy="12" r="3" />
-      <rect x="2" y="5" width="20" height="14" rx="2" />
-    </symbol>
-    <symbol id="icon-layout-list" viewBox="0 0 24 24">
-      <rect width="7" height="7" x="3" y="3" rx="1" />
-      <rect width="7" height="7" x="3" y="14" rx="1" />
-      <path d="M14 4h7" />
-      <path d="M14 9h7" />
-      <path d="M14 15h7" />
-      <path d="M14 20h7" />
-    </symbol>
-    <symbol id="icon-panel-left-close" viewBox="0 0 24 24">
-      <rect width="18" height="18" x="3" y="3" rx="2" />
-      <path d="M9 3v18" />
-      <path d="m16 15-3-3 3-3" />
-    </symbol>
-    <symbol id="icon-panel-left-open" viewBox="0 0 24 24">
-      <rect width="18" height="18" x="3" y="3" rx="2" />
-      <path d="M9 3v18" />
-      <path d="m14 9 3 3-3 3" />
-    </symbol>
-    <symbol id="icon-menu" viewBox="0 0 24 24">
-      <path d="M4 6h16" />
-      <path d="M4 12h16" />
-      <path d="M4 18h16" />
-    </symbol>
-    <symbol id="icon-x" viewBox="0 0 24 24">
-      <path d="M18 6 6 18" />
-      <path d="m6 6 12 12" />
-    </symbol>
-    <symbol id="icon-cpu" viewBox="0 0 24 24">
-      <rect x="4" y="4" width="16" height="16" rx="2" />
-      <rect x="9" y="9" width="6" height="6" rx="1" />
-      <path d="M9 2v2" /><path d="M15 2v2" />
-      <path d="M9 20v2" /><path d="M15 20v2" />
-      <path d="M2 9h2" /><path d="M2 15h2" />
-      <path d="M20 9h2" /><path d="M20 15h2" />
-    </symbol>
-    <symbol id="icon-users" viewBox="0 0 24 24">
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </symbol>
-    <symbol id="icon-settings" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-    </symbol>
-    <symbol id="icon-monitor" viewBox="0 0 24 24">
-      <rect width="20" height="14" x="2" y="3" rx="2" />
-      <line x1="8" x2="16" y1="21" y2="21" />
-      <line x1="12" x2="12" y1="17" y2="21" />
-    </symbol>
-    <symbol id="icon-sun" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2" /><path d="M12 20v2" />
-      <path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" />
-      <path d="M2 12h2" /><path d="M20 12h2" />
-      <path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
-    </symbol>
-    <symbol id="icon-moon" viewBox="0 0 24 24">
-      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-    </symbol>
-  </svg>
+        var pref = null;
+        try {
+          pref = localStorage.getItem("name-card-studio.theme");
+        } catch (_) {
+          /* ignore */
+        }
+        if (pref !== "light" && pref !== "dark" && pref !== "auto") {
+          pref = root.dataset.themeDefault || "auto";
+        }
+        if (pref !== "light" && pref !== "dark") pref = "auto";
+        var dark =
+          pref === "dark" ||
+          (pref === "auto" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        root.dataset.theme = dark ? "dark" : "light";
+        root.dataset.themePref = pref;
+      })();
+    </script>
+    <link rel="stylesheet" href="__STATIC_PREFIX__/style.css" />
+  </head>
+  <body>
+    <!-- Icons: Lucide (https://lucide.dev), ISC License. See web/icons/LICENSE.txt. -->
+    <svg class="icon-sprite" aria-hidden="true" focusable="false">
+      <symbol id="icon-id-card" viewBox="0 0 24 24">
+        <path d="M13 19a4 4 0 00-8 0" />
+        <path d="M16 10h2" />
+        <path d="M16 14h2" />
+        <circle cx="9" cy="12" r="3" />
+        <rect x="2" y="5" width="20" height="14" rx="2" />
+      </symbol>
+      <symbol id="icon-layout-list" viewBox="0 0 24 24">
+        <rect width="7" height="7" x="3" y="3" rx="1" />
+        <rect width="7" height="7" x="3" y="14" rx="1" />
+        <path d="M14 4h7" />
+        <path d="M14 9h7" />
+        <path d="M14 15h7" />
+        <path d="M14 20h7" />
+      </symbol>
+      <symbol id="icon-panel-left-close" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2" />
+        <path d="M9 3v18" />
+        <path d="m16 15-3-3 3-3" />
+      </symbol>
+      <symbol id="icon-panel-left-open" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2" />
+        <path d="M9 3v18" />
+        <path d="m14 9 3 3-3 3" />
+      </symbol>
+      <symbol id="icon-menu" viewBox="0 0 24 24">
+        <path d="M4 6h16" />
+        <path d="M4 12h16" />
+        <path d="M4 18h16" />
+      </symbol>
+      <symbol id="icon-x" viewBox="0 0 24 24">
+        <path d="M18 6 6 18" />
+        <path d="m6 6 12 12" />
+      </symbol>
+      <symbol id="icon-cpu" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="2" />
+        <rect x="9" y="9" width="6" height="6" rx="1" />
+        <path d="M9 2v2" />
+        <path d="M15 2v2" />
+        <path d="M9 20v2" />
+        <path d="M15 20v2" />
+        <path d="M2 9h2" />
+        <path d="M2 15h2" />
+        <path d="M20 9h2" />
+        <path d="M20 15h2" />
+      </symbol>
+      <symbol id="icon-users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </symbol>
+      <symbol id="icon-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path
+          d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+        />
+      </symbol>
+      <symbol id="icon-monitor" viewBox="0 0 24 24">
+        <rect width="20" height="14" x="2" y="3" rx="2" />
+        <line x1="8" x2="16" y1="21" y2="21" />
+        <line x1="12" x2="12" y1="17" y2="21" />
+      </symbol>
+      <symbol id="icon-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2" />
+        <path d="M12 20v2" />
+        <path d="m4.93 4.93 1.41 1.41" />
+        <path d="m17.66 17.66 1.41 1.41" />
+        <path d="M2 12h2" />
+        <path d="M20 12h2" />
+        <path d="m6.34 17.66-1.41 1.41" />
+        <path d="m19.07 4.93-1.41 1.41" />
+      </symbol>
+      <symbol id="icon-moon" viewBox="0 0 24 24">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+      </symbol>
+    </svg>
 
-  <div class="app-shell">
-    <aside id="sidebar" class="sidebar">
-      <div class="brand">
-        <button id="sidebar-menu" class="sidebar-menu-btn" type="button" aria-label="打开菜单" aria-controls="sidebar-panel" aria-expanded="false">
-          <svg class="icon icon-menu" aria-hidden="true"><use href="#icon-menu"></use></svg>
-          <svg class="icon icon-close" aria-hidden="true"><use href="#icon-x"></use></svg>
-        </button>
-        <span class="logo">名片</span>
-        <div class="brand-text">
-          <h1>名片管理</h1>
-          <p>本地 OCR · 按需 LLM</p>
-        </div>
-        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="主题：自动（跟随系统）" title="主题：自动（跟随系统），点击切换">
-          <svg class="icon theme-icon theme-icon-auto" aria-hidden="true"><use href="#icon-monitor"></use></svg>
-          <svg class="icon theme-icon theme-icon-light" aria-hidden="true"><use href="#icon-sun"></use></svg>
-          <svg class="icon theme-icon theme-icon-dark" aria-hidden="true"><use href="#icon-moon"></use></svg>
-        </button>
-      </div>
-      <div id="sidebar-panel" class="sidebar-panel">
-        <nav class="sidebar-nav" aria-label="功能模块">
-          <button class="nav-item active" data-view="archive" aria-label="名片归档" title="名片归档">
-            <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-id-card"></use></svg></span>
-            <span class="nav-label">名片归档</span>
+    <div class="app-shell">
+      <aside id="sidebar" class="sidebar" aria-label="侧边栏">
+        <div class="brand">
+          <button
+            id="sidebar-menu"
+            class="sidebar-menu-btn"
+            type="button"
+            aria-label="打开菜单"
+            aria-controls="sidebar-panel"
+            aria-expanded="false"
+          >
+            <svg class="icon icon-menu" aria-hidden="true">
+              <use href="#icon-menu"></use>
+            </svg>
+            <svg class="icon icon-close" aria-hidden="true">
+              <use href="#icon-x"></use>
+            </svg>
           </button>
-          <button class="nav-item" data-view="data" aria-label="数据视图" title="数据视图">
-            <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-layout-list"></use></svg></span>
-            <span class="nav-label">数据视图</span>
-          </button>
-          <button class="nav-item" data-view="models" aria-label="模型配置" title="模型配置">
-            <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-cpu"></use></svg></span>
-            <span class="nav-label">模型配置</span>
-          </button>
-          <button id="nav-users" class="nav-item hidden" data-view="users" aria-label="用户管理" title="用户管理">
-            <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"></use></svg></span>
-            <span class="nav-label">用户管理</span>
-          </button>
-          <button id="nav-settings" class="nav-item hidden" data-view="settings" aria-label="应用配置" title="应用配置">
-            <span class="nav-icon" aria-hidden="true"><svg class="icon"><use href="#icon-settings"></use></svg></span>
-            <span class="nav-label">应用配置</span>
-          </button>
-        </nav>
-        <div class="sidebar-foot">
-          <div class="sidebar-user">
-            <div class="sidebar-user-text">
-              <strong id="user-name">…</strong>
-              <span id="user-role"></span>
-            </div>
-            <div class="sidebar-user-actions">
-              <button id="btn-password" class="link-btn" type="button">修改密码</button>
-              <button id="btn-logout" class="link-btn" type="button">退出登录</button>
-            </div>
+          <span class="logo">名片</span>
+          <div class="brand-text">
+            <div class="brand-title">名片管理</div>
+            <p>本地 OCR · 按需 LLM</p>
           </div>
-          <div class="sidebar-note">图片与二维码不出本机</div>
-          <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="收起侧边栏" aria-controls="sidebar" aria-expanded="true">
-            <svg class="icon icon-collapse" aria-hidden="true"><use href="#icon-panel-left-close"></use></svg>
-            <svg class="icon icon-expand" aria-hidden="true"><use href="#icon-panel-left-open"></use></svg>
-            <span class="sidebar-toggle-label">收起侧边栏</span>
+          <button
+            id="theme-toggle"
+            class="theme-toggle"
+            type="button"
+            aria-label="主题：自动（跟随系统）"
+            title="主题：自动（跟随系统），点击切换"
+          >
+            <svg class="icon theme-icon theme-icon-auto" aria-hidden="true">
+              <use href="#icon-monitor"></use>
+            </svg>
+            <svg class="icon theme-icon theme-icon-light" aria-hidden="true">
+              <use href="#icon-sun"></use>
+            </svg>
+            <svg class="icon theme-icon theme-icon-dark" aria-hidden="true">
+              <use href="#icon-moon"></use>
+            </svg>
           </button>
         </div>
-      </div>
-      <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
-    </aside>
-
-    <div class="workspace">
-      <section id="view-archive" class="view">
-        <header class="topbar">
-          <div class="topbar-main">
-            <div class="view-title">
-              <h1>名片归档</h1>
-              <p>拖入 1~2 张图 = 一张名片，上传后统一批量识别</p>
-            </div>
-            <div class="actions">
-              <button id="btn-capture" class="btn ghost">拍照上传</button>
-              <button id="btn-extract" class="btn primary">批量识别</button>
-              <button id="btn-force" class="btn ghost">全部重跑</button>
-            </div>
-          </div>
-          <div class="topbar-tools">
-            <input id="search" class="search" type="search" placeholder="搜索姓名 / 公司 / 手机 / ID">
-            <select id="provider-select" class="provider-select" title="本次使用模型">
-              <option value="auto">自动（按优先级）</option>
-            </select>
-            <div class="filters" id="filters"></div>
-          </div>
-        </header>
-
-        <section class="stats" id="stats"></section>
-
-        <main>
-          <div id="grid" class="grid"></div>
-          <div id="grid-note" class="grid-note hidden"></div>
-        </main>
-      </section>
-
-      <section id="view-data" class="view data-view hidden">
-        <header class="topbar">
-          <div class="topbar-main">
-            <div class="view-title">
-              <div class="view-title-row">
-                <button id="data-back" class="btn ghost data-back" type="button">← 返回列表</button>
-                <h1>数据视图</h1>
+        <div id="sidebar-panel" class="sidebar-panel">
+          <nav class="sidebar-nav" aria-label="功能模块">
+            <button
+              type="button"
+              class="nav-item active"
+              data-view="archive"
+              aria-label="名片归档"
+              title="名片归档"
+            >
+              <span class="nav-icon" aria-hidden="true"
+                ><svg class="icon"><use href="#icon-id-card"></use></svg
+              ></span>
+              <span class="nav-label">名片归档</span>
+            </button>
+            <button
+              type="button"
+              class="nav-item"
+              data-view="data"
+              aria-label="数据视图"
+              title="数据视图"
+            >
+              <span class="nav-icon" aria-hidden="true"
+                ><svg class="icon"><use href="#icon-layout-list"></use></svg
+              ></span>
+              <span class="nav-label">数据视图</span>
+            </button>
+            <button
+              type="button"
+              class="nav-item"
+              data-view="models"
+              aria-label="模型配置"
+              title="模型配置"
+            >
+              <span class="nav-icon" aria-hidden="true"
+                ><svg class="icon"><use href="#icon-cpu"></use></svg
+              ></span>
+              <span class="nav-label">模型配置</span>
+            </button>
+            <button
+              type="button"
+              id="nav-users"
+              class="nav-item hidden"
+              data-view="users"
+              aria-label="用户管理"
+              title="用户管理"
+            >
+              <span class="nav-icon" aria-hidden="true"
+                ><svg class="icon"><use href="#icon-users"></use></svg
+              ></span>
+              <span class="nav-label">用户管理</span>
+            </button>
+            <button
+              type="button"
+              id="nav-settings"
+              class="nav-item hidden"
+              data-view="settings"
+              aria-label="应用配置"
+              title="应用配置"
+            >
+              <span class="nav-icon" aria-hidden="true"
+                ><svg class="icon"><use href="#icon-settings"></use></svg
+              ></span>
+              <span class="nav-label">应用配置</span>
+            </button>
+          </nav>
+          <div class="sidebar-foot">
+            <div class="sidebar-user">
+              <div class="sidebar-user-text">
+                <strong id="user-name">…</strong>
+                <span id="user-role"></span>
               </div>
-              <p>按公司、姓名与主营业务浏览名片数据，打开卡片查看字段与微信二维码，顶部可导出 Excel</p>
-            </div>
-            <div class="actions">
-              <button id="btn-data-export" class="btn primary">导出 Excel</button>
-            </div>
-          </div>
-        </header>
-
-        <main class="data-main">
-          <aside class="data-list-pane">
-            <div class="data-list-search">
-              <div class="data-search-row">
-                <input id="data-search" class="search" type="search" placeholder="搜索姓名 / 公司 / 主营业务 / 手机 / 微信">
-                <button id="data-filter-toggle" class="btn filter-toggle" type="button" aria-expanded="false" aria-controls="data-filter-panel">
-                  筛选<span id="data-filter-count" class="filter-count hidden">0</span>
+              <div class="sidebar-user-actions">
+                <button id="btn-password" class="link-btn" type="button">
+                  修改密码
+                </button>
+                <button id="btn-logout" class="link-btn" type="button">
+                  退出登录
                 </button>
               </div>
-              <div id="data-filter-panel" class="filter-panel hidden" aria-label="筛选条件"></div>
             </div>
-            <div class="data-list-head"><span id="data-count">共 0 张</span></div>
-            <div id="data-list" class="data-list"></div>
-          </aside>
-          <section id="data-detail" class="data-detail-pane">
-            <div class="data-empty">左侧选择一张名片查看详情</div>
-          </section>
-        </main>
-      </section>
-
-      <section id="view-models" class="view models-view hidden">
-        <header class="topbar">
-          <div class="topbar-main">
-            <div class="view-title">
-              <h1>模型配置</h1>
-              <p>按优先级自动选择 Provider；只有 OCR 文本会发送给云端模型</p>
-            </div>
-            <div class="actions">
-              <button id="btn-provider-new" class="btn primary">新增 Provider</button>
-              <button id="btn-provider-probe" class="btn">检测全部</button>
-              <button id="btn-provider-refresh" class="btn ghost">刷新</button>
-            </div>
+            <div class="sidebar-note">图片与二维码不出本机</div>
+            <button
+              id="sidebar-toggle"
+              class="sidebar-toggle"
+              type="button"
+              aria-label="收起侧边栏"
+              aria-controls="sidebar"
+              aria-expanded="true"
+            >
+              <svg class="icon icon-collapse" aria-hidden="true">
+                <use href="#icon-panel-left-close"></use>
+              </svg>
+              <svg class="icon icon-expand" aria-hidden="true">
+                <use href="#icon-panel-left-open"></use>
+              </svg>
+              <span class="sidebar-toggle-label">收起侧边栏</span>
+            </button>
           </div>
-        </header>
-        <div id="model-banner" class="model-banner"></div>
-        <main class="models-main">
-          <aside class="provider-list-pane">
-            <div class="provider-list-head">
-              <span id="provider-count">共 0 个</span>
-              <span class="muted">数字越小越优先</span>
-            </div>
-            <div id="provider-list" class="provider-list"></div>
-          </aside>
-          <section id="provider-detail" class="provider-detail-pane">
-            <div class="provider-empty">
-              <h3>选择左侧 Provider</h3>
-              <p>查看和编辑连接、密钥、参数与本地服务；也可以点「新增 Provider」。</p>
-            </div>
-          </section>
-        </main>
-      </section>
+        </div>
+        <div
+          id="sidebar-backdrop"
+          class="sidebar-backdrop"
+          aria-hidden="true"
+        ></div>
+      </aside>
 
-      <section id="view-users" class="view users-view hidden">
-        <header class="topbar">
-          <div class="topbar-main">
-            <div class="view-title">
-              <h1>用户管理</h1>
-              <p>管理员只能管理普通用户；只有 su 能任命管理员与修改角色</p>
-            </div>
-            <div class="actions">
-              <button id="btn-user-new" class="btn primary">新建用户</button>
-              <button id="btn-user-refresh" class="btn ghost">刷新</button>
-            </div>
-          </div>
-        </header>
-        <main class="users-main">
-          <div id="user-list" class="user-list"></div>
-        </main>
-      </section>
-
-      <section id="view-settings" class="view settings-view hidden">
-        <header class="topbar">
-          <div class="topbar-main">
-            <div class="view-title">
-              <h1>应用配置</h1>
-              <p>写入 config/app.yaml，保留注释与未知字段；访问方式立即生效，端口需要重启</p>
-            </div>
-            <div class="actions">
-              <button id="btn-settings-save" class="btn primary" form="settings-form" type="submit">保存配置</button>
-              <button id="btn-settings-refresh" class="btn ghost" type="button">重新读取</button>
-            </div>
-          </div>
-        </header>
-        <main class="settings-main">
-          <form id="settings-form" class="settings-form">
-            <section class="settings-section">
-              <h2>网络与访问</h2>
-              <div id="st-web-modes" class="mode-cards">
-                <label class="mode-card">
-                  <input type="radio" name="st-web-mode" value="local">
-                  <span class="mode-card-body">
-                    <strong>本机使用</strong>
-                    <span>默认方式，只监听 127.0.0.1，只有这台电脑能访问。</span>
-                  </span>
-                </label>
-                <label class="mode-card">
-                  <input type="radio" name="st-web-mode" value="proxy">
-                  <span class="mode-card-body">
-                    <strong>反向代理/公网</strong>
-                    <span>同样只监听 127.0.0.1，由 Caddy 或隧道对外提供 HTTPS。</span>
-                  </span>
-                </label>
+      <main class="workspace">
+        <section id="view-archive" class="view">
+          <header class="topbar">
+            <div class="topbar-main">
+              <div class="view-title">
+                <h1>名片归档</h1>
+                <p>拖入 1~2 张图 = 一张名片，上传后统一批量识别</p>
               </div>
-              <div id="st-broadcast" class="broadcast-panel">
-                <div class="broadcast-head">
-                  <div>
-                    <h3>局域网广播</h3>
-                    <p id="st-broadcast-note" class="muted"></p>
-                  </div>
-                  <button id="btn-broadcast-toggle" class="btn" type="button">本次未开启</button>
+              <div class="actions">
+                <button type="button" id="btn-capture" class="btn ghost">
+                  拍照上传
+                </button>
+                <button type="button" id="btn-extract" class="btn primary">
+                  批量识别
+                </button>
+                <button type="button" id="btn-force" class="btn ghost">
+                  全部重跑
+                </button>
+              </div>
+            </div>
+            <div class="topbar-tools">
+              <input
+                id="search"
+                class="search"
+                type="search"
+                placeholder="搜索姓名 / 公司 / 手机 / ID"
+              />
+              <select
+                id="provider-select"
+                class="provider-select"
+                title="本次使用模型"
+              >
+                <option value="auto">自动（按优先级）</option>
+              </select>
+              <div class="filters" id="filters"></div>
+            </div>
+          </header>
+
+          <section class="stats" id="stats"></section>
+
+          <div class="archive-main">
+            <div id="grid" class="grid"></div>
+            <div id="grid-note" class="grid-note hidden"></div>
+          </div>
+        </section>
+
+        <section id="view-data" class="view data-view hidden">
+          <header class="topbar">
+            <div class="topbar-main">
+              <div class="view-title">
+                <div class="view-title-row">
+                  <button
+                    id="data-back"
+                    class="btn ghost data-back"
+                    type="button"
+                  >
+                    ← 返回列表
+                  </button>
+                  <h1>数据视图</h1>
                 </div>
+                <p>
+                  按公司、姓名与主营业务浏览名片数据，打开卡片查看字段与微信二维码，顶部可导出
+                  Excel
+                </p>
               </div>
-              <div class="form-grid">
-                <label class="form-field">
-                  <span>端口</span>
-                  <input id="st-web-port" type="number" min="1" max="65535">
-                </label>
-                <label class="form-field">
-                  <span>默认主题</span>
-                  <select id="st-web-theme">
-                    <option value="auto">跟随系统</option>
-                    <option value="light">浅色</option>
-                    <option value="dark">深色</option>
-                  </select>
-                </label>
-                <label class="form-field checkbox">
-                  <input id="st-web-auto-open" type="checkbox">
-                  <span>启动时打开浏览器</span>
-                </label>
+              <div class="actions">
+                <button type="button" id="btn-data-export" class="btn primary">
+                  导出 Excel
+                </button>
               </div>
-              <p id="st-network-note" class="muted settings-help"></p>
-              <div id="st-restart" class="notice hidden">
-                <span id="st-restart-text"></span>
-                <button id="btn-restart-copy" class="btn ghost" type="button">复制重启命令</button>
-              </div>
-              <div id="st-network-readonly" class="notice hidden"></div>
-              <div id="st-share" class="share-panel hidden">
-                <div class="share-head">
-                  <div>
-                    <h3>局域网分享</h3>
-                    <p class="muted">手机与电脑需要连接同一 Wi-Fi；地址变化时请重新打开本页。</p>
-                  </div>
-                  <button id="btn-share-refresh" class="btn ghost" type="button">重新检测</button>
+            </div>
+          </header>
+
+          <div class="data-main">
+            <aside class="data-list-pane">
+              <div class="data-list-search">
+                <div class="data-search-row">
+                  <input
+                    id="data-search"
+                    class="search"
+                    type="search"
+                    placeholder="搜索姓名 / 公司 / 主营业务 / 手机 / 微信"
+                  />
+                  <button
+                    id="data-filter-toggle"
+                    class="btn filter-toggle"
+                    type="button"
+                    aria-expanded="false"
+                    aria-controls="data-filter-panel"
+                  >
+                    筛选<span id="data-filter-count" class="filter-count hidden"
+                      >0</span
+                    >
+                  </button>
                 </div>
-                <div id="st-share-body" class="share-body"></div>
+                <div
+                  id="data-filter-panel"
+                  class="filter-panel hidden"
+                  role="group"
+                  aria-label="筛选条件"
+                ></div>
+              </div>
+              <div class="data-list-head">
+                <span id="data-count">共 0 张</span>
+              </div>
+              <div id="data-list" class="data-list"></div>
+            </aside>
+            <section id="data-detail" class="data-detail-pane">
+              <div class="data-empty">左侧选择一张名片查看详情</div>
+            </section>
+          </div>
+        </section>
+
+        <section id="view-models" class="view models-view hidden">
+          <header class="topbar">
+            <div class="topbar-main">
+              <div class="view-title">
+                <h1>模型配置</h1>
+                <p>按优先级自动选择 Provider；只有 OCR 文本会发送给云端模型</p>
+              </div>
+              <div class="actions">
+                <button type="button" id="btn-provider-new" class="btn primary">
+                  新增 Provider
+                </button>
+                <button type="button" id="btn-provider-probe" class="btn">
+                  检测全部
+                </button>
+                <button
+                  type="button"
+                  id="btn-provider-refresh"
+                  class="btn ghost"
+                >
+                  刷新
+                </button>
+              </div>
+            </div>
+          </header>
+          <div id="model-banner" class="model-banner"></div>
+          <div class="models-main">
+            <aside class="provider-list-pane">
+              <div class="provider-list-head">
+                <span id="provider-count">共 0 个</span>
+                <span class="muted">数字越小越优先</span>
+              </div>
+              <div id="provider-list" class="provider-list"></div>
+            </aside>
+            <section id="provider-detail" class="provider-detail-pane">
+              <div class="provider-empty">
+                <h3>选择左侧 Provider</h3>
+                <p>
+                  查看和编辑连接、密钥、参数与本地服务；也可以点「新增
+                  Provider」。
+                </p>
               </div>
             </section>
-            <section class="settings-section">
-              <h2>手机拍照上传</h2>
-              <div class="form-grid">
-                <label class="form-field">
-                  <span>压缩后最长边（像素）</span>
-                  <input id="st-upload-max-side" type="number" min="0" max="6000" step="100">
-                </label>
-                <label class="form-field">
-                  <span>JPEG 质量（0.4 - 1.0）</span>
-                  <input id="st-upload-quality" type="number" min="0.4" max="1" step="0.05">
-                </label>
+          </div>
+        </section>
+
+        <section id="view-users" class="view users-view hidden">
+          <header class="topbar">
+            <div class="topbar-main">
+              <div class="view-title">
+                <h1>用户管理</h1>
+                <p>管理员只能管理普通用户；只有 su 能任命管理员与修改角色</p>
               </div>
-              <p class="muted settings-help">只影响手机网页上传前的压缩；最长边填 0 表示不缩放。默认 2400 与服务端二维码识别尺寸一致。</p>
-            </section>
-            <section class="settings-section">
-              <h2>提示词与抽取</h2>
-              <div class="form-grid">
-                <label class="form-field">
-                  <span>提示词语言目录</span>
-                  <input id="st-prompts-language" autocomplete="off" placeholder="zh">
-                </label>
-                <label class="form-field">
-                  <span>字段语言偏好</span>
-                  <select id="st-extraction-language">
-                    <option value="">跟随提示词语言</option>
-                    <option value="zh">中文</option>
-                    <option value="en">英文</option>
-                  </select>
-                </label>
+              <div class="actions">
+                <button type="button" id="btn-user-new" class="btn primary">
+                  新建用户
+                </button>
+                <button type="button" id="btn-user-refresh" class="btn ghost">
+                  刷新
+                </button>
               </div>
-              <p class="muted settings-help">提示词目录对应 config/prompts/&lt;language&gt;/，修改后新的识别任务立即使用。</p>
-            </section>
-            <section class="settings-section">
-              <h2>登录与会话</h2>
-              <div class="form-grid">
-                <label class="form-field">
-                  <span>会话有效期（小时）</span>
-                  <input id="st-auth-ttl" type="number" min="1" max="720">
-                </label>
-                <label class="form-field">
-                  <span>Cookie 名称</span>
-                  <input id="st-auth-cookie" autocomplete="off" placeholder="ncs_session">
-                </label>
+            </div>
+          </header>
+          <div class="users-main">
+            <div id="user-list" class="user-list"></div>
+          </div>
+        </section>
+
+        <section id="view-settings" class="view settings-view hidden">
+          <header class="topbar">
+            <div class="topbar-main">
+              <div class="view-title">
+                <h1>应用配置</h1>
+                <p>
+                  写入
+                  config/app.yaml，保留注释与未知字段；访问方式立即生效，端口需要重启
+                </p>
               </div>
-              <p class="muted settings-help">修改 Cookie 名称会让当前浏览器立即失去会话，需要重新登录。</p>
-            </section>
-            <div id="settings-status" class="notice hidden"></div>
-          </form>
-        </main>
-      </section>
+              <div class="actions">
+                <button
+                  id="btn-settings-save"
+                  class="btn primary"
+                  form="settings-form"
+                  type="submit"
+                >
+                  保存配置
+                </button>
+                <button
+                  id="btn-settings-refresh"
+                  class="btn ghost"
+                  type="button"
+                >
+                  重新读取
+                </button>
+              </div>
+            </div>
+          </header>
+          <div class="settings-main">
+            <form id="settings-form" class="settings-form">
+              <section class="settings-section">
+                <h2>网络与访问</h2>
+                <div id="st-web-modes" class="mode-cards">
+                  <label class="mode-card">
+                    <input type="radio" name="st-web-mode" value="local" />
+                    <span class="mode-card-body">
+                      <strong>本机使用</strong>
+                      <span
+                        >默认方式，只监听 127.0.0.1，只有这台电脑能访问。</span
+                      >
+                    </span>
+                  </label>
+                  <label class="mode-card">
+                    <input type="radio" name="st-web-mode" value="proxy" />
+                    <span class="mode-card-body">
+                      <strong>反向代理/公网</strong>
+                      <span
+                        >同样只监听 127.0.0.1，由 Caddy 或隧道对外提供
+                        HTTPS。</span
+                      >
+                    </span>
+                  </label>
+                </div>
+                <div id="st-broadcast" class="broadcast-panel">
+                  <div class="broadcast-head">
+                    <div>
+                      <h3>局域网广播</h3>
+                      <p id="st-broadcast-note" class="muted"></p>
+                    </div>
+                    <button id="btn-broadcast-toggle" class="btn" type="button">
+                      本次未开启
+                    </button>
+                  </div>
+                </div>
+                <div class="form-grid">
+                  <label class="form-field">
+                    <span>端口</span>
+                    <input id="st-web-port" type="number" min="1" max="65535" />
+                  </label>
+                  <label class="form-field">
+                    <span>默认主题</span>
+                    <select id="st-web-theme">
+                      <option value="auto">跟随系统</option>
+                      <option value="light">浅色</option>
+                      <option value="dark">深色</option>
+                    </select>
+                  </label>
+                  <label class="form-field checkbox">
+                    <input id="st-web-auto-open" type="checkbox" />
+                    <span>启动时打开浏览器</span>
+                  </label>
+                </div>
+                <p id="st-network-note" class="muted settings-help"></p>
+                <div id="st-restart" class="notice hidden">
+                  <span id="st-restart-text"></span>
+                  <button id="btn-restart-copy" class="btn ghost" type="button">
+                    复制重启命令
+                  </button>
+                </div>
+                <div id="st-network-readonly" class="notice hidden"></div>
+                <div id="st-share" class="share-panel hidden">
+                  <div class="share-head">
+                    <div>
+                      <h3>局域网分享</h3>
+                      <p class="muted">
+                        手机与电脑需要连接同一 Wi-Fi；地址变化时请重新打开本页。
+                      </p>
+                    </div>
+                    <button
+                      id="btn-share-refresh"
+                      class="btn ghost"
+                      type="button"
+                    >
+                      重新检测
+                    </button>
+                  </div>
+                  <div id="st-share-body" class="share-body"></div>
+                </div>
+              </section>
+              <section class="settings-section">
+                <h2>手机拍照上传</h2>
+                <div class="form-grid">
+                  <label class="form-field">
+                    <span>压缩后最长边（像素）</span>
+                    <input
+                      id="st-upload-max-side"
+                      type="number"
+                      min="0"
+                      max="6000"
+                      step="100"
+                    />
+                  </label>
+                  <label class="form-field">
+                    <span>JPEG 质量（0.4 - 1.0）</span>
+                    <input
+                      id="st-upload-quality"
+                      type="number"
+                      min="0.4"
+                      max="1"
+                      step="0.05"
+                    />
+                  </label>
+                </div>
+                <p class="muted settings-help">
+                  只影响手机网页上传前的压缩；最长边填 0 表示不缩放。默认 2400
+                  与服务端二维码识别尺寸一致。
+                </p>
+              </section>
+              <section class="settings-section">
+                <h2>提示词与抽取</h2>
+                <div class="form-grid">
+                  <label class="form-field">
+                    <span>提示词语言目录</span>
+                    <input
+                      type="text"
+                      id="st-prompts-language"
+                      autocomplete="off"
+                      placeholder="zh"
+                    />
+                  </label>
+                  <label class="form-field">
+                    <span>字段语言偏好</span>
+                    <select id="st-extraction-language">
+                      <option value="">跟随提示词语言</option>
+                      <option value="zh">中文</option>
+                      <option value="en">英文</option>
+                    </select>
+                  </label>
+                </div>
+                <p class="muted settings-help">
+                  提示词目录对应
+                  config/prompts/&lt;language&gt;/，修改后新的识别任务立即使用。
+                </p>
+              </section>
+              <section class="settings-section">
+                <h2>登录与会话</h2>
+                <div class="form-grid">
+                  <label class="form-field">
+                    <span>会话有效期（小时）</span>
+                    <input id="st-auth-ttl" type="number" min="1" max="720" />
+                  </label>
+                  <label class="form-field">
+                    <span>Cookie 名称</span>
+                    <input
+                      type="text"
+                      id="st-auth-cookie"
+                      autocomplete="off"
+                      placeholder="ncs_session"
+                    />
+                  </label>
+                </div>
+                <p class="muted settings-help">
+                  修改 Cookie 名称会让当前浏览器立即失去会话，需要重新登录。
+                </p>
+              </section>
+              <div id="settings-status" class="notice hidden"></div>
+            </form>
+          </div>
+        </section>
+      </main>
+
+      <footer id="taskbar" class="taskbar" aria-label="任务栏">
+        <div class="taskbar-counts">
+          <span class="taskbar-count" title="未识别的名片">
+            <span class="taskbar-count-label">未识别</span>
+            <b id="taskbar-pending">0</b>
+          </span>
+          <span class="taskbar-sep" aria-hidden="true">·</span>
+          <span class="taskbar-count" title="重复名片">
+            <span class="taskbar-count-label">重复</span>
+            <b id="taskbar-duplicates">0</b>
+          </span>
+          <span class="taskbar-sep" aria-hidden="true">·</span>
+          <span class="taskbar-count" title="需要复核的名片">
+            <span class="taskbar-count-label">需复核</span>
+            <b id="taskbar-review">0</b>
+          </span>
+        </div>
+        <button
+          id="taskbar-toggle"
+          class="taskbar-current"
+          type="button"
+          aria-expanded="false"
+          aria-controls="taskbar-popover"
+        >
+          <span
+            id="taskbar-spinner"
+            class="taskbar-spinner hidden"
+            aria-hidden="true"
+          ></span>
+          <span id="taskbar-current-text" class="taskbar-current-text"
+            >空闲</span
+          >
+          <span id="taskbar-more" class="taskbar-more hidden"></span>
+        </button>
+        <div
+          id="taskbar-popover"
+          class="taskbar-popover hidden"
+          role="dialog"
+          aria-label="任务列表"
+        >
+          <div class="taskbar-popover-head">
+            <strong>任务</strong>
+            <button
+              id="taskbar-close"
+              class="icon-btn"
+              type="button"
+              aria-label="关闭"
+            >
+              ✕
+            </button>
+          </div>
+          <div id="taskbar-job-list" class="taskbar-job-list"></div>
+        </div>
+      </footer>
     </div>
 
-    <footer id="taskbar" class="taskbar" aria-label="任务栏">
-      <div class="taskbar-counts">
-        <span class="taskbar-count" title="未识别的名片">
-          <span class="taskbar-count-label">未识别</span>
-          <b id="taskbar-pending">0</b>
-        </span>
-        <span class="taskbar-sep" aria-hidden="true">·</span>
-        <span class="taskbar-count" title="重复名片">
-          <span class="taskbar-count-label">重复</span>
-          <b id="taskbar-duplicates">0</b>
-        </span>
-        <span class="taskbar-sep" aria-hidden="true">·</span>
-        <span class="taskbar-count" title="需要复核的名片">
-          <span class="taskbar-count-label">需复核</span>
-          <b id="taskbar-review">0</b>
-        </span>
-      </div>
-      <button id="taskbar-toggle" class="taskbar-current" type="button" aria-expanded="false" aria-controls="taskbar-popover">
-        <span id="taskbar-spinner" class="taskbar-spinner hidden" aria-hidden="true"></span>
-        <span id="taskbar-current-text" class="taskbar-current-text">空闲</span>
-        <span id="taskbar-more" class="taskbar-more hidden"></span>
-      </button>
-      <div id="taskbar-popover" class="taskbar-popover hidden" role="dialog" aria-label="任务列表">
-        <header class="taskbar-popover-head">
-          <strong>任务</strong>
-          <button id="taskbar-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
-        </header>
-        <div id="taskbar-job-list" class="taskbar-job-list"></div>
-      </div>
-    </footer>
-  </div>
-
-  <div id="key-dialog" class="modal hidden" aria-hidden="true">
-    <div class="modal-card key-modal" role="dialog" aria-modal="true" aria-labelledby="key-dialog-title">
-      <header class="modal-head">
-        <div>
-          <h2 id="key-dialog-title">设置 API Key</h2>
-          <p class="muted" id="key-dialog-note">保存后立即加密，之后不再显示原文。</p>
-        </div>
-        <button id="key-dialog-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
-      </header>
-      <form id="key-form" class="key-form">
-        <label class="form-field">
-          <span>API Key</span>
-          <div class="key-input-row">
-            <input id="key-input" type="password" autocomplete="new-password" required>
-            <button id="key-reveal" class="btn ghost" type="button">显示</button>
+    <div id="key-dialog" class="modal hidden" aria-hidden="true">
+      <div
+        class="modal-card key-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="key-dialog-title"
+      >
+        <header class="modal-head">
+          <div>
+            <h2 id="key-dialog-title">设置 API Key</h2>
+            <p class="muted" id="key-dialog-note">
+              保存后立即加密，之后不再显示原文。
+            </p>
           </div>
-        </label>
-        <div id="key-dialog-error" class="form-error hidden"></div>
-        <footer class="modal-actions">
-          <button type="button" id="key-cancel" class="btn">取消</button>
-          <button type="submit" class="btn primary">保存</button>
-        </footer>
+          <button
+            id="key-dialog-close"
+            class="icon-btn"
+            type="button"
+            aria-label="关闭"
+          >
+            ✕
+          </button>
+        </header>
+        <form id="key-form" class="key-form">
+          <div class="form-field">
+            <label for="key-input">API Key</label>
+            <div class="key-input-row">
+              <input
+                id="key-input"
+                type="password"
+                autocomplete="new-password"
+                required
+              />
+              <button id="key-reveal" class="btn ghost" type="button">
+                显示
+              </button>
+            </div>
+          </div>
+          <div id="key-dialog-error" class="form-error hidden"></div>
+          <footer class="modal-actions">
+            <button type="button" id="key-cancel" class="btn">取消</button>
+            <button type="submit" class="btn primary">保存</button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <div id="password-dialog" class="modal hidden" aria-hidden="true">
+      <form
+        id="password-form"
+        class="modal-card password-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="password-title"
+      >
+        <header class="modal-head">
+          <div>
+            <h2 id="password-title">修改密码</h2>
+            <p class="muted" id="password-hint">
+              修改后其他设备上的登录会立即失效。
+            </p>
+          </div>
+          <button
+            id="password-close"
+            class="icon-btn"
+            type="button"
+            aria-label="关闭"
+          >
+            ✕
+          </button>
+        </header>
+        <div class="password-form-body">
+          <label class="form-field">
+            <span>当前密码</span>
+            <input
+              id="pw-current"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+          <label class="form-field">
+            <span>新密码</span>
+            <input
+              id="pw-new"
+              type="password"
+              autocomplete="new-password"
+              required
+            />
+          </label>
+          <label class="form-field">
+            <span>再输一次</span>
+            <input
+              id="pw-confirm"
+              type="password"
+              autocomplete="new-password"
+              required
+            />
+          </label>
+          <p class="form-note">密码至少 8 位。</p>
+          <div id="pw-error" class="form-error hidden"></div>
+          <footer class="modal-actions">
+            <button type="button" id="pw-cancel" class="btn">取消</button>
+            <button type="submit" class="btn primary">保存</button>
+          </footer>
+        </div>
       </form>
     </div>
-  </div>
 
-  <div id="password-dialog" class="modal hidden" aria-hidden="true">
-    <form id="password-form" class="modal-card password-modal" role="dialog" aria-modal="true" aria-labelledby="password-title">
-      <header class="modal-head">
-        <div>
-          <h2 id="password-title">修改密码</h2>
-          <p class="muted" id="password-hint">修改后其他设备上的登录会立即失效。</p>
+    <div id="user-dialog" class="modal hidden" aria-hidden="true">
+      <form
+        id="user-form"
+        class="modal-card user-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="user-dialog-title"
+      >
+        <header class="modal-head">
+          <div>
+            <h2 id="user-dialog-title">新建用户</h2>
+            <p class="muted">保存后会生成一次性密码，请转交给本人。</p>
+          </div>
+          <button
+            id="user-dialog-close"
+            class="icon-btn"
+            type="button"
+            aria-label="关闭"
+          >
+            ✕
+          </button>
+        </header>
+        <div class="user-form-body">
+          <label class="form-field">
+            <span>登录名</span>
+            <input type="text" id="user-username" autocomplete="off" required />
+          </label>
+          <label class="form-field">
+            <span>显示名（可选）</span>
+            <input type="text" id="user-display" autocomplete="off" />
+          </label>
+          <label class="form-field hidden" id="user-role-field">
+            <span>角色</span>
+            <select id="user-role-input">
+              <option value="user">普通用户</option>
+              <option value="admin">管理员</option>
+            </select>
+          </label>
+          <p class="form-note">
+            登录名只能使用小写字母、数字、下划线与短横线，以字母开头，2 到 32
+            位，创建后不能修改。
+          </p>
+          <div id="user-error" class="form-error hidden"></div>
+          <footer class="modal-actions">
+            <button type="button" id="user-cancel" class="btn">取消</button>
+            <button type="submit" class="btn primary">创建</button>
+          </footer>
         </div>
-        <button id="password-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
-      </header>
-      <div class="password-form-body">
-        <label class="form-field">
-          <span>当前密码</span>
-          <input id="pw-current" type="password" autocomplete="current-password" required>
-        </label>
-        <label class="form-field">
-          <span>新密码</span>
-          <input id="pw-new" type="password" autocomplete="new-password" required>
-        </label>
-        <label class="form-field">
-          <span>再输一次</span>
-          <input id="pw-confirm" type="password" autocomplete="new-password" required>
-        </label>
-        <p class="form-note">密码至少 8 位。</p>
-        <div id="pw-error" class="form-error hidden"></div>
-        <footer class="modal-actions">
-          <button type="button" id="pw-cancel" class="btn">取消</button>
-          <button type="submit" class="btn primary">保存</button>
-        </footer>
-      </div>
-    </form>
-  </div>
+      </form>
+    </div>
 
-  <div id="user-dialog" class="modal hidden" aria-hidden="true">
-    <form id="user-form" class="modal-card user-modal" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title">
-      <header class="modal-head">
-        <div>
-          <h2 id="user-dialog-title">新建用户</h2>
-          <p class="muted">保存后会生成一次性密码，请转交给本人。</p>
+    <div id="temp-dialog" class="modal hidden" aria-hidden="true">
+      <div
+        class="modal-card user-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="temp-dialog-title"
+      >
+        <header class="modal-head">
+          <div>
+            <h2 id="temp-dialog-title">一次性密码</h2>
+            <p class="muted" id="temp-dialog-note"></p>
+          </div>
+          <button
+            id="temp-dialog-close"
+            class="icon-btn"
+            type="button"
+            aria-label="关闭"
+          >
+            ✕
+          </button>
+        </header>
+        <div class="user-form-body">
+          <div class="temp-password-row">
+            <input type="text" id="temp-password" readonly />
+            <button id="temp-copy" class="btn" type="button">复制</button>
+          </div>
+          <p class="form-note">
+            密码只显示这一次。对方首次登录后必须先改成自己的密码。
+          </p>
+          <footer class="modal-actions">
+            <button id="temp-done" class="btn primary" type="button">
+              知道了
+            </button>
+          </footer>
         </div>
-        <button id="user-dialog-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
-      </header>
-      <div class="user-form-body">
-        <label class="form-field">
-          <span>登录名</span>
-          <input id="user-username" autocomplete="off" required>
-        </label>
-        <label class="form-field">
-          <span>显示名（可选）</span>
-          <input id="user-display" autocomplete="off">
-        </label>
-        <label class="form-field hidden" id="user-role-field">
-          <span>角色</span>
-          <select id="user-role">
-            <option value="user">普通用户</option>
-            <option value="admin">管理员</option>
-          </select>
-        </label>
-        <p class="form-note">登录名只能使用小写字母、数字、下划线与短横线，以字母开头，2 到 32 位，创建后不能修改。</p>
-        <div id="user-error" class="form-error hidden"></div>
-        <footer class="modal-actions">
-          <button type="button" id="user-cancel" class="btn">取消</button>
-          <button type="submit" class="btn primary">创建</button>
-        </footer>
-      </div>
-    </form>
-  </div>
-
-  <div id="temp-dialog" class="modal hidden" aria-hidden="true">
-    <div class="modal-card user-modal" role="dialog" aria-modal="true" aria-labelledby="temp-dialog-title">
-      <header class="modal-head">
-        <div>
-          <h2 id="temp-dialog-title">一次性密码</h2>
-          <p class="muted" id="temp-dialog-note"></p>
-        </div>
-        <button id="temp-dialog-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
-      </header>
-      <div class="user-form-body">
-        <div class="temp-password-row">
-          <input id="temp-password" readonly>
-          <button id="temp-copy" class="btn" type="button">复制</button>
-        </div>
-        <p class="form-note">密码只显示这一次。对方首次登录后必须先改成自己的密码。</p>
-        <footer class="modal-actions">
-          <button id="temp-done" class="btn primary" type="button">知道了</button>
-        </footer>
       </div>
     </div>
-  </div>
 
-  <aside id="detail" class="detail hidden" aria-hidden="true">
-    <div class="detail-panel">
-      <header class="detail-head">
-        <div>
-          <h2 id="detail-title">卡片详情</h2>
-          <button class="id-copy" id="detail-id" title="点击复制 ID"></button>
-        </div>
-        <button class="icon-btn" id="detail-close">✕</button>
-      </header>
-      <div class="detail-body" id="detail-body"></div>
-      <footer id="detail-actions" class="detail-actions"></footer>
-    </div>
-  </aside>
+    <aside id="detail" class="detail hidden" aria-hidden="true">
+      <div class="detail-panel">
+        <header class="detail-head">
+          <div>
+            <h2 id="detail-title">卡片详情</h2>
+            <button
+              type="button"
+              class="id-copy"
+              id="detail-id"
+              title="点击复制 ID"
+            ></button>
+          </div>
+          <button type="button" class="icon-btn" id="detail-close">✕</button>
+        </header>
+        <div class="detail-body" id="detail-body"></div>
+        <footer id="detail-actions" class="detail-actions"></footer>
+      </div>
+    </aside>
 
-  <div id="capture-dialog" class="modal hidden" aria-hidden="true">
-    <div class="modal-card capture-modal" role="dialog" aria-modal="true" aria-labelledby="capture-title">
-      <header class="modal-head">
-        <div>
-          <h2 id="capture-title">拍照上传</h2>
-          <p class="muted">调用系统相机拍照，拍完立即上传；正面和背面都拍完后再统一识别。</p>
+    <div id="capture-dialog" class="modal hidden" aria-hidden="true">
+      <div
+        class="modal-card capture-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="capture-title"
+      >
+        <header class="modal-head">
+          <div>
+            <h2 id="capture-title">拍照上传</h2>
+            <p class="muted">
+              调用系统相机拍照，拍完立即上传；正面和背面都拍完后再统一识别。
+            </p>
+          </div>
+          <button
+            id="capture-close"
+            class="icon-btn"
+            type="button"
+            aria-label="关闭"
+          >
+            ✕
+          </button>
+        </header>
+        <div class="capture-body">
+          <label class="form-field">
+            <span>清晰度</span>
+            <select id="capture-quality">
+              <option value="hd">高清（最长边 3000）</option>
+              <option value="standard">标准（最长边 2400）</option>
+              <option value="lite">省流（最长边 1600）</option>
+              <option value="original">原图（只重编码）</option>
+            </select>
+          </label>
+          <div id="capture-preview" class="capture-preview">
+            <div class="capture-slot" data-slot="front">正面未拍摄</div>
+            <div class="capture-slot" data-slot="back">背面未拍摄</div>
+          </div>
+          <div id="capture-status" class="notice hidden"></div>
+          <div class="capture-actions">
+            <button id="btn-capture-front" class="btn primary" type="button">
+              拍正面
+            </button>
+            <button id="btn-capture-back" class="btn" type="button" disabled>
+              补拍背面
+            </button>
+            <button
+              id="btn-capture-done"
+              class="btn ghost"
+              type="button"
+              disabled
+            >
+              完成
+            </button>
+          </div>
+          <input
+            type="file"
+            id="capture-front-input"
+            accept="image/*"
+            capture="environment"
+            hidden
+          />
+          <input
+            type="file"
+            id="capture-back-input"
+            accept="image/*"
+            capture="environment"
+            hidden
+          />
         </div>
-        <button id="capture-close" class="icon-btn" type="button" aria-label="关闭">✕</button>
-      </header>
-      <div class="capture-body">
-        <label class="form-field">
-          <span>清晰度</span>
-          <select id="capture-quality">
-            <option value="hd">高清（最长边 3000）</option>
-            <option value="standard">标准（最长边 2400）</option>
-            <option value="lite">省流（最长边 1600）</option>
-            <option value="original">原图（只重编码）</option>
-          </select>
-        </label>
-        <div id="capture-preview" class="capture-preview">
-          <div class="capture-slot" data-slot="front">正面未拍摄</div>
-          <div class="capture-slot" data-slot="back">背面未拍摄</div>
-        </div>
-        <div id="capture-status" class="notice hidden"></div>
-        <div class="capture-actions">
-          <button id="btn-capture-front" class="btn primary" type="button">拍正面</button>
-          <button id="btn-capture-back" class="btn" type="button" disabled>补拍背面</button>
-          <button id="btn-capture-done" class="btn ghost" type="button" disabled>完成</button>
-        </div>
-        <input type="file" id="capture-front-input" accept="image/*" capture="environment" hidden>
-        <input type="file" id="capture-back-input" accept="image/*" capture="environment" hidden>
       </div>
     </div>
-  </div>
 
-  <div id="toast" class="toast"></div>
-  <input type="file" id="file-input" accept="image/*" multiple hidden>
-  <input type="file" id="card-file-input" accept="image/*" multiple hidden>
+    <div id="toast" class="toast"></div>
+    <input type="file" id="file-input" accept="image/*" multiple hidden />
+    <input type="file" id="card-file-input" accept="image/*" multiple hidden />
 
-  <script type="module" src="__STATIC_PREFIX__/app.js"></script>
-</body>
+    <script type="module" src="__STATIC_PREFIX__/app.js"></script>
+  </body>
 </html>

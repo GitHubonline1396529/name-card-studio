@@ -1,4 +1,4 @@
-/* 应用配置：写回 config/app.yaml，保留注释与未知字段 */
+/* App settings: write config/app.yaml while preserving comments and extra keys. */
 
 import { $, api, esc, toast } from "./shared.js";
 
@@ -19,16 +19,23 @@ const state = {
 
 function setValue(id, value) {
   const el = $(id);
-  if (el) el.value = value ?? "";
+  if (el) {
+    el.value = value ?? "";
+  }
 }
 
 function setChecked(id, value) {
   const el = $(id);
-  if (el) el.checked = Boolean(value);
+  if (el) {
+    el.checked = Boolean(value);
+  }
 }
 
 function currentMode() {
-  return document.querySelector('input[name="st-web-mode"]:checked')?.value || "local";
+  return (
+    document.querySelector('input[name="st-web-mode"]:checked')?.value ||
+    "local"
+  );
 }
 
 function setMode(mode) {
@@ -67,7 +74,8 @@ function applyNetworkPermissions() {
   if (state.canEditNetwork) {
     note.classList.add("hidden");
   } else {
-    note.textContent = "只有超级管理员 su 可以修改访问方式、端口与局域网广播，当前为只读。";
+    note.textContent =
+      "只有超级管理员 su 可以修改访问方式、端口与局域网广播，当前为只读。";
     note.className = "notice";
     note.classList.remove("hidden");
   }
@@ -80,8 +88,12 @@ function restartCommand() {
       ? " --lan"
       : ` --host ${state.runtime.host || "0.0.0.0"}`;
   }
-  if (state.savedPort !== 8765) command += ` --port ${state.savedPort}`;
-  if (state.savedMode === "proxy") command += " --mode proxy";
+  if (state.savedPort !== 8765) {
+    command += ` --port ${state.savedPort}`;
+  }
+  if (state.savedMode === "proxy") {
+    command += " --mode proxy";
+  }
   return command;
 }
 
@@ -94,13 +106,16 @@ function renderRuntime(data) {
   if (runtime.host) {
     text += ` 当前进程监听 ${runtime.host}:${runtime.port}。`;
   }
-  if (data.secure) text += " 当前请求已通过 HTTPS。";
+  if (data.secure) {
+    text += " 当前请求已通过 HTTPS。";
+  }
   $("#st-network-note").textContent = text;
 
   const box = $("#st-restart");
   const stale = runtime.port && runtime.port !== network.port;
   if (stale) {
-    $("#st-restart-text").textContent = `端口已改为 ${network.port}，需要重启服务后生效。`;
+    $("#st-restart-text").textContent =
+      `端口已改为 ${network.port}，需要重启服务后生效。`;
     box.classList.remove("hidden");
   } else {
     box.classList.add("hidden");
@@ -113,7 +128,8 @@ function renderBroadcast(broadcast) {
   const note = $("#st-broadcast-note");
   const button = $("#btn-broadcast-toggle");
   if (!info.started) {
-    note.textContent = "本次启动未开启。需要时重启服务并加 --lan；重启前不会监听局域网。";
+    note.textContent =
+      "本次启动未开启。需要时重启服务并加 --lan；重启前不会监听局域网。";
     button.textContent = "本次未开启";
     button.disabled = true;
   } else if (!info.can_toggle) {
@@ -129,7 +145,9 @@ function renderBroadcast(broadcast) {
     button.textContent = "恢复广播";
     button.disabled = false;
   }
-  if (!state.canEditNetwork && info.can_toggle) button.disabled = true;
+  if (!state.canEditNetwork && info.can_toggle) {
+    button.disabled = true;
+  }
   updateShareVisibility();
 }
 
@@ -153,12 +171,16 @@ function shareHtml(info) {
   if (!urls.length) {
     return '<p class="muted">没有检测到内网 IPv4 地址。请确认电脑已连接 Wi-Fi 或网线。</p>';
   }
-  const rows = urls.map((url, index) => `
+  const rows = urls
+    .map(
+      (url, index) => `
     <div class="share-row">
       <code>${esc(url)}</code>
       <button class="btn ghost share-copy" type="button" data-url="${esc(url)}">复制</button>
       ${index === 0 ? '<button class="btn ghost share-qr" type="button" data-url="' + esc(url) + '">二维码</button>' : ""}
-    </div>`).join("");
+    </div>`
+    )
+    .join("");
   return `${rows}
     <img id="st-share-qr" class="share-qr-image hidden" alt="局域网访问二维码">
     <ul class="share-tips">
@@ -235,8 +257,15 @@ function showStatus(message, kind = "") {
   el.classList.remove("hidden");
 }
 
+/**
+ * Load app settings and repaint the form and runtime panels.
+ *
+ * @returns {Promise<void>} Resolves after the view is updated.
+ */
 export async function refreshSettingsView() {
-  if (state.loading) return;
+  if (state.loading) {
+    return;
+  }
   state.loading = true;
   try {
     const data = await api("/api/settings/app");
@@ -255,9 +284,14 @@ export async function refreshSettingsView() {
 
 async function toggleBroadcast() {
   const info = state.broadcast || {};
-  if (!state.canEditNetwork || !info.can_toggle) return;
+  if (!state.canEditNetwork || !info.can_toggle) {
+    return;
+  }
   const enabling = !info.enabled;
-  if (!enabling && !window.confirm("停止后局域网设备会立即断开，确定继续吗？")) {
+  if (
+    !enabling &&
+    !window.confirm("停止后局域网设备会立即断开，确定继续吗？")
+  ) {
     return;
   }
   const button = $("#btn-broadcast-toggle");
@@ -273,13 +307,15 @@ async function toggleBroadcast() {
       enabling
         ? "已恢复局域网广播。"
         : "已停止局域网广播；局域网设备现在会被拒绝，本机仍可恢复。",
-      "ok",
+      "ok"
     );
     toast(enabling ? "已恢复局域网广播" : "已停止局域网广播", "ok");
   } catch (err) {
     showStatus(`切换广播失败：${err.message}`, "err");
     toast(`切换广播失败：${err.message}`, "err");
-    if (state.broadcast?.can_toggle) button.disabled = false;
+    if (state.broadcast?.can_toggle) {
+      button.disabled = false;
+    }
   }
 }
 
@@ -321,7 +357,7 @@ async function save(event) {
       restart
         ? "配置已保存。端口修改需要重启服务，复制下方命令后到终端重新运行。"
         : "配置已保存。",
-      "ok",
+      "ok"
     );
     toast("配置已保存", "ok");
   } catch (err) {
@@ -332,8 +368,15 @@ async function save(event) {
   }
 }
 
+/**
+ * Bind the app settings form once.
+ *
+ * @returns {void}
+ */
 export function initSettingsView() {
-  if (state.bound) return;
+  if (state.bound) {
+    return;
+  }
   state.bound = true;
   $("#settings-form").addEventListener("submit", save);
   $("#btn-settings-refresh").addEventListener("click", refreshSettingsView);

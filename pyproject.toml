@@ -33,6 +33,7 @@ extend-exclude = [
     ".venv",
     "data",
     "input",
+    "node_modules",
     "output",
     "site",
 ]

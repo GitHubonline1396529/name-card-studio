@@ -1,4 +1,4 @@
-/* 主题切换：auto 跟随系统，light / dark 固定 */
+/* Theme switching: `auto` follows the system, `light` and `dark` are fixed. */
 
 import { $, onMediaChange } from "./shared.js";
 
@@ -23,7 +23,9 @@ function resolve(pref) {
 
 function renderButton() {
   const btn = $("#theme-toggle");
-  if (!btn) return;
+  if (!btn) {
+    return;
+  }
   const label = `主题：${LABELS[currentPref()]}`;
   btn.setAttribute("aria-label", label);
   btn.title = `${label}，点击切换`;
@@ -36,15 +38,30 @@ function apply() {
   renderButton();
 }
 
+/**
+ * Apply and persist one theme preference.
+ *
+ * @param {string} pref - `auto`, `light` or `dark`.
+ * @returns {void}
+ */
 export function setTheme(pref) {
-  if (!ORDER.includes(pref)) return;
+  if (!ORDER.includes(pref)) {
+    return;
+  }
   document.documentElement.dataset.themePref = pref;
   try {
     localStorage.setItem(KEY, pref);
-  } catch (_) { /* ignore */ }
+  } catch (_) {
+    /* ignore */
+  }
   apply();
 }
 
+/**
+ * Apply the saved theme and bind the header toggle.
+ *
+ * @returns {void}
+ */
 export function initTheme() {
   const btn = $("#theme-toggle");
   if (btn) {
@@ -54,10 +71,14 @@ export function initTheme() {
     });
   }
   onMediaChange(media, () => {
-    if (currentPref() === "auto") apply();
+    if (currentPref() === "auto") {
+      apply();
+    }
   });
   window.addEventListener("storage", (event) => {
-    if (event.key !== KEY) return;
+    if (event.key !== KEY) {
+      return;
+    }
     const pref = ORDER.includes(event.newValue) ? event.newValue : "auto";
     document.documentElement.dataset.themePref = pref;
     apply();

@@ -1,4 +1,4 @@
-/* 用户管理：列表、创建、改角色、停用与重置一次性密码 */
+/* User management: list, create, change role, disable and reset passwords. */
 
 import { $, api, esc, fmtTime, toast } from "./shared.js";
 
@@ -6,7 +6,9 @@ let options = { isSu: false, currentUsername: "" };
 let initialized = false;
 
 function manageTarget(user) {
-  if (options.isSu) return user.role !== "su";
+  if (options.isSu) {
+    return user.role !== "su";
+  }
   return user.role === "user";
 }
 
@@ -16,7 +18,9 @@ function roleTag(user) {
 }
 
 function stateTag(user) {
-  if (!user.is_active) return '<span class="state-tag off">已停用</span>';
+  if (!user.is_active) {
+    return '<span class="state-tag off">已停用</span>';
+  }
   if (user.must_change_password) {
     return '<span class="state-tag pending">待改密</span>';
   }
@@ -25,9 +29,7 @@ function stateTag(user) {
 
 function actionsHtml(user) {
   if (!manageTarget(user)) {
-    return user.role === "su"
-      ? '<span class="muted">受保护</span>'
-      : "";
+    return user.role === "su" ? '<span class="muted">受保护</span>' : "";
   }
   const parts = [];
   if (options.isSu) {
@@ -37,19 +39,25 @@ function actionsHtml(user) {
         <option value="admin"${user.role === "admin" ? " selected" : ""}>管理员</option>
       </select>`);
   }
-  parts.push(`<button class="btn mini" data-action="reset">重置密码</button>`);
+  parts.push(
+    `<button type="button" class="btn mini" data-action="reset">重置密码</button>`
+  );
   parts.push(
     user.is_active
-      ? `<button class="btn mini" data-action="disable">停用</button>`
-      : `<button class="btn mini" data-action="enable">启用</button>`
+      ? `<button type="button" class="btn mini" data-action="disable">停用</button>`
+      : `<button type="button" class="btn mini" data-action="enable">启用</button>`
   );
-  parts.push(`<button class="btn mini danger" data-action="delete">删除</button>`);
+  parts.push(
+    `<button type="button" class="btn mini danger" data-action="delete">删除</button>`
+  );
   return parts.join("");
 }
 
 function rowHtml(user) {
   const self = user.username === options.currentUsername;
-  const last = user.last_login_at ? `最近登录 ${esc(fmtTime(user.last_login_at))}` : "从未登录";
+  const last = user.last_login_at
+    ? `最近登录 ${esc(fmtTime(user.last_login_at))}`
+    : "从未登录";
   return `
     <article class="user-row${user.is_active ? "" : " disabled"}" data-user-id="${user.id}" data-username="${esc(user.username)}">
       <div class="user-identity">
@@ -65,6 +73,11 @@ function rowHtml(user) {
     </article>`;
 }
 
+/**
+ * Reload the user list and repaint its rows.
+ *
+ * @returns {Promise<void>} Resolves after the list is rendered.
+ */
 async function refreshUsersView() {
   const list = $("#user-list");
   try {
@@ -124,9 +137,13 @@ async function submitUser(event) {
   showUserError("");
   const username = $("#user-username").value.trim();
   const displayName = $("#user-display").value.trim();
-  if (!username) return showUserError("请输入登录名");
+  if (!username) {
+    return showUserError("请输入登录名");
+  }
   const body = { username, display_name: displayName };
-  if (options.isSu) body.role = $("#user-role").value;
+  if (options.isSu) {
+    body.role = $("#user-role-input").value;
+  }
   const button = $("#user-form button[type='submit']");
   button.disabled = true;
   try {
@@ -147,13 +164,17 @@ async function submitUser(event) {
 
 async function handleAction(button) {
   const row = button.closest(".user-row");
-  if (!row) return;
+  if (!row) {
+    return;
+  }
   const id = row.dataset.userId;
   const username = row.dataset.username;
   const action = button.dataset.action;
 
   if (action === "reset") {
-    if (!confirm(`重置 ${username} 的密码？该用户会立即下线。`)) return;
+    if (!confirm(`重置 ${username} 的密码？该用户会立即下线。`)) {
+      return;
+    }
     try {
       const res = await api(`/api/users/${id}/reset-password`, {
         method: "POST",
@@ -167,7 +188,9 @@ async function handleAction(button) {
   }
 
   if (action === "disable") {
-    if (!confirm(`停用 ${username}？该用户会立即下线，可随时重新启用。`)) return;
+    if (!confirm(`停用 ${username}？该用户会立即下线，可随时重新启用。`)) {
+      return;
+    }
     try {
       await api(`/api/users/${id}`, {
         method: "PATCH",
@@ -198,7 +221,13 @@ async function handleAction(button) {
   }
 
   if (action === "delete") {
-    if (!confirm(`删除 ${username}？账号会停用且不能再用这个登录名，历史数据保留。`)) return;
+    if (
+      !confirm(
+        `删除 ${username}？账号会停用且不能再用这个登录名，历史数据保留。`
+      )
+    ) {
+      return;
+    }
     try {
       const res = await api(`/api/users/${id}`, { method: "DELETE" });
       toast(res.detail, "ok");
@@ -211,7 +240,9 @@ async function handleAction(button) {
 
 async function changeRole(select) {
   const row = select.closest(".user-row");
-  if (!row) return;
+  if (!row) {
+    return;
+  }
   const id = row.dataset.userId;
   const username = row.dataset.username;
   const role = select.value;
@@ -221,7 +252,10 @@ async function changeRole(select) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ role }),
     });
-    toast(`已把 ${username} 设为${role === "admin" ? "管理员" : "普通用户"}`, "ok");
+    toast(
+      `已把 ${username} 设为${role === "admin" ? "管理员" : "普通用户"}`,
+      "ok"
+    );
     await refreshUsersView();
   } catch (err) {
     toast(`修改角色失败：${err.message}`, "err");
@@ -229,6 +263,14 @@ async function changeRole(select) {
   }
 }
 
+/**
+ * Bind the user management view and load the first page of users.
+ *
+ * @param {object} config - Current account context.
+ * @param {boolean} config.isSu - Whether the user is the super admin.
+ * @param {string} config.currentUsername - Login name of the current user.
+ * @returns {Promise<void>} Resolves after the first refresh.
+ */
 export function initUsersView(config) {
   options = { ...options, ...config };
   if (!initialized) {
@@ -239,15 +281,21 @@ export function initUsersView(config) {
     $("#user-cancel").addEventListener("click", closeUserDialog);
     $("#user-dialog-close").addEventListener("click", closeUserDialog);
     $("#user-dialog").addEventListener("click", (event) => {
-      if (event.target.id === "user-dialog") closeUserDialog();
+      if (event.target.id === "user-dialog") {
+        closeUserDialog();
+      }
     });
     $("#user-list").addEventListener("click", (event) => {
       const button = event.target.closest("[data-action]");
-      if (button) handleAction(button);
+      if (button) {
+        handleAction(button);
+      }
     });
     $("#user-list").addEventListener("change", (event) => {
       const select = event.target.closest("[data-role]");
-      if (select) changeRole(select);
+      if (select) {
+        changeRole(select);
+      }
     });
     $("#temp-done").addEventListener("click", closeTempDialog);
     $("#temp-dialog-close").addEventListener("click", closeTempDialog);

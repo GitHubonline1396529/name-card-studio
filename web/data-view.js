@@ -1,6 +1,11 @@
 /* Data view: list browsing, detail panel and live QR codes. */
 
 import { $, api, esc, onMediaChange, toast } from "./shared.js";
+import {
+  cooperatorAction,
+  cooperatorLabel,
+  filterCooperatorOptions,
+} from "./data-view-model.js";
 import { watchJob } from "./jobs.js";
 
 const MOBILE_DATA = window.matchMedia("(max-width: 960px)");
@@ -88,6 +93,13 @@ const state = {
   listScrollTop: 0,
   onOpenArchive: null,
   scope: "my",
+  currentUsername: "",
+  currentRole: "user",
+  cooperatorCardId: null,
+  cooperatorUsers: [],
+  cooperatorQuery: "",
+  cooperatorSelected: "",
+  cooperatorReturnFocus: null,
   relationshipOptions: {
     wechat_contact: [...RELATIONSHIP_FALLBACK.wechat_contact],
     nature: [...RELATIONSHIP_FALLBACK.nature],
@@ -147,10 +159,14 @@ function setDetailOpen(open, { restoreList = true, focus = true } = {}) {
  * @param {object} [options.relationshipOptions] - WeChat and nature options.
  * @param {string[]} [options.wechatMarkOptions] - Legacy WeChat option list.
  * @param {string[]} [options.natureOptions] - Legacy nature option list.
+ * @param {string} [options.currentUsername] - Login name of the viewer.
+ * @param {string} [options.currentRole] - Role of the viewer.
  * @returns {void}
  */
 export function initDataView(options = {}) {
   state.onOpenArchive = options.onOpenArchive || null;
+  state.currentUsername = options.currentUsername || "";
+  state.currentRole = options.currentRole || "user";
   if (Array.isArray(options.relationshipOptions?.wechat_contact)) {
     state.relationshipOptions.wechat_contact =
       options.relationshipOptions.wechat_contact;
@@ -174,6 +190,11 @@ export function initDataView(options = {}) {
     }
   });
   $("#data-detail").addEventListener("click", async (event) => {
+    const cooperator = event.target.closest("[data-cooperator-open]");
+    if (cooperator) {
+      await openCooperatorDialog(cooperator.dataset.cooperatorOpen);
+      return;
+    }
     const remove = event.target.closest("[data-delete-card]");
     if (remove) {
       await deleteCard(remove.dataset.deleteCard);
@@ -242,6 +263,10 @@ export function initDataView(options = {}) {
     if (event.key !== "Escape") {
       return;
     }
+    if (!$("#cooperator-dialog").classList.contains("hidden")) {
+      closeCooperatorDialog();
+      return;
+    }
     closeFilterPanel();
     if (isMobileData()) {
       setDetailOpen(false);
@@ -255,6 +280,34 @@ export function initDataView(options = {}) {
     }
   });
   $("#btn-data-export").addEventListener("click", exportExcel);
+  $("#cooperator-dialog-close").addEventListener(
+    "click",
+    closeCooperatorDialog
+  );
+  $("#cooperator-cancel").addEventListener("click", closeCooperatorDialog);
+  $("#cooperator-save").addEventListener("click", saveCooperator);
+  $("#cooperator-clear").addEventListener("click", clearCooperatorSelection);
+  $("#cooperator-search").addEventListener("input", (event) => {
+    state.cooperatorQuery = event.target.value;
+    renderCooperatorOptions();
+  });
+  $("#cooperator-list").addEventListener("click", (event) => {
+    const option = event.target.closest("[data-cooperator-user]");
+    if (!option) {
+      return;
+    }
+    state.cooperatorSelected = option.dataset.cooperatorUser;
+    renderCooperatorOptions();
+    const selected = [
+      ...$("#cooperator-list").querySelectorAll("[data-cooperator-user]"),
+    ].find((item) => item.dataset.cooperatorUser === state.cooperatorSelected);
+    selected?.focus();
+  });
+  $("#cooperator-dialog").addEventListener("click", (event) => {
+    if (event.target.id === "cooperator-dialog") {
+      closeCooperatorDialog();
+    }
+  });
 
   renderFilterPanel();
 }
@@ -336,6 +389,8 @@ function filteredCards() {
       card.label,
       card.my_wechat_contact,
       card.nature,
+      card.cooperator,
+      card.cooperator_label,
       card.created_by,
       card.reviewer,
       ...Object.values(card.wechat_mark_summary || {}).flat(),
@@ -478,6 +533,11 @@ function itemHtml(card) {
   if (card.nature && card.nature !== "未标记") {
     tags.push(`<span class="tag nature">${esc(card.nature)}</span>`);
   }
+  if (card.cooperator) {
+    tags.push(
+      `<span class="tag cooperator">合作 · ${esc(cooperatorLabel(card))}</span>`
+    );
+  }
   const wechatTag = WECHAT_CONTACT_TAGS[card.my_wechat_contact];
   if (wechatTag) {
     tags.push(
@@ -591,11 +651,41 @@ function renderDetail(card) {
   $("#data-detail").innerHTML = `
     ${head}
     ${notices.join("")}
+    ${cooperatorSection(card)}
     ${relationshipSection(card)}
     ${sections}
     ${reasons}
   `;
   bindQrFallbacks();
+}
+
+function cooperatorSection(card) {
+  const action = cooperatorAction(
+    card,
+    state.currentUsername,
+    state.currentRole
+  );
+  const label = cooperatorLabel(card);
+  const hint = card.cooperator
+    ? `客户最终归属：${esc(label)}`
+    : "还没有指派合作业务员";
+  return `
+    <section class="data-entry cooperator-card">
+      <div class="data-entry-head">
+        <h3>合作业务员</h3>
+        <span class="muted">${hint}</span>
+      </div>
+      <div class="choice-row">
+        <span class="choice-label">当前归属</span>
+        <strong class="cooperator-current">${esc(label)}</strong>
+        ${
+          action.canOpen
+            ? `<button type="button" class="btn mini" data-cooperator-open="${card.id}">${esc(action.label)}</button>`
+            : ""
+        }
+      </div>
+    </section>
+  `;
 }
 
 function relationshipSection(card) {
@@ -692,6 +782,8 @@ function applyCardFields(target, source) {
     "wechat_contact",
     "wechat_mark_summary",
     "nature",
+    "cooperator",
+    "cooperator_label",
   ].forEach((key) => {
     if (key in source) {
       target[key] = source[key];
@@ -805,6 +897,175 @@ function paintRelationship() {
       button.classList.toggle("active", active);
       button.setAttribute("aria-pressed", String(active));
     });
+}
+
+function currentCooperatorCard() {
+  if (state.detailCard?.id === state.cooperatorCardId) {
+    return state.detailCard;
+  }
+  return state.cards.find((item) => item.id === state.cooperatorCardId) || null;
+}
+
+function setCooperatorError(message) {
+  const el = $("#cooperator-error");
+  el.textContent = message || "";
+  el.classList.toggle("hidden", !message);
+}
+
+function updateCooperatorButtons(card) {
+  if (!card) {
+    return;
+  }
+  const action = cooperatorAction(
+    card,
+    state.currentUsername,
+    state.currentRole
+  );
+  const current = String(card.cooperator || "");
+  const clear = $("#cooperator-clear");
+  clear.classList.toggle(
+    "hidden",
+    !action.canClear || state.cooperatorSelected === ""
+  );
+  $("#cooperator-save").disabled = state.cooperatorSelected === current;
+  $("#cooperator-dialog-note").textContent = card.cooperator
+    ? `当前：${cooperatorLabel(card)}`
+    : "这张卡还没有合作业务员";
+}
+
+function renderCooperatorOptions() {
+  const list = $("#cooperator-list");
+  const users = filterCooperatorOptions(
+    state.cooperatorUsers,
+    state.cooperatorQuery
+  );
+  if (!users.length) {
+    list.innerHTML = '<p class="muted">没有匹配的用户。</p>';
+    updateCooperatorButtons(currentCooperatorCard());
+    return;
+  }
+  list.innerHTML = users
+    .map((user) => {
+      const selected = user.username === state.cooperatorSelected;
+      return `
+        <button type="button" class="cooperator-option ${selected ? "active" : ""}"
+          data-cooperator-user="${esc(user.username)}"
+          aria-pressed="${selected}">
+          <span class="cooperator-name">${esc(user.label)}</span>
+          <span class="cooperator-meta">@${esc(user.username)} · ${esc(user.role_label || user.role)}</span>
+        </button>
+      `;
+    })
+    .join("");
+  updateCooperatorButtons(currentCooperatorCard());
+}
+
+async function openCooperatorDialog(cardId) {
+  if (!cardId) {
+    return;
+  }
+  const card =
+    state.detailCard?.id === cardId
+      ? state.detailCard
+      : state.cards.find((item) => item.id === cardId);
+  if (!card) {
+    return;
+  }
+  state.cooperatorCardId = cardId;
+  state.cooperatorQuery = "";
+  state.cooperatorSelected = String(card.cooperator || "");
+  state.cooperatorReturnFocus = document.activeElement;
+  state.cooperatorUsers = [];
+  setCooperatorError("");
+  $("#cooperator-search").value = "";
+  $("#cooperator-list").innerHTML = '<p class="muted">加载中…</p>';
+  const dialog = $("#cooperator-dialog");
+  dialog.classList.remove("hidden");
+  dialog.setAttribute("aria-hidden", "false");
+  updateCooperatorButtons(card);
+  $("#cooperator-search").focus();
+  try {
+    const data = await api(
+      `/api/users/assignable?card_id=${encodeURIComponent(cardId)}`
+    );
+    state.cooperatorUsers = data.users || [];
+  } catch (err) {
+    setCooperatorError(`加载用户失败：${err.message}`);
+  }
+  if (state.cooperatorCardId === cardId) {
+    renderCooperatorOptions();
+  }
+}
+
+function closeCooperatorDialog({ restoreFocus = true } = {}) {
+  const dialog = $("#cooperator-dialog");
+  if (!dialog || dialog.classList.contains("hidden")) {
+    return;
+  }
+  dialog.classList.add("hidden");
+  dialog.setAttribute("aria-hidden", "true");
+  state.cooperatorCardId = null;
+  state.cooperatorUsers = [];
+  state.cooperatorQuery = "";
+  state.cooperatorSelected = "";
+  setCooperatorError("");
+  const focus = state.cooperatorReturnFocus;
+  state.cooperatorReturnFocus = null;
+  if (restoreFocus && focus && typeof focus.focus === "function") {
+    focus.focus({ preventScroll: true });
+  }
+}
+
+function clearCooperatorSelection() {
+  state.cooperatorSelected = "";
+  renderCooperatorOptions();
+}
+
+async function saveCooperator() {
+  const card = currentCooperatorCard();
+  const cardId = state.cooperatorCardId;
+  if (!card || !cardId) {
+    return;
+  }
+  const current = String(card.cooperator || "");
+  if (state.cooperatorSelected === current) {
+    closeCooperatorDialog();
+    return;
+  }
+  const button = $("#cooperator-save");
+  button.disabled = true;
+  setCooperatorError("");
+  try {
+    const data = await api(`/api/cards/${cardId}/cooperator`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: state.cooperatorSelected }),
+    });
+    const updated = data?.card;
+    if (updated) {
+      const listCard = state.cards.find((item) => item.id === cardId);
+      if (listCard) {
+        applyCardFields(listCard, updated);
+      }
+      if (state.detailCard?.id === cardId) {
+        state.detailCard = updated;
+      }
+    }
+    closeCooperatorDialog({ restoreFocus: false });
+    renderList();
+    if (state.detailCard?.id === cardId) {
+      const pane = $("#data-detail");
+      const top = pane.scrollTop;
+      renderDetail(state.detailCard);
+      pane.scrollTop = top;
+      $("#data-detail [data-cooperator-open]")?.focus({ preventScroll: true });
+    }
+    toast("已保存合作业务员", "ok");
+  } catch (err) {
+    setCooperatorError(err.message);
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function renderFilterPanel() {

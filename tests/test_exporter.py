@@ -60,6 +60,7 @@ def test_export_writes_nature_and_salesperson_columns(
     )
     _add_entry(card_store, meta, name="张三")
     card_store.set_nature(meta["id"], "潜在客户")
+    card_store.set_cooperator(meta["id"], "carol")
     card_store.set_wechat_mark(meta["id"], "alice", "已加")
     card_store.set_wechat_mark(meta["id"], "bob", "待通过")
     card_store.set_reviewed(meta["id"], True, reviewer="alice")
@@ -69,7 +70,8 @@ def test_export_writes_nature_and_salesperson_columns(
     headers = [cell.value for cell in sheet[1]]
     business_col = headers.index("公司主营业务")
     assert headers[business_col + 1] == "性质"
-    assert headers[business_col + 2 : business_col + 6] == [
+    assert headers[business_col + 2] == "合作业务员"
+    assert headers[business_col + 3 : business_col + 7] == [
         "已加销售员",
         "待通过销售员",
         "已拒绝销售员",
@@ -78,6 +80,10 @@ def test_export_writes_nature_and_salesperson_columns(
     assert "微信联系状态" not in headers
     assert (
         sheet.cell(row=2, column=headers.index("性质") + 1).value == "潜在客户"
+    )
+    assert (
+        sheet.cell(row=2, column=headers.index("合作业务员") + 1).value
+        == "carol"
     )
     assert (
         sheet.cell(row=2, column=headers.index("已加销售员") + 1).value

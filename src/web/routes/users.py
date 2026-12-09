@@ -18,8 +18,9 @@ from ...auth import (
     can_manage_target,
 )
 from ...auth.permissions import is_role
+from ...core import ownership
 from ..deps import AppContext
-from ..security import require_admin
+from ..security import current_user, require_admin
 from .auth import public_user
 
 TEMP_PASSWORD_BYTES = 12
@@ -49,6 +50,16 @@ def _target(ctx: AppContext, user_id: int) -> User:
         raise AuthNotFound(messages.AUTH_USER_NOT_FOUND) from exc
 
 
+def _assignable_user(user: User) -> dict:
+    """Return the minimal account fields used by the assignment picker."""
+    return {
+        "username": user.username,
+        "label": user.label,
+        "role": user.role,
+        "role_label": messages.ROLE_LABELS.get(user.role, user.role),
+    }
+
+
 def _guard(actor: User, target: User) -> None:
     """Reject changes the actor's role does not allow.
 
@@ -66,6 +77,21 @@ def _guard(actor: User, target: User) -> None:
 def build_router(ctx: AppContext) -> APIRouter:
     """Build the user-management router."""
     router = APIRouter(prefix="/api/users")
+
+    @router.get("/assignable")
+    async def list_assignable_users(request: Request, card_id: str = ""):
+        actor = current_user(request)
+        if card_id:
+            meta = ctx.store.get(card_id)
+            if not ownership.can_assign_cooperator(
+                meta, actor.username, actor.role
+            ):
+                raise AuthForbidden(messages.COOPERATOR_FORBIDDEN)
+        if card_id or actor.role in {ROLE_SU, ROLE_ADMIN}:
+            users = [user for user in ctx.auth.list_users() if user.is_active]
+        else:
+            users = [actor]
+        return {"users": [_assignable_user(user) for user in users]}
 
     @router.get("")
     async def list_users(request: Request):

@@ -347,7 +347,7 @@
                     id="data-search"
                     class="search"
                     type="search"
-                    placeholder="搜索姓名 / 公司 / 主营业务 / 手机 / 微信"
+                    placeholder="搜索姓名 / 公司 / 主营业务 / 手机 / 微信 / 合作业务员"
                   />
                   <button
                     id="data-filter-toggle"
@@ -799,6 +799,57 @@
           </footer>
         </div>
       </form>
+    </div>
+
+    <div id="cooperator-dialog" class="modal hidden" aria-hidden="true">
+      <div
+        class="modal-card cooperator-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cooperator-dialog-title"
+      >
+        <header class="modal-head">
+          <div>
+            <h2 id="cooperator-dialog-title">指派合作业务员</h2>
+            <p class="muted" id="cooperator-dialog-note"></p>
+          </div>
+          <button
+            id="cooperator-dialog-close"
+            class="icon-btn"
+            type="button"
+            aria-label="关闭"
+          >
+            ✕
+          </button>
+        </header>
+        <div class="cooperator-form-body">
+          <input
+            id="cooperator-search"
+            class="search"
+            type="search"
+            placeholder="搜索姓名或登录名"
+            aria-label="搜索用户"
+            autocomplete="off"
+          />
+          <div id="cooperator-list" class="cooperator-list"></div>
+          <div id="cooperator-error" class="form-error hidden"></div>
+          <footer class="modal-actions">
+            <button
+              type="button"
+              id="cooperator-clear"
+              class="btn ghost hidden"
+            >
+              清除指派
+            </button>
+            <button type="button" id="cooperator-cancel" class="btn">
+              取消
+            </button>
+            <button type="button" id="cooperator-save" class="btn primary">
+              保存
+            </button>
+          </footer>
+        </div>
+      </div>
     </div>
 
     <div id="user-dialog" class="modal hidden" aria-hidden="true">

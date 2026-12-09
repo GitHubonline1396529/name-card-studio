@@ -307,6 +307,26 @@ class CardStore:
             self.save(meta)
             return meta
 
+    def set_cooperator(self, card_id: str, cooperator: str) -> dict:
+        """Replace the card-level cooperating salesperson.
+
+        Args:
+            card_id: Card to update.
+            cooperator: Login name of the assigned user, or an empty string
+                to clear the assignment.
+
+        Returns:
+            The updated metadata.
+
+        Raises:
+            CardNotFound: If the card does not exist.
+        """
+        with self.lock(card_id):
+            meta = self.get(card_id)
+            meta[config.COOPERATOR_FIELD] = str(cooperator or "").strip()
+            self.save(meta)
+            return meta
+
     def update_fields(self, card_id: str, entries: list[dict]) -> dict:
         """Replace the editable field values of a card's entries.
 
@@ -659,6 +679,7 @@ class CardStore:
             "wechat_contact": config.RELATIONSHIP_DEFAULTS["wechat_contact"],
             "wechat_marks": {},
             "nature": config.RELATIONSHIP_DEFAULTS["nature"],
+            "cooperator": config.COOPERATOR_DEFAULT,
             "reviewed": False,
             "reviewer": "",
             "reviewed_at": "",
@@ -1035,6 +1056,7 @@ class CardStore:
             "my_wechat_contact": my_mark,
             "wechat_mark_summary": marks.mark_summary(meta),
             "nature": config.relationship_value(meta, "nature"),
+            "cooperator": str(meta.get(config.COOPERATOR_FIELD) or ""),
             "image_count": len(images),
             "images": images,
             "entries_count": len(entries),

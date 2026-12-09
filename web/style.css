@@ -1026,6 +1026,10 @@ a {
   background: var(--indigo-soft);
   color: var(--indigo);
 }
+.tag.cooperator {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
 .tag.added {
   background: var(--ok-soft);
   color: var(--ok);
@@ -1209,6 +1213,11 @@ a {
   min-width: 64px;
   color: var(--muted);
   font-size: 12px;
+  line-height: 26px;
+}
+.cooperator-current {
+  color: var(--text);
+  font-size: 13px;
   line-height: 26px;
 }
 .choice-group {
@@ -2344,6 +2353,56 @@ a {
 }
 .user-modal {
   width: min(440px, 100%);
+}
+.cooperator-modal {
+  width: min(520px, 100%);
+}
+.cooperator-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 22px 20px;
+}
+.cooperator-form-body .modal-actions {
+  margin-top: 4px;
+}
+.cooperator-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+.cooperator-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.cooperator-option:hover {
+  border-color: var(--accent-line);
+}
+.cooperator-option.active {
+  border-color: var(--accent-line-strong);
+  background: var(--accent-soft);
+}
+.cooperator-option .cooperator-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.cooperator-option .cooperator-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+.cooperator-form-body .search {
+  width: 100%;
 }
 .user-form-body {
   display: flex;

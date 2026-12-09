@@ -59,7 +59,7 @@ Name Card Studio 面向的正是这些场景：一次展会回来的一千张名
 
 ## 快速开始
 
-需要 Python 3.11 及以上。
+需要 Python 3.11 及以上；CPU、内存与磁盘要求见[主机性能需求](docs/usage/deployment.md#主机性能需求)。
 
 ```powershell
 python -m venv .venv

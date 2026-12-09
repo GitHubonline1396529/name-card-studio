@@ -7,8 +7,9 @@
 | 项目 | 要求 |
 |---|---|
 | Python | 3.11 或更高，可用 `python --version` 自查 |
+| 硬件 | 2 核 CPU 与 2 GB 可用内存起，4 核 / 4 GB 更稳；详见[主机性能需求](deployment.md#主机性能需求) |
 | 网络 | 首次安装依赖需要联网，OCR 模型随 wheel 一起下载 |
-| 磁盘 | 预留约 1 GB，用于依赖、模型与卡片库 |
+| 磁盘 | 预留约 2 GB，用于依赖、模型与卡片库；本地模型与名片库另计 |
 
 依赖分两份：`requirements.txt` 是运行时依赖，包含 RapidOCR 与 onnxruntime 做本地 OCR、FastAPI 与 uvicorn 提供 WebUI、openpyxl 生成 Excel、qrcode 在数据视图里按微信链接生成二维码；`requirements-dev.txt` 在其基础上追加 pytest、ruff 与 MkDocs，只在跑测试或构建文档时需要。
 

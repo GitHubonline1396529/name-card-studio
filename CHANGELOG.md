@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 新增主机性能需求说明：记录参考环境、CPU、内存与磁盘实测数据，以及本地模型的附加开销和批量耗时估算。
+
 ### Changed
 
 - WebUI 前端纳入统一质量检查：ESLint、Prettier、Stylelint、html-validate 与 Vitest，Node 仅作为开发依赖，不影响运行时部署。

@@ -31,7 +31,7 @@ python -m pip install -r requirements-dev.txt
 | `docs/usage/webui-archive.md` | 名片归档模块的拖拽、详情与状态 |
 | `docs/usage/webui-data-view.md` | 数据视图模块的列表、详情与二维码 |
 | `docs/usage/cli.md` | 命令行用法 |
-| `docs/usage/deployment.md` | 单 worker、反向代理与升级回滚 |
+| `docs/usage/deployment.md` | 主机性能、单 worker、反向代理与升级回滚 |
 | `docs/usage/troubleshooting.md` | 常见问题 |
 | `docs/business/index.md` | 公司业务规则与客户口径 |
 | `docs/reference/` | 数据格式等参考信息 |

@@ -200,8 +200,9 @@ v1 没有审计表与审计页面，只有账号、角色与归属检查。把�
 2. 备份 `data/`，至少包含 `cards/`、`index.json` 与 `auth.db`；记下备份路径并确认可以解压。
 3. 运行 `python scripts/migrate_multiuser.py --dry-run`，核对将要迁移的卡片数量。
 4. 正式运行迁移。每张旧卡会补 `schema_version: 2` 与 `created_by`，旧微信状态写入 `wechat_marks`，已复核卡补 `reviewer`。
-5. 启动服务，用 `su` 登录，抽查旧微信状态、已复核卡与旧卡归属是否正确。
-6. 新版本稳定前保留备份；`auth.db` 与卡片库一起备份、一起恢复。
+5. 如需统一补齐合作业务员字段，运行 `python scripts/migrate_cooperator.py --dry-run`，再正式执行；它只补空值，不改变已有指派。
+6. 启动服务，用 `su` 登录，抽查旧微信状态、已复核卡、旧卡归属与合作业务员字段是否正确。
+7. 新版本稳定前保留备份；`auth.db` 与卡片库一起备份、一起恢复。
 
 具体命令见[命令行](cli.md#从单用户数据升级)。
 
@@ -209,8 +210,9 @@ v1 没有审计表与审计页面，只有账号、角色与归属检查。把�
 
 1. 每次发布在 `main` 上对应一个可回退的提交，回滚使用 `git revert <sha>`。
 2. 回滚只影响代码，不改写卡片目录与 `auth.db`。
-3. 回滚到 `v0.1.0a1` 后，旧代码仍能读写 v2 卡片：`CardStore.save()` 会整体写回磁盘上的字典，不丢弃 `created_by`、`wechat_marks`、`reviewer` 与 `schema_version`。
+3. 回滚到 `v0.1.0a1` 后，旧代码仍能读写 v2 卡片：`CardStore.save()` 会整体写回磁盘上的字典，不丢弃 `created_by`、`wechat_marks`、`cooperator`、`reviewer` 与 `schema_version`。
 4. 有两处例外：回滚期间新建的卡片不带 `wechat_marks`，重新升级后需要补跑一次增量迁移；回滚期间产生的标记在旧版本界面不可见，升级后恢复。
+5. 合作业务员字段在旧版本界面不可见，但会保留在 `meta.json`；重新升级后恢复显示。`scripts/migrate_cooperator.py` 只补空字段，不改变归属。
 
 ### 数据恢复
 

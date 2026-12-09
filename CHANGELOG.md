@@ -10,6 +10,7 @@
 - 新增卡片级「合作业务员」字段：数据视图可用带搜索的弹窗指派；普通用户只能修改自己上传的卡片，并可指派任意启用用户或清除，`admin` 与 `su` 可修改任意卡片。
 - 合作业务员与上传者一样可以删除该卡及图片；`created_by` 仍保留上传者。
 - 新增 `GET /api/users/assignable` 与 `PATCH /api/cards/{card_id}/cooperator`。
+- 新增 `scripts/migrate_cooperator.py`，为旧卡补齐空的 `cooperator` 字段；不改变已有指派，支持 dry-run 与备份。
 
 ### Removed
 

@@ -114,6 +114,7 @@
 .\.venv\Scripts\python.exe main.py            # 启动 WebUI
 .\.venv\Scripts\python.exe main.py export     # 只导出 Excel
 .\.venv\Scripts\python.exe scripts\migrate_env_to_yaml.py --dry-run  # 预览旧配置迁移
+.\.venv\Scripts\python.exe scripts\migrate_cooperator.py --dry-run  # 预览旧卡补齐合作业务员字段
 .\.venv\Scripts\python.exe -m ruff format .   # 格式化
 .\.venv\Scripts\python.exe -m ruff check .    # Lint
 .\.venv\Scripts\python.exe -m yamllint --strict .   # YAML 配置检查

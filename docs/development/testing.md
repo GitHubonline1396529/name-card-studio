@@ -60,6 +60,7 @@ npm run check
 | `tests/test_providers.py` | Provider CRUD、名称与配置查重、密钥接口、模型预览、路径脱敏、选择与 HTTP 接口 |
 | `tests/test_migration_script.py` | 旧 `.env` 一次性迁移、dry-run、备份与删除 |
 | `tests/test_migrate_multiuser.py` | 卡片 `schema_version: 2` 迁移、dry-run、幂等与备份 |
+| `tests/test_migrate_cooperator.py` | 合作业务员字段补齐、已有指派保留、异常值归一、dry-run、幂等与备份 |
 | `tests/test_qr_image.py` | 微信链接生成二维码 PNG 并可解码 |
 | `tests/test_web_api.py` | 数据视图列表字段、微信标记与性质 PATCH、复核员、上传者、重复与删除权限、统计选项、二维码接口与 404 分支、静态资源缓存头与版本化路径 |
 | `tests/test_cooperators.py` | 合作业务员默认值、上传者指派与清除、非上传者边界、管理员改派、停用账号拒绝、列表与详情字段、合作业务员删除权与按卡片受控的可指派用户接口 |

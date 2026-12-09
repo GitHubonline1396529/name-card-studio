@@ -18,6 +18,8 @@ python main.py user list                # 查看所有用户
 python main.py user reset-password bob  # 重置密码并强制下次改密
 python scripts/migrate_multiuser.py --dry-run  # 预览旧卡片升级
 python scripts/migrate_multiuser.py            # 升级到 schema_version 2
+python scripts/migrate_cooperator.py --dry-run  # 预览合作业务员字段补齐
+python scripts/migrate_cooperator.py            # 补齐 cooperator 字段
 ```
 
 `batch` 默认只处理 `collecting`、`ocr_done`、`stale`、`failed`、`ocr_pending`、`ocr_failed` 的卡，已 `done` 的直接复用。单图卡也会处理，并在结尾提示单面数量；已复核的卡同样跳过，也会单独提示。
@@ -70,6 +72,19 @@ python scripts/migrate_multiuser.py
 真实运行前会把 `data/cards/` 与 `data/index.json` 复制到 `data/backups/multiuser-<时间>/`，加 `--no-backup` 可以跳过。迁移会给旧卡补 `schema_version: 2`、`created_by = "su"`，把旧微信状态写到 `wechat_marks["su"]`，已复核卡补 `reviewer = "su"`。脚本可以重复运行，已迁移的卡片不会再次修改；旧字段保留，便于回滚。
 
 升级前先停掉 WebUI 并备份 `data/`。代码回滚、数据恢复与回滚期间的兼容行为见[部署与并发](deployment.md#升级与回滚)。
+
+## 补齐合作业务员字段
+
+合作业务员是卡片级可选字段，旧卡缺失时按「未指派」处理。若要统一补齐 `meta.json` 的 `cooperator` 字段，先停止 WebUI，再运行：
+
+```powershell
+python scripts/migrate_cooperator.py --dry-run
+python scripts/migrate_cooperator.py
+```
+
+脚本只把缺失或非字符串的 `cooperator` 写成空字符串，不改变已有指派，也不会自动把旧卡归给上传者；`schema_version` 与 `updated_at` 保持不变。真实运行前会把 `data/cards/` 与 `data/index.json` 复制到 `data/backups/cooperator-<时间>/`，加 `--no-backup` 可以跳过。已含字符串字段的卡片不会被修改，脚本可以重复运行。补齐本身不改变归属；需要实际指派时，在「数据视图」里操作。
+
+如果旧数据还没有升级到 `schema_version: 2`，先运行上一节的 `migrate_multiuser.py`，再运行本脚本。两者都没有强制依赖，但按这个顺序更容易核对结果。
 
 ## 从旧版 `.env` 迁移
 

@@ -1,5 +1,16 @@
-# 可选的本地检查。安装方式见 docs/development/git-workflow.md。
-# 未安装 hook 的贡献者依然可以提交，CI 才是合并的准入条件。
+# Optional local Git hooks.
+#
+# Install with `pre-commit install` and
+# `pre-commit install --hook-type commit-msg`; hooks are optional and CI
+# remains the merge gate.
+#
+# Maintenance:
+# - Keep `rev` values aligned with requirements-dev.txt.
+# - Add YAML linting here if you run hooks locally.
+#
+# See also:
+# - docs/development/git-workflow.md
+# - docs/development/repository-files.md
 repos:
   - repo: https://github.com/commitizen-tools/commitizen
     rev: v4.19.3
@@ -24,3 +35,9 @@ repos:
         args: [--maxkb=512]
       - id: check-merge-conflict
       - id: detect-private-key
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+        args: [--strict]

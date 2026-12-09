@@ -24,6 +24,8 @@
 - 不要在源码文件头写版本号；版本以 `pyproject.toml` 为准，发版后补 Git 标签。
 - 发布或改分支流程前先读[Git 与发布](docs/development/git-workflow.md)。
 - `.py` 行宽 80 列；`.md` 一段一行，不硬折行。
+- 仓库内部配置文件用英文注释并写文件头，不写作者、日期或许可证；`config/*.yaml` 注释也使用英文，用户可见显示名、提示词与字段中文说明保持中文，详见[仓库文件与配置](docs/development/repository-files.md)。
+- 80 列覆盖配置文件注释与文本；长 URL、JSON 值与 `.gitmessage` 的 72 列是例外。
 - `.md` 中文与英文、数字之间留 1 空格，中文内括号用半角 `()` 并加空格。
 - 禁止 ASCII art，目录树用表格替代，流程与数据流用编号列表。
 - 站内链接用相对 `.md`，跨页锚点用中文锚点。
@@ -79,6 +81,7 @@
 | Python 规范 | `docs/development/python-style.md` |
 | 前端规范 | `docs/development/frontend-style.md` |
 | Markdown 规范 | `docs/development/markdown-style.md` |
+| 仓库文件与配置 | `docs/development/repository-files.md` |
 | 安全与路径脱敏 | `docs/development/security.md` |
 | Git 与发布 | `docs/development/git-workflow.md` |
 | 并行开发与 worktree (可选) | `docs/development/worktrees.md` |
@@ -113,6 +116,7 @@
 .\.venv\Scripts\python.exe scripts\migrate_env_to_yaml.py --dry-run  # 预览旧配置迁移
 .\.venv\Scripts\python.exe -m ruff format .   # 格式化
 .\.venv\Scripts\python.exe -m ruff check .    # Lint
+.\.venv\Scripts\python.exe -m yamllint --strict .   # YAML 配置检查
 .\.venv\Scripts\python.exe -m pytest          # 测试
 .\.venv\Scripts\python.exe -m mkdocs serve    # 预览文档
 .\.venv\Scripts\python.exe -m mkdocs build --strict   # 严格构建，提交前必跑
@@ -151,6 +155,7 @@ npm run format                                # 前端格式化
 |---|---|
 | 格式 | `ruff format --check` 无输出；`npm run format:check` 通过 |
 | Lint | `ruff check` 输出 `All checks passed!`；ESLint、Stylelint、html-validate 无错误 |
+| 配置 | 仓库配置文件有英文文件头；`yamllint --strict .` 通过 |
 | 测试 | `pytest` 与 `npm run test` 全绿，且未触碰真实 `data/` |
 | 前端 | 改 `web/` 时 `npm run check` 通过，导出函数有 JSDoc |
 | 依赖 | 不共享 `data/` 与运行时配置；多 checkout 时依赖与端口按需隔离 |

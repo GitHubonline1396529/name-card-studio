@@ -69,7 +69,7 @@ python main.py user init-su   # 首次启动前设置管理员 su 的密码
 python main.py
 ```
 
-首次启动会生成 `config/app.yaml` 与 `config/providers.yaml`。在「模型配置」里添加 Provider，或直接编辑 `config/providers.yaml`。旧版本升级先运行一次 `python scripts/migrate_env_to_yaml.py`。
+首次启动会生成 `config/app.yaml` 与 `config/providers.yaml`。在「模型配置」里添加 Provider，或直接编辑 `config/providers.yaml`。模板注释为英文；字段中文说明见[全局配置](docs/reference/app-config.md)与[Provider 配置](docs/reference/providers.md)。旧版本升级先运行一次 `python scripts/migrate_env_to_yaml.py`。
 
 `python` 是简写，指 `.venv` 内的解释器；未激活虚拟环境时换成 `.\.venv\Scripts\python.exe`，细节见[快速开始](docs/usage/quickstart.md)。
 
@@ -146,6 +146,7 @@ python -m mkdocs serve
 | Python 规范 | [docs/development/python-style.md](docs/development/python-style.md) |
 | 前端规范 | [docs/development/frontend-style.md](docs/development/frontend-style.md) |
 | Markdown 规范 | [docs/development/markdown-style.md](docs/development/markdown-style.md) |
+| 仓库文件与配置 | [docs/development/repository-files.md](docs/development/repository-files.md) |
 | 安全与路径脱敏 | [docs/development/security.md](docs/development/security.md) |
 | Git 与发布 | [docs/development/git-workflow.md](docs/development/git-workflow.md) |
 | 更新日志 | [CHANGELOG.md](CHANGELOG.md) |

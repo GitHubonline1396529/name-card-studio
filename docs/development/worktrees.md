@@ -90,7 +90,7 @@ foreach ($slot in $SLOTS) {
 }
 ```
 
-`python` 用机器上的 3.11.9 即可，不要指向生产 venv。先升级 pip 是因为旧版 pip 在中文 Windows 上可能按 GBK 读取带中文注释的 `requirements-dev.txt`；如果仍然失败，再设置 `PYTHONUTF8=1`。首次安装大约 20–40 分钟，之后只有改了依赖的分支需要重装。以上是 Windows PowerShell 示例；其他平台用对应的 `python -m venv`、`pip` 与 `npm ci` 命令。
+`python` 用机器上的 3.11.9 即可，不要指向生产 venv。先升级 pip 是为了对齐 CI 的依赖解析行为；如果仍然失败，再设置 `PYTHONUTF8=1`。首次安装大约 20–40 分钟，之后只有改了依赖的分支需要重装。以上是 Windows PowerShell 示例；其他平台用对应的 `python -m venv`、`pip` 与 `npm ci` 命令。
 
 约定：
 

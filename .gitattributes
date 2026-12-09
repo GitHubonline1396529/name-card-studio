@@ -1,3 +1,15 @@
+# Git line-ending and binary-file rules.
+#
+# Text files are stored with LF in the repository; Windows scripts keep
+# CRLF, and binary formats are marked so Git skips text diffs.
+#
+# Maintenance:
+# - Add new binary extensions before committing binary assets.
+# - Keep line-ending rules aligned with .editorconfig.
+#
+# See also:
+# - docs/development/git-workflow.md
+# - docs/development/repository-files.md
 * text=auto eol=lf
 *.py text eol=lf
 *.md text eol=lf

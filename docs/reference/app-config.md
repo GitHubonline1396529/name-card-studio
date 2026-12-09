@@ -2,6 +2,8 @@
 
 全局配置位于 `config/app.yaml`。首次运行会把 `config/app.default.yaml` 复制成 `config/app.yaml`，之后只修改运行时文件即可。
 
+`config/app.default.yaml` 的注释使用英文；字段含义、默认值、取值范围与生效时机以本页中文说明为准。
+
 ## 字段
 
 | 字段 | 默认值 | 说明 |

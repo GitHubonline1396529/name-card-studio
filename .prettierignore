@@ -1,3 +1,16 @@
+# Paths Prettier must skip.
+#
+# Markdown is excluded because docs use one paragraph per line; generated
+# output, local runtime data and dependencies are excluded as well.
+#
+# Maintenance:
+# - Add generated directories here instead of relying on Prettier errors.
+# - Keep `*.md` excluded unless the Markdown style changes.
+#
+# See also:
+# - docs/development/frontend-style.md
+# - docs/development/markdown-style.md
+# - docs/development/repository-files.md
 node_modules/
 site/
 data/

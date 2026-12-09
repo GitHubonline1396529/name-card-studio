@@ -1,5 +1,11 @@
+# Commit message template loaded by
+# `git config commit.template .gitmessage`.
+#
 # <type>(<scope>): <short description>
 #
-# 为什么改、影响是什么、有什么取舍。每行不超过 72 列。
+# Why this change, impact and trade-offs. Wrap at 72 columns.
 #
-# 脚注：BREAKING CHANGE / Closes #42 / Co-authored-by: Name <email>
+# Footer: BREAKING CHANGE / Closes #42 / Co-authored-by: Name <email>
+#
+# See docs/development/git-workflow.md and
+# docs/development/repository-files.md.

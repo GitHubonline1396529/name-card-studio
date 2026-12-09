@@ -1,5 +1,19 @@
-# 依赖说明
-# RapidOCR 本身不绑定推理后端，必须额外装 onnxruntime（CPU 版即可）
+# Runtime Python dependencies.
+#
+# Installed with `python -m pip install -r requirements.txt`. Keep
+# runtime-only packages here; test, lint and documentation tools belong in
+# requirements-dev.txt.
+#
+# Maintenance:
+# - Add a short comment above each package explaining why it is needed.
+# - Keep version ranges compatible with Python 3.11 and CI.
+# - Update requirements-dev.txt when a runtime dependency changes.
+#
+# See also:
+# - docs/usage/quickstart.md
+# - docs/development/repository-files.md
+
+# RapidOCR does not bind an inference backend; install onnxruntime (CPU).
 rapidocr>=3.9,<4
 onnxruntime>=1.20
 numpy>=1.24,<3
@@ -7,19 +21,25 @@ opencv-python-headless>=4.8
 openpyxl>=3.1
 pillow>=10.0
 requests>=2.31
-# 配置文件：保留注释的 YAML 读写
+
+# YAML read/write that preserves comments.
 ruamel.yaml>=0.18
-# Provider API Key 加密：Fernet + 系统钥匙串
+
+# Provider API key encryption: Fernet plus the system keyring.
 cryptography>=42
 keyring>=25
-# 二维码识别：纯本地解码，自带 wheel，无额外 DLL
+
+# QR decoding: pure local wheel with no extra DLL.
 zxing-cpp>=3.1
-# 数据视图按微信链接实时生成二维码
+
+# Generate QR codes live for WeChat links in the data view.
 qrcode>=8.0
-# WebUI（拖拽上传 + 后台任务）
+
+# WebUI: drag-and-drop upload and background jobs.
 fastapi>=0.115
 uvicorn>=0.30
 python-multipart>=0.0.34
-# 可选：只用于从 hf-mirror / ModelScope 下载本地 GGUF 模型，不参与推理
-# pip install huggingface_hub
+
+# Optional: download local GGUF models from hf-mirror / ModelScope.
+# Not used for inference.
 huggingface_hub>=0.34

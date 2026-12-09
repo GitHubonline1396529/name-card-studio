@@ -41,6 +41,7 @@ Python 与文档检查必须通过：
 ```powershell
 .\.venv\Scripts\python.exe -m ruff format --check .
 .\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m yamllint --strict .
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m mkdocs build --strict
 ```
@@ -68,6 +69,7 @@ npm run check
 4. 不提交真实名片、真实联系人、密钥或运行时配置；示例统一使用合成数据。
 5. 不新增 Emoji、ASCII art 或文件头版本号。
 6. 改前端共享逻辑时补 Vitest 测试；只改样式或文案时按[测试](docs/development/testing.md#手动走查)走查。
+7. 仓库级配置文件 (dotfiles、`*.yaml`、`*.toml`、`requirements*.txt`) 用英文注释，文件头写职责、维护方式与 See also；JSON 配置不写注释，说明见[仓库文件与配置](docs/development/repository-files.md)。
 
 ## 提交信息
 

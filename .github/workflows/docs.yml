@@ -1,3 +1,16 @@
+# GitHub Pages deployment for the MkDocs site.
+#
+# Builds with `mkdocs build --strict` and publishes only from `main`.
+# Pull requests are validated by `ci.yml`, not this workflow.
+#
+# Maintenance:
+# - Keep `requirements-dev.txt` as the single documentation dependency
+#   source.
+# - Do not add pull_request triggers; docs deployment is push-only.
+#
+# See also:
+# - docs/development/docs-workflow.md
+# - docs/development/repository-files.md
 name: Docs
 
 on:

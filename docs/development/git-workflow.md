@@ -377,6 +377,8 @@ Release 说明直接取自对应版本段落，不另写一份。alpha 与 beta 
 1. 采用 Apache-2.0 时，可以加一行 `# SPDX-License-Identifier: Apache-2.0`，但不写版本号。
 2. 生成文件可以写“由某脚本生成，请勿手改”，同样不写版本号。
 
+同一原则适用于仓库配置文件：不写作者、日期、版本或许可证头，只写职责、维护方式与 See also。许可证由根目录 `LICENSE` 与 `pyproject.toml` 统一声明；只有第三方或 vendored 资源保留自己的许可证文件，例如 `web/icons/LICENSE.txt`。详见[仓库文件与配置](repository-files.md#file-header)。
+
 数据格式的版本不是文件头，而是 `meta.json` 里的 `schema_version`。
 
 ## `.gitignore` 与 `.gitattributes`

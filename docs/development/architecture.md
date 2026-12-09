@@ -87,11 +87,11 @@
 
 1. 管理员进入 `#settings`，`GET /api/settings/app` 返回 `config/app.yaml` 合并默认值后的 `web`、`prompts`、`extraction`、`auth` 与 `upload`，同时返回 `network`、`runtime`、`broadcast` 与 `secure`。
 2. 保存非网络字段时 `PUT /api/settings/app` 校验已知字段，再用 ruamel round-trip 写回运行时文件，注释、键顺序与未知键原样保留；`web.mode`、`web.host` 与 `web.port` 会被忽略。
-3. `su` 通过 `PUT /api/settings/network` 单独写 `web.mode` 与 `web.port`，`admin` 调用返回 403。`local` 与 `proxy` 都只监听 `127.0.0.1`，切换访问方式立即生效；只有端口变化需要重启。
-4. 局域网监听是启动参数 `serve --lan` 决定的运行状态，保存在 `src/web/runtime.py` 的 `RUNTIME`，不写入配置。每次启动默认关闭；旧配置里的 `mode: lan` 或非回环 `host` 都按本机方式处理。
-5. `su` 通过 `PUT /api/settings/broadcast` 暂停或恢复广播。中间件 `_lan_guard` 在认证之前检查 `RUNTIME.accepts_client()`，关闭时直接对非回环请求返回 403。
+3. `su` 通过 `PUT /api/settings/network` 单独写 `web.mode` 与 `web.port`，`admin` 调用返回 403。`local` 监听 `0.0.0.0`，`proxy` 监听 `127.0.0.1`，切换访问方式与修改端口都需要重启。
+4. LAN 监听能力由绑定地址决定：绑定通配地址时 `RUNTIME.lan_available` 为真，但 `lan_enabled` 初始为假；具体网卡地址强制开启且不可切换。该状态保存在 `src/web/runtime.py` 的 `RUNTIME`，不写入配置；旧配置里的 `mode: lan` 或非回环 `host` 都按 `local` 处理。
+5. `su` 通过 `PUT /api/settings/broadcast` 开启或停止广播。中间件 `_lan_guard` 在认证之前检查 `RUNTIME.accepts_client()`，关闭时直接对非回环请求返回 403。
 6. `GET /api/settings/network/share` 调用 `core.network.local_ipv4_addresses()` 检测私有地址，`GET /api/settings/network/qr` 复用 `core.qr_image.render_qr_png()` 生成分享二维码。
-7. 提示词语言、字段语言偏好、上传压缩与访问方式立即生效，端口需要重启。
+7. 提示词语言、字段语言偏好、上传压缩与局域网广播立即生效，访问方式与端口需要重启。
 
 ## 任务栏数据流
 
@@ -115,7 +115,7 @@
 ## 认证与权限数据流
 
 1. `POST /api/auth/login` 校验登录名与密码，密码用 scrypt 校验；成功后写入 `data/auth.db` 的 session 表，浏览器只保存随机会话 token，数据库保存它的 SHA-256。
-2. 中间件顺序是「局域网闸门 → 认证 → 路由」：广播暂停时，非回环请求在读取 session、返回登录页或静态文件之前就会被拒绝。
+2. 中间件顺序是「局域网闸门 → 认证 → 路由」：广播关闭时，非回环请求在读取 session、返回登录页或静态文件之前就会被拒绝。
 3. 认证中间件统一处理所有请求：页面未登录跳转 `/login`，API 未登录返回 401 JSON；写请求校验 `X-CSRF-Token`。
 4. 路由使用 `require_user`、`require_admin`、`require_su` 依赖做授权。界面隐藏按钮只是体验，服务端始终复核角色。
 5. 微信标记、复核员与卡片上传者都从 session 取登录名，不接受请求体传入的归属。

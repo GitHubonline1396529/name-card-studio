@@ -1,9 +1,9 @@
 """Mutable state for the current WebUI process.
 
-The bind address, port and LAN broadcast switch are decided when the server
-starts. Unlike `config.APP_CONFIG`, this state must never be persisted: a
-restart always begins with LAN broadcast disabled unless `serve --lan` (or an
-explicit `--host`) was passed.
+The bind address and port are decided when the server starts. LAN broadcast is
+a separate gate: a wildcard bind makes broadcast available, but every restart
+still begins with the gate closed and only `su` can open it from the WebUI.
+This state must never be persisted.
 """
 
 from __future__ import annotations
@@ -42,17 +42,18 @@ class RuntimeState:
         host: Host passed to uvicorn.
         port: Port passed to uvicorn.
         mode: Saved access mode that produced the startup settings.
-        source: `config`, `cli` or `lan`; used by the settings view.
-        lan_started: Whether this run began with LAN exposure enabled.
+        source: `config` or `cli`; used by the settings view.
+        lan_available: Whether this run listens beyond loopback, so the WebUI
+            can offer the broadcast switch.
         lan_enabled: Whether LAN clients are currently accepted.
-        can_toggle: Whether `su` may pause or resume LAN broadcast.
+        can_toggle: Whether `su` may open or close broadcast from the page.
     """
 
     host: str = "127.0.0.1"
     port: int = 8765
     mode: str = "local"
     source: str = "config"
-    lan_started: bool = False
+    lan_available: bool = False
     lan_enabled: bool = False
     can_toggle: bool = False
 
@@ -63,7 +64,8 @@ class RuntimeState:
         port: int,
         mode: str,
         source: str,
-        lan_started: bool,
+        lan_available: bool,
+        lan_enabled: bool,
         can_toggle: bool,
     ) -> None:
         """Replace the state for a newly started server.
@@ -73,15 +75,16 @@ class RuntimeState:
             port: Port uvicorn bound to.
             mode: Saved access mode.
             source: Origin of the bind decision.
-            lan_started: Whether LAN exposure was requested at startup.
+            lan_available: Whether LAN clients could be accepted at all.
+            lan_enabled: Whether LAN clients are accepted right now.
             can_toggle: Whether the UI may change LAN exposure this run.
         """
         self.host = host
         self.port = port
         self.mode = mode
         self.source = source
-        self.lan_started = bool(lan_started)
-        self.lan_enabled = bool(lan_started)
+        self.lan_available = bool(lan_available)
+        self.lan_enabled = bool(lan_enabled)
         self.can_toggle = bool(can_toggle)
 
     def reset(self) -> None:
@@ -91,7 +94,8 @@ class RuntimeState:
             port=8765,
             mode="local",
             source="config",
-            lan_started=False,
+            lan_available=False,
+            lan_enabled=False,
             can_toggle=False,
         )
 
@@ -103,8 +107,9 @@ class RuntimeState:
         """Return whether a request from `client_host` may proceed.
 
         A process bound to loopback can only receive local requests, so the
-        check is skipped there. A LAN-bound process always accepts loopback
-        clients, letting `su` turn broadcast back on from the server itself.
+        check is skipped there. A LAN-capable process rejects remote clients
+        until broadcast is enabled, while always accepting loopback so `su`
+        can turn the gate back on from the server itself.
 
         Args:
             client_host: Peer address from the ASGI scope.
@@ -119,7 +124,7 @@ class RuntimeState:
     def broadcast_payload(self) -> dict:
         """Return the LAN broadcast status shown by the settings page."""
         return {
-            "started": self.lan_started,
+            "available": self.lan_available,
             "enabled": self.lan_enabled,
             "can_toggle": self.can_toggle,
             "host": self.host,

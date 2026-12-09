@@ -15,8 +15,11 @@
 # - docs/usage/webui-settings.md
 # - docs/development/repository-files.md
 web:
-  # Access mode: local (this machine only) or proxy (behind a reverse proxy).
-  # Both bind to 127.0.0.1; use `serve --lan` for temporary LAN broadcast.
+  # Access mode: local (this machine, LAN broadcast can be enabled) or
+  # proxy (behind a reverse proxy).
+  # `local` listens on all interfaces but rejects LAN clients until `su`
+  # enables broadcast in the settings page; `proxy` keeps `127.0.0.1` and
+  # relies on Caddy or a tunnel for HTTPS.
   mode: local
   port: 8765
   auto_open: true

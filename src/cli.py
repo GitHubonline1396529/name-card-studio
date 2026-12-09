@@ -46,14 +46,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="访问方式：local / proxy（默认取 config/app.yaml）",
     )
     serve.add_argument(
-        "--lan",
-        action="store_true",
-        help="本次运行广播到局域网；默认只监听回环地址",
-    )
-    serve.add_argument(
         "--host",
         default=None,
-        help="高级覆盖：直接指定监听地址，优先于 --lan 与 --mode",
+        help="高级覆盖：直接指定监听地址，优先于 --mode",
     )
     serve.add_argument(
         "--port", type=int, default=config.WEB_PORT, help="端口（默认 8765）"
@@ -146,7 +141,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     from .auth.store import AuthStore
     from .web import create_app
-    from .web.runtime import RUNTIME
+    from .web.runtime import RUNTIME, is_loopback_host
 
     if not AuthStore().has_su():
         print(messages.AUTH_SU_NOT_INITIALIZED)
@@ -155,22 +150,24 @@ def cmd_serve(args: argparse.Namespace) -> int:
     if args.host:
         host = args.host
         source = "cli"
-    elif args.lan:
-        host = "0.0.0.0"
-        source = "lan"
     else:
         host = config.bind_host_for_mode(mode)
         source = "config"
-    lan_started = host not in config.LOOPBACK_HOSTS
-    can_toggle = lan_started and (
-        bool(args.lan) or (bool(args.host) and host == "0.0.0.0")
-    )
+    loopback = is_loopback_host(host)
+    wildcard = host in config.ANY_HOSTS
+    # A wildcard bind is needed for the WebUI switch: it covers loopback for
+    # `su` and every LAN address at the same time. A specific non-loopback
+    # address cannot reach loopback, so broadcast stays on and cannot toggle.
+    lan_available = not loopback
+    lan_enabled = lan_available and not wildcard
+    can_toggle = wildcard
     RUNTIME.configure(
         host=host,
         port=args.port,
         mode=mode,
         source=source,
-        lan_started=lan_started,
+        lan_available=lan_available,
+        lan_enabled=lan_enabled,
         can_toggle=can_toggle,
     )
     label = (
@@ -178,29 +175,30 @@ def cmd_serve(args: argparse.Namespace) -> int:
         if args.host
         else config.WEB_MODE_LABELS.get(mode, mode)
     )
-    if args.lan and not args.host:
-        label = "局域网广播"
     print(f"运行模式：{label}（监听 {host}:{args.port}）")
-    if lan_started:
+    if wildcard:
         print(
-            "局域网广播已开启（仅本次运行）：登录凭据会以明文经过网络，"
-            "请只在可信内网使用；可在「应用配置」中停止。"
+            "局域网广播已关闭（默认拒绝非本机请求）。请在本机以 su 登录，"
+            "然后在「应用配置」里开启；每次启动都需要重新开启。"
         )
-        if can_toggle:
-            from .core.network import share_urls
+    elif lan_available:
+        print(
+            "已绑定自定义监听地址，局域网广播始终开启，页面不能关闭；"
+            "登录凭据会以明文经过网络，请只在可信内网使用。"
+        )
+        from .core.network import share_urls
 
-            for share_url in share_urls(args.port):
-                print(f"  局域网地址：{share_url}")
-        else:
-            print("自定义监听地址不能从页面关闭广播，请用 Ctrl+C 停止服务。")
+        for share_url in share_urls(args.port):
+            print(f"  局域网地址：{share_url}")
     else:
-        print("局域网广播未开启；需要时用 python main.py serve --lan 启动。")
+        print("局域网广播不可用：当前只监听回环地址。")
         if mode == "proxy":
             print(
                 "反向代理模式只监听回环地址：请让 Caddy 或隧道转发到 "
                 f"http://127.0.0.1:{args.port}/，不要把该端口直接暴露到公网。"
             )
-    url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{args.port}/"
+    display_host = "127.0.0.1" if host in config.ANY_HOSTS else host
+    url = f"http://{display_host}:{args.port}/"
     print(f"名片归档 WebUI：{url}")
     print("按 Ctrl+C 停止。")
     if config.WEB_AUTO_OPEN and not args.no_open:

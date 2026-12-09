@@ -63,24 +63,24 @@ WEB_MODE_LABELS = {
     "local": "本机使用",
     "proxy": "反向代理/公网",
 }
-LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 ANY_HOSTS = frozenset({"0.0.0.0", "::", "*"})
 
 
 def bind_host_for_mode(mode: str) -> str:
     """Return the bind address that belongs to a WebUI mode.
 
-    Both modes deliberately bind the loopback address. Reaching the UI from
-    the LAN is a per-run decision made with `serve --lan`, never a persisted
-    mode, so an old configuration cannot expose the server at startup.
+    `local` listens on every interface so `su` can start LAN broadcast from the
+    WebUI after the server is already running; non-local clients are still
+    rejected until that switch is enabled. `proxy` keeps the loopback address
+    because an external Caddy or tunnel owns the public entry point.
 
     Args:
         mode: One of `local` or `proxy`.
 
     Returns:
-        The loopback address.
+        `0.0.0.0` for `local`, `127.0.0.1` for `proxy`.
     """
-    return "127.0.0.1"
+    return "0.0.0.0" if mode == "local" else "127.0.0.1"
 
 
 @dataclass(frozen=True)
@@ -220,11 +220,12 @@ def _mode_from_web(web: dict) -> str:
     if mode in WEB_MODES:
         return mode
     # `lan` was a persisted mode in an earlier iteration. It must never turn
-    # into an automatic LAN listener again; LAN exposure is a startup flag.
+    # into an automatic LAN listener again; the switch is enabled from the
+    # WebUI, not loaded from configuration.
     if mode == "lan" or raw_mode not in (None, ""):
         return "local"
     # Legacy `web.host` is informational only. Even a non-loopback value maps
-    # to the loopback mode; use `serve --host` to bind an interface explicitly.
+    # to the local mode; `--host` is the only way to bind a specific address.
     return "local"
 
 

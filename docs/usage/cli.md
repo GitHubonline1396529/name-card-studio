@@ -4,7 +4,6 @@
 
 ```powershell
 python main.py                          # 启动 WebUI，默认行为
-python main.py serve --lan              # 本次运行开启局域网广播
 python main.py serve --port 8800        # 指定端口
 python main.py batch                    # 对卡片库批量识别并导出，增量
 python main.py batch --force            # 未复核卡全部重跑 LLM
@@ -29,9 +28,8 @@ python scripts/migrate_multiuser.py            # 升级到 schema_version 2
 
 | 参数 | 说明 |
 |---|---|
-| `serve --lan` | 本次运行开启局域网广播；默认关闭，不写入配置 |
 | `serve --mode local\|proxy` | 选择访问方式；默认取 `config/app.yaml` 的 `web.mode` |
-| `serve --host 0.0.0.0` | 高级覆盖：直接指定监听地址，优先于 `--lan` 与 `--mode` |
+| `serve --host 0.0.0.0` | 高级覆盖：直接指定监听地址，优先于 `--mode` |
 | `serve --no-open` | 启动后不自动打开浏览器 |
 | `batch --provider ID` | 指定 Provider；省略时按 `config/providers.yaml` 的优先级选择 |
 | `batch --llm ID` | 旧别名，仍可用；`off` 表示只用规则 |

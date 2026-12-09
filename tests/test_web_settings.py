@@ -6,7 +6,7 @@ import shutil
 
 from fastapi.testclient import TestClient
 
-from src import config
+from src import config, messages
 from src.auth.store import AuthStore
 from src.services.settings import load_settings
 from src.web.app import create_app
@@ -126,8 +126,8 @@ def test_network_settings_are_su_only(isolated_config) -> None:
     assert "port: 9001" in written
 
 
-def test_access_mode_switch_does_not_require_restart(isolated_config) -> None:
-    """Both access modes bind loopback, so only the port needs a restart."""
+def test_access_mode_switch_requires_restart(isolated_config) -> None:
+    """Local and proxy bind different addresses, so the mode needs a restart."""
     config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(config.APP_CONFIG_DEFAULT_PATH, config.APP_CONFIG_PATH)
     client = make_web_client()
@@ -135,14 +135,14 @@ def test_access_mode_switch_does_not_require_restart(isolated_config) -> None:
     changed = client.put("/api/settings/network", json={"mode": "proxy"})
 
     assert changed.status_code == 200
-    assert changed.json()["restart_required"] is False
+    assert changed.json()["restart_required"] is True
     assert load_settings()["web"]["mode"] == "proxy"
 
 
-def test_broadcast_toggle_is_su_only_and_requires_lan_start(
+def test_broadcast_toggle_is_su_only_and_starts_closed(
     isolated_config,
 ) -> None:
-    """A local start cannot be turned into LAN exposure from the page."""
+    """A wildcard start opens the gate only after su enables it."""
     admin = _admin_client()
     assert (
         admin.put("/api/settings/broadcast", json={"enabled": True}).status_code
@@ -153,18 +153,23 @@ def test_broadcast_toggle_is_su_only_and_requires_lan_start(
         host="0.0.0.0",
         port=8765,
         mode="local",
-        source="lan",
-        lan_started=True,
+        source="config",
+        lan_available=True,
+        lan_enabled=False,
         can_toggle=True,
     )
     ensure_su()
-    # The operator turning broadcast back on is on the server itself.
+    # The operator turning broadcast on is on the server itself.
     su = TestClient(create_app(), client=("127.0.0.1", 50000))
     login = su.post(
         "/api/auth/login",
         json={"username": "su", "password": "supassword"},
     )
     su.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+
+    started = su.put("/api/settings/broadcast", json={"enabled": True})
+    assert started.status_code == 200
+    assert started.json()["broadcast"]["enabled"] is True
 
     stopped = su.put("/api/settings/broadcast", json={"enabled": False})
     assert stopped.status_code == 200
@@ -175,14 +180,14 @@ def test_broadcast_toggle_is_su_only_and_requires_lan_start(
     assert resumed.json()["broadcast"]["enabled"] is True
 
 
-def test_broadcast_cannot_start_without_lan_flag(isolated_config) -> None:
-    """The default loopback start rejects an enable request."""
+def test_broadcast_unavailable_on_loopback_start(isolated_config) -> None:
+    """Proxy or custom-loopback starts cannot expose LAN from the page."""
     client = make_web_client()
 
     response = client.put("/api/settings/broadcast", json={"enabled": True})
 
     assert response.status_code == 400
-    assert " --lan" in response.json()["detail"]
+    assert response.json()["detail"] == messages.SETTINGS_BROADCAST_UNAVAILABLE
 
 
 def test_put_settings_rejects_invalid_values(isolated_config) -> None:
@@ -211,8 +216,9 @@ def test_paused_broadcast_rejects_lan_clients(isolated_config) -> None:
         host="0.0.0.0",
         port=8765,
         mode="local",
-        source="lan",
-        lan_started=True,
+        source="config",
+        lan_available=True,
+        lan_enabled=True,
         can_toggle=True,
     )
     client = make_web_client()

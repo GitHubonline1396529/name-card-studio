@@ -14,7 +14,7 @@
 # - docs/development/repository-files.md
 [project]
 name = "name-card-studio"
-version = "0.2.0b1"
+version = "0.2.0b2"
 description = "名片归档：WebUI + 本地 OCR + 按需 LLM 抽取"
 readme = "README.md"
 license = { file = "LICENSE" }

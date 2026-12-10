@@ -1,3 +1,18 @@
+# Paths Git must not track.
+#
+# Merged from the GitHub Python, Node, OS and editor templates, followed
+# by project-specific runtime data and secret paths. Later rules override
+# earlier ones; keep exceptions (`!`) after the broad ignore.
+#
+# Maintenance:
+# - Add a comment for every project-specific path.
+# - Keep `config/*.default.yaml` and `config/*.example.yaml` tracked.
+# - Verify with `git check-ignore -v <path>` and `git ls-files`.
+#
+# See also:
+# - docs/development/git-workflow.md
+# - docs/development/repository-files.md
+
 # Python
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -196,29 +211,29 @@ nohup.out
 *.iws
 
 # Project data and runtime config
-# 运行时配置可能含密钥；默认与示例模板单独入库
+# Runtime config may contain secrets; keep defaults and examples tracked.
 config/*.yaml
 !config/*.default.yaml
 !config/*.example.yaml
 
-# 卡片库：原图与 meta.json 属于私人数据
+# Card store: originals and meta.json are private data.
 data/
 
-# 待导入照片；只保留占位文件
+# Pending photos; keep only the placeholder.
 input/*
 !input/.gitkeep
 
-# Excel 导出与评估报告
+# Excel exports and evaluation reports.
 output/
 
-# 本地 GGUF 模型
+# Local GGUF models.
 models/
 *.gguf
 
-# 样张可能含真实名片
+# Samples may contain real business cards.
 samples/
 
-# 本地主密钥与编辑器历史
+# Local master key and editor history.
 master.key
 master.key.*
 .history/
@@ -228,5 +243,5 @@ master.key.*
 *.swo
 *.bak
 
-# MkDocs 构建产物
+# MkDocs build output.
 site/

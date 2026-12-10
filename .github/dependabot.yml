@@ -1,3 +1,15 @@
+# Automated dependency update configuration.
+#
+# Checks pip, npm and GitHub Actions weekly and opens at most five pull
+# requests per ecosystem. Review and merge them like normal changes.
+#
+# Maintenance:
+# - Add an ecosystem when a new package manager is introduced.
+# - Keep the pull request limit conservative to avoid review backlog.
+#
+# See also:
+# - docs/development/git-workflow.md
+# - docs/development/repository-files.md
 version: 2
 updates:
   - package-ecosystem: pip

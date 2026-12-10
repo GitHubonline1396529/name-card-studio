@@ -6,7 +6,7 @@
 
 - 一个自然段写成一行，段内不硬折行，由编辑器自动换行。
 - 段落之间空一行。
-- 不在文档中手工折行到 80 列；80 列规则只约束 `.py`、`.js`、`.css` 与 `.html` 文件。
+- 不在文档中手工折行到 80 列；80 列规则约束 `.py`、`.js`、`.css`、`.html` 与仓库配置文件，详见[仓库文件与配置](repository-files.md#line-length)。
 - 每个 Markdown 文件的末尾应当保留一个换行。
 - 不把 Markdown 交给 Prettier；`.prettierignore` 排除 `*.md`，避免自动折行破坏“一段一行”。
 

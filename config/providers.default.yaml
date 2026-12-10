@@ -1,5 +1,17 @@
-# Provider 默认配置。首次运行会复制为 config/providers.yaml。
-# 数组顺序即优先级，越靠前越优先。
+# Default provider configuration.
+#
+# Copied to config/providers.yaml on first run. Array order is priority:
+# earlier entries are tried first. Edit the runtime file, not this default.
+#
+# Maintenance:
+# - Keep field names and defaults aligned with src/providers/ and
+#   docs/reference/providers.md.
+# - Run the provider tests after changing defaults.
+# - Do not commit config/providers.yaml; it may contain API keys.
+#
+# See also:
+# - docs/reference/providers.md
+# - docs/development/repository-files.md
 version: 1
 providers:
   - id: local

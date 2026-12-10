@@ -32,6 +32,8 @@
 | 新增前端模块或拆分纯逻辑 | [前端规范](frontend-style.md) 与[架构与数据流](architecture.md) 的模块表 |
 | 修改路径脱敏、XSS、CSRF 或密钥规则 | [安全与路径脱敏](security.md)，必要时同步根目录 `SECURITY.md` |
 | 修改 Markdown 排版规则 | [Markdown 文档规范](markdown-style.md) |
+| 新增或修改仓库级配置文件、工具链配置或文件头 | [仓库文件与配置](repository-files.md)，必要时同步[编码规范](coding-conventions.md)与[Git 与发布](git-workflow.md#文件头) |
+| 修改 YAML/TOML/TXT 注释、80 列规则或 `yamllint` | [仓库文件与配置](repository-files.md)与[编码规范](coding-conventions.md) |
 | 修改规范条文本身 | 从[编码规范](coding-conventions.md)找到对应分页，必要时同步 [Docstring 示例](docstring-guide.md) |
 | 修改 Git 流程、分支、版本或发布方式 | [Git 与发布](git-workflow.md) |
 | 修改可选的并行开发参考、worktree 槽位或依赖安装方式 | [并行开发与 worktree](worktrees.md) 与 [Git 与发布](git-workflow.md) |
@@ -57,6 +59,7 @@
 | 前端 | 导出函数有英文 JSDoc，`npm run check` 通过，交互按手动清单走查 |
 | 交叉引用 | 站内链接与中文锚点可点击，`mkdocs build --strict` 无警告 |
 | 排版 | 一段一行，无 ASCII art，无全角括号，代码块标注语言 |
+| 配置 | 仓库配置文件有英文文件头，`yamllint --strict .` 通过 |
 | 事实 | 命令可直接复制运行，字段名、路径、状态值与代码一致 |
 | 入口 | 新页面已登记 nav，`AGENTS.md` 索引已指向它 |
 

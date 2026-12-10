@@ -1,2 +1,9 @@
-# 默认由维护者 review 全部改动。
+# Default reviewers for this repository.
+#
+# The wildcard rule applies to every path; add narrower rules above it
+# only when a path needs a different owner.
+#
+# See also:
+# - docs/development/repository-files.md
+# - docs/development/git-workflow.md
 * @GitHubonline1396529

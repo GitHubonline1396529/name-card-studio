@@ -1,3 +1,18 @@
+# MkDocs site configuration for the Name Card Studio documentation.
+#
+# Defines the navigation, Material theme, mkdocstrings API extraction,
+# Markdown extensions and snippet base path. `mkdocs build --strict` is
+# the acceptance check.
+#
+# Maintenance:
+# - Register every new page under `nav`; strict mode warns on unlisted pages.
+# - Keep the `pymdownx.slugs.slugify` override; removing it breaks Chinese
+#   anchors.
+# - Keep `pymdownx.snippets.base_path` at the repository root for CHANGELOG.
+#
+# See also:
+# - docs/development/docs-workflow.md
+# - docs/development/repository-files.md
 site_name: Name Card Studio
 site_description: 自托管名片归档：WebUI + 本地 OCR + 按需 LLM
 site_url: https://GitHubonline1396529.github.io/name-card-studio/
@@ -55,6 +70,7 @@ nav:
       - Python 规范: development/python-style.md
       - 前端规范: development/frontend-style.md
       - Markdown 规范: development/markdown-style.md
+      - 仓库文件与配置: development/repository-files.md
       - 安全与路径脱敏: development/security.md
       - Git 与发布: development/git-workflow.md
       - 并行开发与 worktree (可选): development/worktrees.md

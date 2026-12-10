@@ -12,6 +12,8 @@
 | `tests/web/*.test.js` | Vitest + jsdom 单元测试 |
 | `package.json`、`eslint.config.js` 等 | 前端检查工具配置 |
 
+仓库工具链配置文件的文件头、注释语言与 80 列规则见[仓库文件与配置](repository-files.md)。
+
 前端不引入 bundler、TypeScript 或框架。`web/` 源码就是部署内容，静态路径继续由 `src/web/assets.py` 生成构建号。
 
 ## 环境要求

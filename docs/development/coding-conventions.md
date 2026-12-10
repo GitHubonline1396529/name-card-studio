@@ -10,6 +10,7 @@
 - `web/` 下的 JavaScript、HTML、CSS 与 `tests/web/` 下的前端测试，规则见[前端规范](frontend-style.md)。
 - `docs/`、`README.md`、`AGENTS.md` 等 Markdown 文档，规则见[Markdown 文档规范](markdown-style.md)。
 - `mkdocs.yml`、`pyproject.toml`、`package.json` 等工程配置。
+- 仓库级配置文件，包括 dotfiles、`*.yaml`、`*.toml`、`requirements*.txt` 与 `.github/**`，规则见[仓库文件与配置](repository-files.md)。
 - 接口、页面与日志中的部署信息与路径，规则见[安全与路径脱敏](security.md)。
 
 ## 通用原则
@@ -34,8 +35,10 @@
 | CLI `print()` | 中文 | 面向用户，可引用 `messages` |
 | 前端用户可见文本 | 中文 | 位于 HTML 或对应渲染函数 |
 | Python 代码注释 | 中文可接受 | 说明业务原因，避免逐行翻译 |
-| `config/*.yaml` | 中文注释 | 面向用户的配置说明 |
-| `config/prompts/zh/` | 中文 | LLM 提示词 |
+| `config/*.yaml` | 英文注释 | 面向开发者；字段中文说明见 `docs/reference/` |
+| `config/prompts/zh/` | 中文 | LLM 提示词内容 |
+| `.github/ISSUE_TEMPLATE/*.yml` | 中文 | 面向 issue 提交者的表单标签 |
+| 配置文件中的显示名与描述 | 中文可保留 | 用户可见值，不强制翻译 |
 | `docs/`、`README.md` | 中文 | 排版规则见[Markdown 文档规范](markdown-style.md) |
 
 原则：**用户看到的中文集中在 `messages.py`、CLI 与前端页面，开发者看到的内容用英文。** 这样日志、异常栈、docstring 与 JSDoc 能保持一致的英文语境，同时不牺牲中文用户提示。
@@ -59,6 +62,7 @@
 - **`data/` 是唯一数据源**，不提交、不手工改写、测试使用临时目录。
 - **真实名片照片与运行时配置不入版本库**，包括 `input/`、`samples/`、`output/` 与 `config/*.yaml` 中的本地配置。
 - **版本只写在 `pyproject.toml`**，不在源码文件头记录版本；WebUI 的版本读取方式按[Git 与发布](git-workflow.md)实施。
+- **仓库内部配置文件用英文注释并写文件头**：文件头写职责、维护方式与 See also，不写作者、日期或版本；用户可见的显示名、提示词与中文参考页保持中文。规则见[仓库文件与配置](repository-files.md)。
 - **改 prompt 不需要手动升版本**，缓存键包含 prompt 内容摘要。
 - **图片与二维码不出本机**，只有 OCR 文本可能发送给云端模型。
 - **不向 WebUI 暴露部署路径**：绝对路径只在后端使用，接口返回项目相对路径或文件名。
@@ -74,6 +78,7 @@
 ```powershell
 python -m ruff format --check .
 python -m ruff check .
+python -m yamllint --strict .
 python -m pytest
 python -m mkdocs build --strict
 ```
@@ -91,6 +96,7 @@ npm run check
 |---|---|
 | 格式 | `ruff format --check` 无输出；`npm run format:check` 通过 |
 | Lint | `ruff check` 输出 `All checks passed!`；ESLint、Stylelint、html-validate 无错误 |
+| 配置 | dotfiles、YAML、TOML 与 `requirements*.txt` 有英文文件头；`yamllint --strict .` 通过 |
 | Docstring | Python 公开符号无缺失，`Args:` 与签名一致；JS 导出函数有 JSDoc |
 | 测试 | `pytest` 与 `npm run test` 全部通过，且未触碰真实 `data/` |
 | 文档 | `mkdocs build --strict` 通过，无折行、无 ASCII art、无全角括号 |

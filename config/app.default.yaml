@@ -1,30 +1,45 @@
-# 全局配置。首次运行会复制为 config/app.yaml。
+# Default global configuration.
+#
+# Copied to config/app.yaml on first run; edit the runtime file, not this
+# default. The WebUI settings page writes app.yaml and preserves comments,
+# key order and unknown fields.
+#
+# Maintenance:
+# - Keep defaults aligned with src/config.py, the WebUI settings form and
+#   docs/reference/app-config.md.
+# - Add a field only after the loader and validation rules exist.
+# - Do not commit config/app.yaml; it may contain local paths or secrets.
+#
+# See also:
+# - docs/reference/app-config.md
+# - docs/usage/webui-settings.md
+# - docs/development/repository-files.md
 web:
-  # 访问方式：local（仅本机）/ proxy（反向代理后访问）。
-  # 两者都只监听 127.0.0.1；局域网广播需要用 serve --lan 临时开启。
+  # Access mode: local (this machine only) or proxy (behind a reverse proxy).
+  # Both bind to 127.0.0.1; use `serve --lan` for temporary LAN broadcast.
   mode: local
   port: 8765
   auto_open: true
-  # 默认主题：light / dark / auto。浏览器里手动切换后以本地选择为准。
+  # Default theme: light / dark / auto. A manual browser choice wins.
   theme: auto
 
 prompts:
-  # 对应 config/prompts/<language>/，默认中文
+  # Directory under config/prompts/<language>/; default is zh.
   language: zh
 
 extraction:
-  # 字段语言偏好：同一字段有中英文写法时优先输出该语言。
-  # 支持 zh / en；留空则跟随 prompts.language。
+  # Field language preference when both Chinese and English exist.
+  # Supported: zh / en; empty follows prompts.language.
   preferred_language: zh
 
 auth:
-  # 登录有效期（小时），过期后需要重新登录。
+  # Session lifetime in hours; users must sign in again after expiry.
   session_ttl_hours: 12
-  # 浏览器里保存 session 的 cookie 名称。
+  # Session cookie name stored in the browser.
   cookie_name: ncs_session
 
 upload:
-  # 手机拍照上传时的默认压缩参数；0 表示不缩放最长边。
-  # 小二维码需要较高分辨率，默认 2400 与服务端 QR_MAX_SIDE 对齐。
+  # Default compression for phone uploads; 0 keeps the longest side.
+  # QR codes need resolution; the default 2400 matches QR_MAX_SIDE.
   max_side: 2400
   jpeg_quality: 0.85

@@ -1,3 +1,13 @@
+/**
+ * ESLint configuration for the WebUI and frontend tests.
+ *
+ * Shared rules live in `sharedRules`; `web/boot-errors.js` keeps ES5 for
+ * old WebViews, and test/config files get Node globals. Long selector
+ * strings cannot be wrapped and are an accepted exception to 80 columns.
+ *
+ * See docs/development/frontend-style.md and
+ * docs/development/repository-files.md.
+ */
 import js from "@eslint/js";
 import prettier from "eslint-config-prettier/flat";
 import jsdoc from "eslint-plugin-jsdoc";

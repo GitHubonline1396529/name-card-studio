@@ -1,3 +1,17 @@
+# Continuous integration for Python and frontend checks.
+#
+# Runs on pushes to `main` and `integration` and on every pull request.
+# Python checks run on Windows; frontend checks run on Ubuntu; gitleaks
+# scans history for committed secrets.
+#
+# Maintenance:
+# - Keep Python and Node versions aligned with pyproject.toml, .nvmrc
+#   and package.json.
+# - Update action major versions together with Dependabot pull requests.
+#
+# See also:
+# - docs/development/git-workflow.md
+# - docs/development/repository-files.md
 name: CI
 
 on:
@@ -28,6 +42,9 @@ jobs:
 
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
+
+      - name: Lint YAML
+        run: python -m yamllint --strict .
 
       - name: Check formatting
         run: python -m ruff format --check .

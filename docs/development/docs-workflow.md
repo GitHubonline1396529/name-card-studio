@@ -39,6 +39,7 @@ python -m pip install -r requirements-dev.txt
 | `docs/development/python-style.md` | Python 风格与 docstring 规则 |
 | `docs/development/frontend-style.md` | JavaScript、HTML、CSS 与前端测试规则 |
 | `docs/development/markdown-style.md` | Markdown 段落、标题、链接与中文排版 |
+| `docs/development/repository-files.md` | 仓库配置文件清单、文件头、注释语言与 80 列规则 |
 | `docs/development/security.md` | 路径脱敏、XSS、CSRF、密钥与依赖 |
 | `docs/development/git-workflow.md` | Git 初始化、提交、版本与发布流程 |
 | `docs/development/worktrees.md` | 可选的并行开发参考：槽位、依赖与集成分支验证 |

@@ -1,3 +1,5 @@
+# GitHub issue form. User-facing labels and descriptions stay Chinese.
+# Maintainer notes live in docs/development/repository-files.md.
 name: Bug report
 
 description: 报告可以复现的问题

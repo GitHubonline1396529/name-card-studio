@@ -1,0 +1,33 @@
+# YAML lint configuration for repository configuration files.
+#
+# Enforces the 80-column rule, rejects syntax errors and keeps comment
+# formatting consistent. Long unbreakable values such as URLs are allowed.
+#
+# Maintenance:
+# - Keep `line-length.max` aligned with .editorconfig and the style guides.
+# - Add `ignore` entries only for generated or third-party YAML.
+#
+# See also:
+# - docs/development/repository-files.md
+# - docs/development/coding-conventions.md
+extends: default
+
+rules:
+  document-start: disable
+  comments-indentation: disable
+  line-length:
+    max: 80
+    allow-non-breakable-words: true
+    allow-non-breakable-inline-mappings: true
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false
+
+ignore: |
+  .venv/
+  node_modules/
+  site/
+  data/
+  output/
+  models/
+  samples/

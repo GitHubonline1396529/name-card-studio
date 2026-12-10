@@ -1,6 +1,6 @@
 # 待办
 
-本页记录尚未完成的工作，完成一项就删除对应条目，不保留历史。最近更新：2026-11-30。
+本页记录尚未完成的工作，完成一项就删除对应条目，不保留历史。最近更新：2026-12-09。
 
 ## 进行中
 
@@ -15,7 +15,7 @@
 | P1 | 无控制台启动体验 | `src/cli.py`、打包脚本 | 端口已占用时打开已有实例并退出；其他启动失败弹原生提示；重复双击不报错 | [部署与并发](../usage/deployment.md) |
 | P1 | 模型配置模块整改 | `web/models.js`、`src/providers/` | 界面与字段定稿，文档同步更新 | [模型配置](../usage/webui-models.md) |
 | P2 | 一张名片多家公司 | `src/storage/`、`src/export/`、`src/config.py` | `entry_index` 参与导出与 Excel 列，旧数据可兼容 | [数据格式](../reference/data-format.md) |
-| P2 | 卡片归属转移 | `src/storage/`、`src/web/routes/cards.py` | 离职账号的卡片可转给他人，权限与归属同步更新 | [用户管理](../usage/webui-users.md) |
+| P2 | 上传者归属转移 | `src/storage/`、`src/web/routes/cards.py` | 改写 `created_by` 把离职账号的上传者身份转给他人；合作业务员已提供客户归属与删除权，但不会改写上传者 | [用户管理](../usage/webui-users.md) |
 | P2 | 审计日志与只读审计页面 | `src/auth/`、`src/web/routes/` | 关键操作可追溯，审计页只读且仅管理员可见 | [账号与权限](../usage/auth.md) |
 | P2 | 服务端筛选与分页 | `src/web/routes/cards.py`、`web/data-view.js` | 筛选与分页由服务端完成，浏览器不再一次加载全部卡片 | [数据视图](../usage/webui-data-view.md) |
 | P2 | 退出所有设备与记住我 | `src/auth/`、`web/login.js` | 用户可主动结束其他会话，可选延长登录 | [账号与权限](../usage/auth.md) |

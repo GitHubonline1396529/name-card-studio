@@ -585,12 +585,13 @@ function renderDetail(card) {
     ? `${esc(llm.model)} · ${esc(llm.backend || "")} · ${esc(llm.prompt_version || "")}`
     : "尚未调用 LLM";
   const reviewerLine = card.reviewed ? card.reviewer || "未记录" : "未复核";
+  const cooperatorLine = card.cooperator_label || card.cooperator || "未指派";
 
   $("#detail-body").innerHTML = `
     ${notices.join("")}
     <div class="section">
       <h3>归属</h3>
-      <p class="muted">上传者 ${esc(card.created_by || "未知")} · 复核员 ${esc(reviewerLine)}</p>
+      <p class="muted">合作业务员 ${esc(cooperatorLine)} · 上传者 ${esc(card.created_by || "未知")} · 复核员 ${esc(reviewerLine)}</p>
     </div>
     <div class="section">
       <h3>图片（${images.length}/2）</h3>
@@ -1292,6 +1293,8 @@ async function boot() {
     relationshipOptions: stats.relationship_options,
     wechatMarkOptions: stats.wechat_mark_options,
     natureOptions: stats.nature_options,
+    currentUsername: me.user.username,
+    currentRole: me.user.role,
     onOpenArchive: (id) => {
       showView("archive");
       openArchiveDetail(id);

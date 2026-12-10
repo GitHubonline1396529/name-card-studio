@@ -55,15 +55,17 @@ npm run check
 | `tests/test_merge.py` | grounding、地址选择、职位拆分、去重键 |
 | `tests/test_card_store.py` | 建卡、补图、删图、索引重建、回收站、轻量列表字段、微信标记、性质、字段编辑与复核状态 |
 | `tests/test_batch.py` | 批量目标选择，含已复核卡在 `force` 下仍跳过 |
-| `tests/test_exporter.py` | 工作表、列顺序、跟进状态列、复核列、重复标记、占用回退 |
+| `tests/test_exporter.py` | 工作表、列顺序、跟进状态列、合作业务员列、复核列、重复标记、占用回退 |
 | `tests/test_config.py` | `config/app.yaml` 读取、默认回退与首次生成 |
 | `tests/test_providers.py` | Provider CRUD、名称与配置查重、密钥接口、模型预览、路径脱敏、选择与 HTTP 接口 |
 | `tests/test_migration_script.py` | 旧 `.env` 一次性迁移、dry-run、备份与删除 |
 | `tests/test_migrate_multiuser.py` | 卡片 `schema_version: 2` 迁移、dry-run、幂等与备份 |
+| `tests/test_migrate_cooperator.py` | 合作业务员字段补齐、已有指派保留、异常值归一、dry-run、幂等与备份 |
 | `tests/test_qr_image.py` | 微信链接生成二维码 PNG 并可解码 |
 | `tests/test_web_api.py` | 数据视图列表字段、微信标记与性质 PATCH、复核员、上传者、重复与删除权限、统计选项、二维码接口与 404 分支、静态资源缓存头与版本化路径 |
+| `tests/test_cooperators.py` | 合作业务员默认值、上传者指派与清除、非上传者边界、管理员改派、停用账号拒绝、列表与详情字段、合作业务员删除权与按卡片受控的可指派用户接口 |
 | `tests/test_marks.py` | 微信标记独立、未标记删除记录、汇总排序与坏数据容错 |
-| `tests/test_duplicates.py` | canonical 选择、同时间按 ID、canonical 保护、删除后重算与删除权限矩阵 |
+| `tests/test_duplicates.py` | canonical 选择、同时间按 ID、canonical 保护、删除后重算、删除权限矩阵与合作业务员指派矩阵 |
 | `tests/test_auth.py` | 密码哈希、账号与会话存储、角色权限矩阵、禁用与改密后的会话失效 |
 | `tests/test_cli_user.py` | `user init-su`、`create`、`list`、`reset-password` 与 `serve` 启动检查 |
 | `tests/test_web_auth.py` | 登录页、会话 cookie、401/403、CSRF、登出、改密轮换、首次改密与登录限流 |
@@ -72,13 +74,14 @@ npm run check
 | `tests/test_web_jobs.py` | 任务归属检查、管理员可见性、批量与导出占用、未知任务 404 |
 | `tests/web/shared.test.js` | HTML 转义、短 ID、时间格式与前端共享工具 |
 | `tests/web/archive-model.test.js` | 归档筛选、搜索、标题与卡片合并逻辑 |
+| `tests/web/data-view-model.test.js` | 合作业务员搜索过滤、显示名回退与角色操作状态 |
 
 ## 手动走查
 
 前端已有 Vitest 单元测试，但真实浏览器交互仍需要手动走查。改动交互后至少走一遍这些路径：
 
 1. 数据视图把微信口径切到「我的」与「团队」，确认团队口径按整卡汇总命中，全部为空时才算未标记。
-2. 打开一张卡片的详情，确认上传者、复核员、团队标记汇总与重复徽标可见；普通用户在他人卡片上只看到可删除的重复卡按钮。
+2. 打开一张卡片的详情，确认合作业务员、上传者、复核员、团队标记汇总与重复徽标可见；普通用户在自己上传的卡片上可指派任意启用用户或清除，别人上传的卡片没有操作按钮，即使当前合作业务员指向自己；`admin` 与 `su` 可在弹窗中搜索并改派或清除任意卡片。合作业务员应看到删除按钮，不是合作业务员的普通用户在他人卡片上只看到可删除的重复卡按钮。
 3. 用 `admin` 登录打开「应用配置」，保存端口与语言，确认 `config/app.yaml` 里注释还在，语言类改动立即生效，端口重启后生效。
 4. 用普通用户登录，确认侧边栏没有「应用配置」，模型配置只能查看；直接调用 `/api/settings/app` 与 Provider 写接口应返回 403。
 5. 在 390×844 的窄屏下打开左上角菜单，确认抽屉从左侧滑入、遮罩覆盖页面、模块切换后自动关闭；按 Esc 与点遮罩也能关闭，键盘 Tab 不会进入遮罩后的页面，页面没有横向滚动。切回桌面宽度后，侧边栏仍按 `localStorage` 恢复收起状态。

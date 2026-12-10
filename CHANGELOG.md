@@ -7,6 +7,10 @@
 ### Added
 
 - 新增主机性能需求说明：记录参考环境、CPU、内存与磁盘实测数据，以及本地模型的附加开销和批量耗时估算。
+- 新增卡片级「合作业务员」字段：数据视图可用带搜索的弹窗指派；普通用户只能修改自己上传的卡片，并可指派任意启用用户或清除，`admin` 与 `su` 可修改任意卡片。
+- 合作业务员与上传者一样可以删除该卡及图片；`created_by` 仍保留上传者。
+- 新增 `GET /api/users/assignable` 与 `PATCH /api/cards/{card_id}/cooperator`。
+- 新增 `scripts/migrate_cooperator.py`，为旧卡补齐空的 `cooperator` 字段；不改变已有指派，支持 dry-run 与备份。
 
 ### Removed
 
@@ -15,6 +19,7 @@
 ### Changed
 
 - 「本机使用」模式改为监听所有网卡，但未开启广播前仍拒绝非本机请求；「反向代理/公网」继续只监听 `127.0.0.1`。由于两者绑定地址不同，切换访问方式现在需要重启服务。
+- Excel 在「性质」之后新增「合作业务员」列，后续列整体右移；依赖旧列号的下游脚本需要同步调整。
 - WebUI 前端纳入统一质量检查：ESLint、Prettier、Stylelint、html-validate 与 Vitest，Node 仅作为开发依赖，不影响运行时部署。
 - 归档页的筛选、搜索、标题与卡片合并逻辑抽到 `web/archive-model.js`，并补充 `tests/web/` 单元测试。
 - 开发文档拆分为编码规范索引、Python 规范、前端规范、Markdown 规范与安全页，提交规范继续由 Git 与发布页维护。

@@ -63,15 +63,16 @@
 ## 数据视图数据流
 
 1. 前端进入数据视图，调用 `GET /api/cards` 获取全部卡片与轻量 `entries`。
-2. 列表使用姓名、公司、主营业务、手机、微信、`has_qr`、`my_wechat_contact`、`nature`、上传者与重复徽标渲染，未识别卡片显示空状态。公司、主营业务与姓名使用省略号截断，列表列设置 `min-width: 0`，避免长文本把窄屏页面撑宽。
+2. 列表使用姓名、公司、主营业务、手机、微信、`has_qr`、`my_wechat_contact`、`nature`、`cooperator`、上传者与重复徽标渲染，未识别卡片显示空状态。公司、主营业务与姓名使用省略号截断，列表列设置 `min-width: 0`，避免长文本把窄屏页面撑宽。
 3. 搜索与筛选面板都在浏览器内完成；筛选按分组多选，组内取「或」，组间取「且」。
 4. 点击列表项，调用 `GET /api/cards/{id}` 获取完整字段、二维码链接与复核原因。
 5. 详情页的微信标记调用 `PATCH /api/cards/{id}/wechat-mark`，只写当前用户的 `wechat_marks`；性质调用 `PATCH /api/cards/{id}/nature`，仍是卡片级字段。重跑识别不会覆盖这些手工标记。
-6. 服务端用 `core.duplicates` 实时计算重复卡，用 `core.ownership` 计算 `can_delete`；前端只按返回值显示徽标与按钮。
-7. 二维码块按 `qr_wx` 的每一行调用 `GET /api/cards/{id}/qr/{entry_pos}/{qr_pos}`。
-8. 路由调用 `core.qr_image.render_qr_png()` 生成 PNG，浏览器只负责展示，不跳转微信链接。
-9. 详情页的「在名片归档中查看」切回 `#archive`，复用原有卡片详情抽屉。
-10. 顶部「导出 Excel」调用 `POST /api/batch/export`，生成完成后浏览器下载 `/api/export/download`。
+6. 合作业务员通过 `PATCH /api/cards/{id}/cooperator` 写入卡片级 `cooperator`。前端从 `GET /api/users/assignable?card_id=...` 取该卡候选用户；只有上传者或 `admin`/`su` 能修改，上传者可指派任意启用用户或清除。服务端在卡片锁内复核权限与目标账号，避免并发覆盖。
+7. 服务端用 `core.duplicates` 实时计算重复卡，用 `core.ownership` 计算 `can_delete`；合作业务员与上传者一样可以通过删除判断。前端只按返回值显示徽标与按钮。
+8. 二维码块按 `qr_wx` 的每一行调用 `GET /api/cards/{id}/qr/{entry_pos}/{qr_pos}`。
+9. 路由调用 `core.qr_image.render_qr_png()` 生成 PNG，浏览器只负责展示，不跳转微信链接。
+10. 详情页的「在名片归档中查看」切回 `#archive`，复用原有卡片详情抽屉。
+11. 顶部「导出 Excel」调用 `POST /api/batch/export`，生成完成后浏览器下载 `/api/export/download`。
 
 ## 模型配置数据流
 
@@ -118,18 +119,18 @@
 2. 中间件顺序是「局域网闸门 → 认证 → 路由」：广播关闭时，非回环请求在读取 session、返回登录页或静态文件之前就会被拒绝。
 3. 认证中间件统一处理所有请求：页面未登录跳转 `/login`，API 未登录返回 401 JSON；写请求校验 `X-CSRF-Token`。
 4. 路由使用 `require_user`、`require_admin`、`require_su` 依赖做授权。界面隐藏按钮只是体验，服务端始终复核角色。
-5. 微信标记、复核员与卡片上传者都从 session 取登录名，不接受请求体传入的归属。
-6. `GET /api/cards` 由展示层统一组装 `my_wechat_contact`、`wechat_mark_summary`、`can_delete`、`is_duplicate` 与 `duplicate_of`，前端不重复实现权限与汇总逻辑。
-7. 删除整卡与删除图片都经过 `core.ownership` 判断；重复卡由 `core.duplicates` 实时计算 canonical，删除后自动重算。
+5. 微信标记、复核员与卡片上传者都从 session 取登录名，不接受请求体传入的归属。合作业务员由请求体指定目标账号，但服务端校验目标是否存在、是否启用，以及调用者是否有权改派。
+6. `GET /api/cards` 由展示层统一组装 `my_wechat_contact`、`wechat_mark_summary`、`cooperator_label`、`can_delete`、`is_duplicate` 与 `duplicate_of`，前端不重复实现权限与汇总逻辑。
+7. 删除整卡与删除图片都经过 `core.ownership` 判断，合作业务员与上传者同权；重复卡由 `core.duplicates` 实时计算 canonical，删除后自动重算。
 8. 修改密码、重置密码、停用与软删除会删除该用户的全部 session，实现立即下线。
 9. 首次登录且 `must_change_password` 为真时，中间件只放行当前用户、改密与退出接口。
 
 ## 设计取舍
 
-- **微信标记按用户、性质按卡片**：同一张名片由多名销售跟进时，各自的微信进度不同；客户性质是公司层面的判断，保持单值。
+- **微信标记按用户、性质与合作业务员按卡片**：同一张名片由多名销售跟进时，各自的微信进度不同；客户性质是公司层面的判断，保持单值。合作业务员表示客户最终归属并授予删除权限，只有上传者或管理员可以改派；`created_by` 继续保留上传者，两者不互相覆盖。
 - **重复关系实时计算**：canonical 不落盘，删除或新增卡片后自动重算，避免维护悬空引用与迁移。
 - **认证用 SQLite、卡片用 JSON**：认证需要唯一约束与会话表，卡片继续用 `meta.json` 便于备份、导出与手工修复。
-- **登录名作为存储键**：登录名不可修改，账号只软删除，保证 `wechat_marks`、`created_by` 与 `reviewer` 不会指向复用后的新用户。
+- **登录名作为存储键**：登录名不可修改，账号只软删除，保证 `wechat_marks`、`created_by`、`cooperator` 与 `reviewer` 不会指向复用后的新用户。
 - **单进程运行**：任务表、批量占用、登录限流与 Provider 健康缓存都在内存里，多 worker 会分叉状态。
 
 ## 关键约束

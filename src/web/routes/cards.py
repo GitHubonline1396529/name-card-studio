@@ -9,7 +9,7 @@ from fastapi import APIRouter, File, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 
 from ... import config, messages
-from ...auth import AuthForbidden, User
+from ...auth import AuthForbidden, AuthNotFound, User
 from ...core import duplicates, ownership
 from ...core.errors import CardError, CardNotFound, TooManyImages
 from ...core.ids import SHA_RE
@@ -56,14 +56,30 @@ def _provider_from_body(body: dict) -> tuple[str | None, bool]:
     return selected, True
 
 
+def _user_labels(ctx: AppContext) -> dict[str, str]:
+    """Return login-name to display-name mappings for card payload labels."""
+    return {user.username: user.label for user in ctx.auth.list_users()}
+
+
+def _with_cooperator_label(payload: dict, labels: dict[str, str]) -> dict:
+    """Attach the display label of the card's cooperating salesperson."""
+    username = str(payload.get("cooperator") or "")
+    payload["cooperator_label"] = (
+        labels.get(username, username) if username else ""
+    )
+    return payload
+
+
 def _card_payload(
     ctx: AppContext, card_id: str, actor: User, detail: bool = False
 ) -> dict:
-    """Build a card payload with duplicate state and `can_delete`."""
+    """Build a card payload with duplicate state, labels and `can_delete`."""
     payload = card_detail(ctx, card_id, detail=detail, viewer=actor.username)
     meta = ctx.store.get(card_id)
     index = duplicates.duplicate_index(ctx.store.iter_cards())
-    return attach_access(meta, payload, actor, index)
+    return _with_cooperator_label(
+        attach_access(meta, payload, actor, index), _user_labels(ctx)
+    )
 
 
 def _ensure_can_delete(ctx: AppContext, meta: dict, actor: User) -> None:
@@ -89,12 +105,16 @@ def build_router(ctx: AppContext) -> APIRouter:
         actor = current_user(request)
         metas = ctx.store.iter_cards()
         index = duplicates.duplicate_index(metas)
+        labels = _user_labels(ctx)
         cards = [
-            attach_access(
-                meta,
-                ctx.store.public(meta, viewer=actor.username),
-                actor,
-                index,
+            _with_cooperator_label(
+                attach_access(
+                    meta,
+                    ctx.store.public(meta, viewer=actor.username),
+                    actor,
+                    index,
+                ),
+                labels,
             )
             for meta in ctx.store.list_cards(q, status, metas=metas)
         ]
@@ -153,6 +173,37 @@ def build_router(ctx: AppContext) -> APIRouter:
         actor = current_user(request)
         body = await _json_object(request, messages.RELATIONSHIP_BODY_INVALID)
         ctx.store.set_nature(card_id, body.get("nature"))
+        return {"card": _card_payload(ctx, card_id, actor, detail=True)}
+
+    @router.patch("/api/cards/{card_id}/cooperator")
+    async def update_cooperator(card_id: str, request: Request):
+        actor = current_user(request)
+        body = await _json_object(request, messages.COOPERATOR_BODY_INVALID)
+        raw = body.get("username")
+        if "username" not in body or not isinstance(raw, str):
+            raise CardError(messages.COOPERATOR_BODY_INVALID)
+        target = raw.strip()
+        with ctx.store.lock(card_id):
+            meta = ctx.store.get(card_id)
+            if not ownership.can_assign_cooperator(
+                meta, actor.username, actor.role
+            ):
+                raise AuthForbidden(messages.COOPERATOR_FORBIDDEN)
+            current = str(meta.get(config.COOPERATOR_FIELD) or "")
+            if target != current and target:
+                try:
+                    target_user = ctx.auth.get_user_by_username(target)
+                except AuthNotFound as exc:
+                    raise CardError(
+                        messages.COOPERATOR_NOT_FOUND.format(username=target)
+                    ) from exc
+                if not target_user.is_active:
+                    raise CardError(
+                        messages.COOPERATOR_INACTIVE.format(username=target)
+                    )
+                target = target_user.username
+            if target != current:
+                ctx.store.set_cooperator(card_id, target)
         return {"card": _card_payload(ctx, card_id, actor, detail=True)}
 
     @router.patch("/api/cards/{card_id}/relationship")
@@ -218,10 +269,10 @@ def build_router(ctx: AppContext) -> APIRouter:
         meta, created = ctx.store.create_card(
             uploads, created_by=actor.username
         )
-        return {
-            "card": ctx.store.public(meta, viewer=actor.username),
-            "created": created,
-        }
+        card = _with_cooperator_label(
+            ctx.store.public(meta, viewer=actor.username), _user_labels(ctx)
+        )
+        return {"card": card, "created": created}
 
     @router.post("/api/cards/{card_id}/images")
     def add_images(
@@ -252,7 +303,10 @@ def build_router(ctx: AppContext) -> APIRouter:
 
         for data, name, info in inspected:
             meta = ctx.store.add_upload(card_id, data, name, info=info)
-        return {"card": ctx.store.public(meta, viewer=actor.username)}
+        card = _with_cooperator_label(
+            ctx.store.public(meta, viewer=actor.username), _user_labels(ctx)
+        )
+        return {"card": card}
 
     @router.delete("/api/cards/{card_id}/images/{sha}")
     def remove_image(card_id: str, sha: str, request: Request):

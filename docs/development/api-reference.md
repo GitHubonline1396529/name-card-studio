@@ -27,6 +27,7 @@
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
 | `GET` | `/api/users` | admin、su | 账号列表，含角色、启用状态与最近登录时间 |
+| `GET` | `/api/users/assignable?card_id={card_id}` | 登录用户 | 该卡的可指派用户；上传者、admin、su 返回所有启用用户，非上传者的普通用户返回 403；不传 `card_id` 时普通用户只返回自己 |
 | `POST` | `/api/users` | admin、su | 创建账号并返回一次性密码；只有 su 能指定 `role=admin` |
 | `PATCH` | `/api/users/{id}` | admin、su | 修改 `display_name` 或 `is_active`，管理员只能操作普通用户 |
 | `DELETE` | `/api/users/{id}` | admin、su | 软删除，效果是停用且登录名不能复用 |
@@ -44,6 +45,7 @@
 | `GET` | `/api/cards/{card_id}` | 卡片详情，含每图 OCR 原文与二维码 |
 | `PATCH` | `/api/cards/{card_id}/wechat-mark` | 设置当前用户的微信联系状态 |
 | `PATCH` | `/api/cards/{card_id}/nature` | 更新卡片级性质 |
+| `PATCH` | `/api/cards/{card_id}/cooperator` | 指派或清除合作业务员 |
 | `PATCH` | `/api/cards/{card_id}/relationship` | 兼容旧客户端，微信状态写入当前用户，性质写卡片 |
 | `PATCH` | `/api/cards/{card_id}/fields` | 保存卡片的「已知字段」 |
 | `PATCH` | `/api/cards/{card_id}/review` | 切换已复核 / 未复核，并记录复核员 |
@@ -56,11 +58,13 @@
 | `GET` | `/api/cards/{card_id}/thumb/{sha}` | 缩略图，JPEG 且可缓存 |
 | `GET` | `/api/cards/{card_id}/image/{sha}` | 原图 |
 
-`GET /api/cards` 的轻量 `entries` 为数据视图准备，包含 `entry_index`、`name`、`company`、`main_business`、`mobile`、`wechat` 与 `has_qr`；卡片顶层同时返回 `created_by`、`my_wechat_contact`、`wechat_mark_summary`、`nature`、`reviewer`、`is_duplicate`、`duplicate_of` 与 `can_delete`。为了兼容旧前端，`wechat_contact` 仍存在，但它的值等于当前用户自己的标记。完整字段仍由 `GET /api/cards/{card_id}` 返回。
+`GET /api/cards` 的轻量 `entries` 为数据视图准备，包含 `entry_index`、`name`、`company`、`main_business`、`mobile`、`wechat` 与 `has_qr`；卡片顶层同时返回 `created_by`、`my_wechat_contact`、`wechat_mark_summary`、`nature`、`cooperator`、`cooperator_label`、`reviewer`、`is_duplicate`、`duplicate_of` 与 `can_delete`。为了兼容旧前端，`wechat_contact` 仍存在，但它的值等于当前用户自己的标记。完整字段仍由 `GET /api/cards/{card_id}` 返回。
 
 `PATCH /api/cards/{card_id}/wechat-mark` 接受 `{"status": "已加"}`，合法取值为 `已加`、`待通过`、`已拒绝`、`未加` 与 `未标记`。标记按登录名写在 `meta.json` 的 `wechat_marks` 中；选择 `未标记` 会删除该用户的记录。`PATCH /api/cards/{card_id}/nature` 接受 `{"nature": "潜在客户"}`，性质仍是卡片级单值。`PATCH /api/cards/{card_id}/relationship` 保留为兼容入口，把 `wechat_contact` 映射到当前用户的标记。`GET /api/stats` 额外返回 `wechat_mark_options`、`nature_options` 与旧的 `relationship_options`。
 
-`can_delete` 由服务端按卡主、`admin`、`su` 与非 canonical 重复卡计算。重复卡由 `src.core.duplicates` 实时计算，不写入 `meta.json`；`duplicate_of` 指向该组最早创建的卡片。删除整卡与删除图片使用同一套判断，失败返回 403。
+`PATCH /api/cards/{card_id}/cooperator` 接受 `{"username": "alice"}` 或 `{"username": ""}`。空字符串表示清除指派；非空值必须是启用中的账号，服务端会保存该账号的规范登录名。只有上传者或 `admin`/`su` 可以修改：普通用户只能改自己上传的卡片，可指派任意启用用户（包括自己）或清除；`admin` 与 `su` 可以修改任意卡片。写入在卡片锁内完成，避免并发覆盖。列表中额外返回 `cooperator_label`，用于在没有用户管理权限时也能显示合作业务员的显示名。
+
+`can_delete` 由服务端按上传者、合作业务员、`admin`、`su` 与非 canonical 重复卡计算。重复卡由 `src.core.duplicates` 实时计算，不写入 `meta.json`；`duplicate_of` 指向该组最早创建的卡片。删除整卡与删除图片使用同一套判断，失败返回 403。
 
 `PATCH /api/cards/{card_id}/fields` 接受 `{"entries": [{"name": "张三", "company": "..."}]}`。每项只需带要修改的字段，数组长度必须与现有 `entries` 一致，只接受 `config.FIELDS` 中的字段。内部键 `entry_index`、`confidence` 与复核元数据会保留。已复核卡返回 400，更新成功后返回完整详情。
 
@@ -265,9 +269,11 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ::: src.core.duplicates.duplicate_index
 
-### 删除归属
+### 归属与删除
 
-`src.core.ownership` 统一判断整卡与图片的删除权限，管理端与展示层不得各写一套。
+`src.core.ownership` 统一判断合作业务员的指派权限，以及整卡与图片的删除权限，管理端与展示层不得各写一套。
+
+::: src.core.ownership.can_assign_cooperator
 
 ::: src.core.ownership.can_delete
 

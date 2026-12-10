@@ -432,6 +432,11 @@ RELATIONSHIP_HEADERS: dict[str, str] = {
     "nature": "性质",
 }
 
+# 合作业务员是卡片级单值，保存登录名；空字符串表示未指派
+COOPERATOR_FIELD = "cooperator"
+COOPERATOR_HEADER = "合作业务员"
+COOPERATOR_DEFAULT = ""
+
 # 微信联系状态按用户独立记录；「未标记」表示该用户没有记录，不落盘
 WECHAT_MARK_OPTIONS: tuple[str, ...] = ("已加", "待通过", "已拒绝", "未加")
 WECHAT_MARK_UNSET = "未标记"
@@ -495,7 +500,7 @@ WECHAT_MARK_HEADERS: dict[str, str] = {
 EXPORT_HEADERS: list[str] = (
     [ID_HEADER]
     + [FIELD_HEADERS[f] for f in FIELDS]
-    + [RELATIONSHIP_HEADERS["nature"]]
+    + [RELATIONSHIP_HEADERS["nature"], COOPERATOR_HEADER]
     + [WECHAT_MARK_HEADERS[status] for status in WECHAT_MARK_OPTIONS]
     + EXPORT_TAIL_HEADERS
 )

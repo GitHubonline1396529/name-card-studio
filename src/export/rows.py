@@ -64,6 +64,7 @@ def write_data_row(
         for name in config.FIELDS
     ]
     values.append(config.relationship_value(meta, "nature"))
+    values.append(meta.get(config.COOPERATOR_FIELD, ""))
     values += [
         "、".join(summary[status]) for status in config.WECHAT_MARK_OPTIONS
     ]

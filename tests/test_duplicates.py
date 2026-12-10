@@ -96,12 +96,29 @@ def test_name_and_company_build_one_key() -> None:
 
 
 def test_can_delete_matrix() -> None:
-    """Owners, admins and duplicate cards pass; other users do not."""
+    """Owners, cooperators, admins and duplicate cards pass."""
     meta = {"id": "a", "created_by": "alice"}
+    assigned = {**meta, "cooperator": "bob"}
 
     assert ownership.can_delete(meta, "alice", "user")
+    assert ownership.can_delete(assigned, "bob", "user")
     assert ownership.can_delete(meta, "bob", "admin")
     assert ownership.can_delete(meta, "su", "su")
     assert ownership.can_delete(meta, "bob", "user", is_duplicate=True)
     assert not ownership.can_delete(meta, "bob", "user")
+    assert not ownership.can_delete(assigned, "carol", "user")
     assert not ownership.can_delete({"id": "a"}, "", "user")
+
+
+def test_can_assign_cooperator_matrix() -> None:
+    """Uploaders and managers may change assignments; others may not."""
+    owned = {"id": "a", "created_by": "alice"}
+    foreign = {"id": "a", "created_by": "bob"}
+
+    assert ownership.can_assign_cooperator(owned, "alice", "user")
+    assert ownership.can_assign_cooperator(owned, "alice", "admin")
+    assert ownership.can_assign_cooperator(foreign, "alice", "admin")
+    assert ownership.can_assign_cooperator(foreign, "su", "su")
+    assert not ownership.can_assign_cooperator(foreign, "alice", "user")
+    assert not ownership.can_assign_cooperator(owned, "bob", "user")
+    assert not ownership.can_assign_cooperator({"id": "a"}, "alice", "user")

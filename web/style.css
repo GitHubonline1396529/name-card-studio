@@ -950,21 +950,58 @@ a {
   gap: 6px;
 }
 .filter-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 2px 2px 2px 10px;
   border: 1px solid var(--line);
+  border-radius: 999px;
   background: var(--panel);
   color: var(--muted);
-  border-radius: 999px;
-  padding: 4px 10px;
   font-size: 12px;
+}
+.filter-option.include {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+.filter-option.exclude {
+  border-color: var(--err-line);
+  background: var(--err-soft);
+  color: var(--err-text);
+}
+.filter-option-label {
+  padding-right: 2px;
+}
+.filter-option-actions {
+  display: inline-flex;
+  gap: 2px;
+}
+.filter-sign {
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--neutral-soft);
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
   cursor: pointer;
 }
-.filter-option:hover {
+.filter-sign:hover {
+  background: var(--hover);
   color: var(--text);
 }
-.filter-option.active {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--accent-dark);
+.filter-sign.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.filter-sign-exclude.active {
+  background: var(--err);
+  color: var(--on-accent);
 }
 .filter-actions {
   display: flex;

@@ -2,9 +2,14 @@
 
 import { $, api, esc, onMediaChange, toast } from "./shared.js";
 import {
+  DATA_STATUS_FILTERS,
   cooperatorAction,
   cooperatorLabel,
+  countFilterValues,
+  createEmptyFilters,
   filterCooperatorOptions,
+  matchesDataFilters,
+  toggleFilterValue,
 } from "./data-view-model.js";
 import { watchJob } from "./jobs.js";
 
@@ -44,17 +49,6 @@ const WECHAT_CONTACT_TAGS = {
   未加: { className: "not-added", label: "未加微信" },
 };
 
-const STATUS_FILTERS = [
-  {
-    id: "unrecognized",
-    label: "未识别",
-    statuses: ["collecting", "ocr_pending", "ocr_done", "stale"],
-  },
-  { id: "running", label: "识别中", statuses: ["ocr_running", "processing"] },
-  { id: "done", label: "已完成", statuses: ["done"] },
-  { id: "failed", label: "失败", statuses: ["failed", "ocr_failed"] },
-];
-
 const FILTER_GROUPS = [
   { key: "nature", label: "性质" },
   { key: "wechat_contact", label: "微信联系" },
@@ -77,7 +71,7 @@ const FILTER_GROUPS = [
   {
     key: "status",
     label: "卡片状态",
-    options: STATUS_FILTERS.map((item) => ({
+    options: DATA_STATUS_FILTERS.map((item) => ({
       value: item.id,
       label: item.label,
     })),
@@ -104,13 +98,7 @@ const state = {
     wechat_contact: [...RELATIONSHIP_FALLBACK.wechat_contact],
     nature: [...RELATIONSHIP_FALLBACK.nature],
   },
-  filters: {
-    nature: new Set(),
-    wechat_contact: new Set(),
-    has_qr: new Set(),
-    needs_review: new Set(),
-    status: new Set(),
-  },
+  filters: createEmptyFilters(FILTER_GROUPS.map((group) => group.key)),
 };
 
 function isMobileData() {
@@ -242,15 +230,19 @@ export function initDataView(options = {}) {
     const scope = event.target.closest("[data-mark-scope]");
     if (scope) {
       state.scope = scope.dataset.markScope === "team" ? "team" : "my";
-      renderFilterPanel();
+      renderFilterPanel({ focus: { scope: state.scope } });
       applyFilters();
       return;
     }
     const option = event.target.closest(
-      "[data-filter-group][data-filter-value]"
+      "[data-filter-group][data-filter-value][data-filter-mode]"
     );
     if (option) {
-      toggleFilter(option.dataset.filterGroup, option.dataset.filterValue);
+      toggleFilter(
+        option.dataset.filterGroup,
+        option.dataset.filterValue,
+        option.dataset.filterMode
+      );
       return;
     }
     if (event.target.closest("[data-filter-clear]")) {
@@ -384,7 +376,7 @@ function applyFilters() {
 function filteredCards() {
   const q = state.query.trim().toLowerCase();
   return state.cards.filter((card) => {
-    if (!matchesFilters(card)) {
+    if (!matchesDataFilters(card, state.filters, { scope: state.scope })) {
       return false;
     }
     if (!q) {
@@ -414,67 +406,8 @@ function filteredCards() {
   });
 }
 
-/**
- * Check whether a card matches a WeChat status in the selected scope.
- *
- * @param {object} card - Card payload from the API.
- * @param {string} status - WeChat status label.
- * @param {string} scope - `mine` or `team`.
- * @returns {boolean} `true` when the card belongs to the status group.
- */
-export function markMatchesScope(card, status, scope) {
-  if (scope === "team") {
-    const summary = card.wechat_mark_summary || {};
-    if (status === "未标记") {
-      return !Object.values(summary).some((users) => users?.length);
-    }
-    return Boolean(summary[status]?.length);
-  }
-  return (card.my_wechat_contact || "未标记") === status;
-}
-
-function wechatStatusForKey(card, status) {
-  return markMatchesScope(card, status, state.scope);
-}
-
-function matchesFilters(card) {
-  const filters = state.filters;
-  if (filters.nature.size && !filters.nature.has(card.nature || "未标记")) {
-    return false;
-  }
-  if (
-    filters.wechat_contact.size &&
-    ![...filters.wechat_contact].some((status) =>
-      wechatStatusForKey(card, status)
-    )
-  ) {
-    return false;
-  }
-  if (filters.has_qr.size) {
-    const hasQr = (card.entries || []).some((entry) => entry.has_qr);
-    if (!filters.has_qr.has(hasQr ? "yes" : "no")) {
-      return false;
-    }
-  }
-  if (filters.needs_review.size) {
-    const key = card.needs_review ? "yes" : "no";
-    if (!filters.needs_review.has(key)) {
-      return false;
-    }
-  }
-  if (filters.status.size && !filters.status.has(statusGroup(card.status))) {
-    return false;
-  }
-  return true;
-}
-
-function statusGroup(status) {
-  const group = STATUS_FILTERS.find((item) => item.statuses.includes(status));
-  return group ? group.id : "other";
-}
-
 function hasActiveFilters() {
-  return Object.values(state.filters).some((selected) => selected.size > 0);
+  return countFilterValues(state.filters) > 0;
 }
 
 async function ensureSelection({ refreshDetail = false } = {}) {
@@ -1074,7 +1007,7 @@ async function saveCooperator() {
   }
 }
 
-function renderFilterPanel() {
+function renderFilterPanel({ focus = null } = {}) {
   const panel = $("#data-filter-panel");
   const scrollTop = panel.scrollTop;
   panel.innerHTML =
@@ -1086,7 +1019,7 @@ function renderFilterPanel() {
       </div>
     ` +
     FILTER_GROUPS.map((group) => {
-      const selected = state.filters[group.key];
+      const selection = state.filters[group.key];
       const options = normalizeOptions(groupOptions(group));
       return `
         <div class="filter-group">
@@ -1094,14 +1027,7 @@ function renderFilterPanel() {
           ${group.key === "wechat_contact" ? scopeSwitchHtml() : ""}
           <div class="filter-options">
             ${options
-              .map(
-                (option) => `
-                  <button class="filter-option ${selected.has(option.value) ? "active" : ""}"
-                    type="button" data-filter-group="${group.key}"
-                    data-filter-value="${esc(option.value)}"
-                    aria-pressed="${selected.has(option.value)}">${esc(option.label)}</button>
-                `
-              )
+              .map((option) => filterOptionHtml(group.key, option, selection))
               .join("")}
           </div>
         </div>
@@ -1114,6 +1040,51 @@ function renderFilterPanel() {
     `;
   panel.scrollTop = scrollTop;
   updateFilterBadge();
+  if (focus) {
+    focusFilterControl(panel, focus);
+  }
+}
+
+function filterOptionHtml(group, option, selection) {
+  const included = selection.include.has(option.value);
+  const excluded = selection.exclude.has(option.value);
+  const stateClass = included ? "include" : excluded ? "exclude" : "";
+  return `
+    <span class="filter-option ${stateClass}">
+      <span class="filter-option-label">${esc(option.label)}</span>
+      <span class="filter-option-actions">
+        <button class="filter-sign ${included ? "active" : ""}" type="button"
+          data-filter-group="${group}" data-filter-value="${esc(option.value)}"
+          data-filter-mode="include" aria-pressed="${included}"
+          aria-label="包含 ${esc(option.label)}" title="包含">+</button>
+        <button class="filter-sign filter-sign-exclude ${excluded ? "active" : ""}" type="button"
+          data-filter-group="${group}" data-filter-value="${esc(option.value)}"
+          data-filter-mode="exclude" aria-pressed="${excluded}"
+          aria-label="排除 ${esc(option.label)}" title="排除">−</button>
+      </span>
+    </span>
+  `;
+}
+
+function focusFilterControl(panel, target) {
+  if (target.clear) {
+    panel.querySelector("[data-filter-clear]")?.focus({ preventScroll: true });
+    return;
+  }
+  if (target.scope) {
+    panel
+      .querySelector(`[data-mark-scope="${target.scope}"]`)
+      ?.focus({ preventScroll: true });
+    return;
+  }
+  const selector = "[data-filter-group][data-filter-value][data-filter-mode]";
+  const button = [...panel.querySelectorAll(selector)].find(
+    (item) =>
+      item.dataset.filterGroup === target.group &&
+      item.dataset.filterValue === target.value &&
+      item.dataset.filterMode === target.mode
+  );
+  button?.focus({ preventScroll: true });
 }
 
 function groupOptions(group) {
@@ -1146,31 +1117,23 @@ function normalizeOptions(options) {
   );
 }
 
-function toggleFilter(group, value) {
-  const selected = state.filters[group];
-  if (!selected) {
-    return;
-  }
-  if (selected.has(value)) {
-    selected.delete(value);
-  } else {
-    selected.add(value);
-  }
-  renderFilterPanel();
+function toggleFilter(group, value, mode) {
+  toggleFilterValue(state.filters, group, value, mode);
+  renderFilterPanel({ focus: { group, value, mode } });
   applyFilters();
 }
 
 function clearFilters() {
-  Object.values(state.filters).forEach((selected) => selected.clear());
-  renderFilterPanel();
+  Object.values(state.filters).forEach((selection) => {
+    selection.include.clear();
+    selection.exclude.clear();
+  });
+  renderFilterPanel({ focus: { clear: true } });
   applyFilters();
 }
 
 function updateFilterBadge() {
-  const total = Object.values(state.filters).reduce(
-    (sum, selected) => sum + selected.size,
-    0
-  );
+  const total = countFilterValues(state.filters);
   const button = $("#data-filter-toggle");
   const badge = $("#data-filter-count");
   button.classList.toggle("active", total > 0);

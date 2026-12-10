@@ -73,6 +73,22 @@ def hash_password(password: str) -> str:
     )
 
 
+def burn_password_check(password: str) -> None:
+    """Spend the same scrypt cost as a real check without a stored hash.
+
+    Used when a login name does not exist so the response time does not
+    reveal which accounts are real.
+
+    Args:
+        password: Plain-text password supplied by the user.
+    """
+    salt = bytes(SALT_BYTES)
+    try:
+        _derive(password, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P, KEY_BYTES)
+    except (ValueError, MemoryError):
+        return
+
+
 def verify_password(password: str, encoded: str) -> bool:
     """Check a plain-text password against a stored hash.
 

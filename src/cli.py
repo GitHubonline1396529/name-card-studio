@@ -9,9 +9,13 @@ import sys
 import threading
 import webbrowser
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import config, messages
-from .auth.errors import AuthError
+from .auth.errors import AuthError, AuthNotFound
+
+if TYPE_CHECKING:
+    from .auth.store import AuthStore
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,6 +38,7 @@ def build_parser() -> argparse.ArgumentParser:
             "  python main.py user init-su       初始化管理员 su 的密码\n"
             "  python main.py user create alice  创建普通用户\n"
             "  python main.py user list          查看所有用户\n"
+            "  python main.py user unlock alice  解除登录锁定\n"
         ),
     )
     sub = parser.add_subparsers(dest="command")
@@ -121,6 +126,14 @@ def build_parser() -> argparse.ArgumentParser:
     user_sub.add_parser("list", help="列出所有用户")
     reset = user_sub.add_parser("reset-password", help="重置某个用户的密码")
     reset.add_argument("username", help="登录名")
+    unlock = user_sub.add_parser("unlock", help="解除登录锁定")
+    unlock.add_argument(
+        "username", nargs="?", help="登录名；解除该账号的登录锁定"
+    )
+    unlock.add_argument(
+        "--ip", dest="client", default=None, help="来源地址；解除该来源的锁定"
+    )
+    unlock.add_argument("--all", action="store_true", help="清空全部登录锁定")
 
     return parser
 
@@ -176,6 +189,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
         else config.WEB_MODE_LABELS.get(mode, mode)
     )
     print(f"运行模式：{label}（监听 {host}:{args.port}）")
+    proxies = config.APP_CONFIG.web.trusted_proxies
+    if "*" in {item.strip() for item in proxies.split(",")} and not loopback:
+        print(
+            "警告：web.trusted_proxies 包含 *，客户端可以伪造来源地址；"
+            "请只在端口仅由受信代理访问时使用。"
+        )
     if wildcard:
         print(
             "局域网广播已关闭（默认拒绝非本机请求）。请在本机以 su 登录，"
@@ -203,7 +222,14 @@ def cmd_serve(args: argparse.Namespace) -> int:
     print("按 Ctrl+C 停止。")
     if config.WEB_AUTO_OPEN and not args.no_open:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
-    uvicorn.run(create_app(), host=host, port=args.port, log_level="info")
+    uvicorn.run(
+        create_app(),
+        host=host,
+        port=args.port,
+        log_level="info",
+        proxy_headers=True,
+        forwarded_allow_ips=config.APP_CONFIG.web.trusted_proxies,
+    )
     return 0
 
 
@@ -333,7 +359,10 @@ def cmd_user(args: argparse.Namespace) -> int:
 
     action = args.user_command
     if not action:
-        print("用法：python main.py user {init-su|create|list|reset-password}")
+        print(
+            "用法：python main.py user "
+            "{init-su|create|list|reset-password|unlock}"
+        )
         return 2
     store = AuthStore()
 
@@ -382,7 +411,60 @@ def cmd_user(args: argparse.Namespace) -> int:
         print(messages.AUTH_PASSWORD_RESET.format(username=user.username))
         return 0
 
+    if action == "unlock":
+        return _unlock(store, args)
+
     return 2
+
+
+def _unlock(store: AuthStore, args: argparse.Namespace) -> int:
+    """Clear persisted login throttles from the command line.
+
+    Args:
+        store: Account store that owns the shared database.
+        args: Parsed `user unlock` arguments.
+
+    Returns:
+        Process exit code.
+    """
+    modes = sum((bool(args.username), bool(args.client), bool(args.all)))
+    if modes != 1:
+        print(messages.AUTH_UNLOCK_USAGE)
+        return 2
+    if args.all:
+        removed = store.delete_all_login_failures()
+        if removed:
+            print(messages.AUTH_UNLOCK_ALL.format(count=removed))
+        else:
+            print(messages.AUTH_UNLOCK_NONE)
+        return 0
+    if args.client:
+        client = args.client.strip()
+        removed = store.delete_login_failures_by_client(client)
+        if removed:
+            print(messages.AUTH_UNLOCK_IP.format(client=client, count=removed))
+        else:
+            print(messages.AUTH_UNLOCK_NONE)
+        return 0
+    try:
+        user = store.get_user_by_username(args.username)
+    except AuthNotFound:
+        print(
+            messages.AUTH_UNLOCK_NOT_FOUND.format(
+                username=(args.username or "").strip()
+            )
+        )
+        return 1
+    removed = store.delete_login_failures_by_username(user.username)
+    if removed:
+        print(
+            messages.AUTH_UNLOCK_USER.format(
+                username=user.username, count=removed
+            )
+        )
+    else:
+        print(messages.AUTH_UNLOCK_NONE)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

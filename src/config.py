@@ -92,12 +92,15 @@ class WebConfig:
         port: Port the server listens on.
         auto_open: Whether to open a browser when the server starts.
         theme: Default WebUI theme: `light`, `dark` or `auto`.
+        trusted_proxies: Comma-separated IPs, CIDRs or `*` whose forwarded
+            headers uvicorn may trust. Defaults to the loopback proxy.
     """
 
     mode: str = "local"
     port: int = 8765
     auto_open: bool = True
     theme: str = "auto"
+    trusted_proxies: str = "127.0.0.1"
 
     @property
     def bind_host(self) -> str:
@@ -154,10 +157,28 @@ class AuthConfig:
     Attributes:
         session_ttl_hours: Lifetime of a server-side session in hours.
         cookie_name: Name of the session cookie set by the WebUI.
+        login_pair_limit: Failures allowed per address and login name.
+        login_pair_window_seconds: Counting window for the address pair.
+        login_pair_lock_seconds: Lockout after the address pair limit.
+        login_account_limit: Failures allowed per login name.
+        login_account_window_seconds: Counting window for the account.
+        login_account_lock_seconds: Lockout after the account limit.
+        login_ip_limit: Failures allowed per source address.
+        login_ip_window_seconds: Counting window for the source address.
+        login_ip_lock_seconds: Lockout after the source address limit.
     """
 
     session_ttl_hours: int = 12
     cookie_name: str = "ncs_session"
+    login_pair_limit: int = 5
+    login_pair_window_seconds: int = 300
+    login_pair_lock_seconds: int = 300
+    login_account_limit: int = 20
+    login_account_window_seconds: int = 1800
+    login_account_lock_seconds: int = 900
+    login_ip_limit: int = 100
+    login_ip_window_seconds: int = 600
+    login_ip_lock_seconds: int = 600
 
 
 @dataclass(frozen=True)
@@ -240,6 +261,27 @@ def _quality(value, default: float) -> float:
     return round(min(max(number, 0.4), 1.0), 2)
 
 
+def _bounded_int(value, default: int, low: int, high: int) -> int:
+    """Return an integer clamped to `[low, high]`, or `default` when invalid.
+
+    Args:
+        value: Raw YAML value.
+        default: Fallback used for missing, malformed or boolean values.
+        low: Smallest accepted value.
+        high: Largest accepted value.
+
+    Returns:
+        The parsed integer, clamped to the accepted range.
+    """
+    if isinstance(value, bool):
+        return default
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return default
+    return min(max(number, low), high)
+
+
 def load_app_config(path: Path | None = None) -> AppConfig:
     """Load `config/app.yaml`, falling back to the tracked default.
 
@@ -296,6 +338,10 @@ def load_app_config(path: Path | None = None) -> AppConfig:
             session_ttl = 12
         session_ttl = min(max(session_ttl, 1), 720)
         cookie_name = str(auth.get("cookie_name") or "ncs_session").strip()
+        trusted_proxies = (
+            str(web.get("trusted_proxies") or "127.0.0.1").strip()
+            or "127.0.0.1"
+        )
         try:
             max_side = int(upload.get("max_side", 2400))
         except (TypeError, ValueError):
@@ -308,6 +354,7 @@ def load_app_config(path: Path | None = None) -> AppConfig:
                 port=max(1, port),
                 auto_open=auto_open,
                 theme=theme,
+                trusted_proxies=trusted_proxies,
             ),
             prompts=PromptConfig(
                 language=(
@@ -324,6 +371,36 @@ def load_app_config(path: Path | None = None) -> AppConfig:
             auth=AuthConfig(
                 session_ttl_hours=session_ttl,
                 cookie_name=cookie_name or "ncs_session",
+                login_pair_limit=_bounded_int(
+                    auth.get("login_pair_limit"), 5, 1, 1000
+                ),
+                login_pair_window_seconds=_bounded_int(
+                    auth.get("login_pair_window_seconds"), 300, 10, 604800
+                ),
+                login_pair_lock_seconds=_bounded_int(
+                    auth.get("login_pair_lock_seconds"), 300, 10, 604800
+                ),
+                login_account_limit=_bounded_int(
+                    auth.get("login_account_limit"), 20, 1, 1000
+                ),
+                login_account_window_seconds=_bounded_int(
+                    auth.get("login_account_window_seconds"),
+                    1800,
+                    10,
+                    604800,
+                ),
+                login_account_lock_seconds=_bounded_int(
+                    auth.get("login_account_lock_seconds"), 900, 10, 604800
+                ),
+                login_ip_limit=_bounded_int(
+                    auth.get("login_ip_limit"), 100, 1, 10000
+                ),
+                login_ip_window_seconds=_bounded_int(
+                    auth.get("login_ip_window_seconds"), 600, 10, 604800
+                ),
+                login_ip_lock_seconds=_bounded_int(
+                    auth.get("login_ip_lock_seconds"), 600, 10, 604800
+                ),
             ),
             upload=UploadConfig(
                 max_side=max_side,

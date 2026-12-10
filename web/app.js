@@ -18,9 +18,15 @@ import {
   mergeCardList,
   selectVisibleCards,
 } from "./archive-model.js";
+import {
+  CAPTURE_PRESETS,
+  CAPTURE_QUALITY_KEY,
+  CAPTURE_QUALITY_ORDER,
+  normalizeCaptureQuality,
+} from "./capture-model.js";
+import { compressImage, initCapture } from "./capture.js";
 import { initDataView, refreshDataView, resetDataView } from "./data-view.js";
 import { isWatching, startJobPolling, watchJob } from "./jobs.js";
-import { initCapture } from "./capture.js";
 import { initTaskbar, refreshSummary } from "./taskbar.js";
 import {
   initModelsView,
@@ -40,6 +46,14 @@ const state = {
   detailId: null,
   uploadCardId: null,
 };
+
+function readCaptureQuality() {
+  try {
+    return normalizeCaptureQuality(localStorage.getItem(CAPTURE_QUALITY_KEY));
+  } catch (_) {
+    return "standard";
+  }
+}
 
 const VIEWS = ["archive", "data", "models"];
 const MANAGER_ROLES = new Set(["su", "admin"]);
@@ -505,6 +519,14 @@ function closeDetail() {
   $("#detail-actions").innerHTML = "";
 }
 
+function captureQualityOptions() {
+  const current = readCaptureQuality();
+  return CAPTURE_QUALITY_ORDER.map((id) => {
+    const selected = id === current ? " selected" : "";
+    return `<option value="${id}"${selected}>${CAPTURE_PRESETS[id].label}</option>`;
+  }).join("");
+}
+
 function renderDetail(card) {
   $("#detail-title").textContent = cardTitle(card) || "卡片详情";
   const idBtn = $("#detail-id");
@@ -547,7 +569,7 @@ function renderDetail(card) {
           return `${heading}<table class="table" data-entry-index="${idx}"><tbody>${rows}</tbody></table>`;
         })
         .join("")
-    : '<p class="muted">还没有识别字段。点下方「识别文字与字段」开始识别。</p>';
+    : '<p class="muted">还没有识别字段。点下方「识别」开始识别。</p>';
 
   const reasons =
     !reviewed && (card.review_reasons || []).length
@@ -556,7 +578,7 @@ function renderDetail(card) {
   const notices = [];
   if (card.status === "collecting") {
     notices.push(
-      `<div class="notice">还差一张图。补上第二张后再点「识别文字与字段」；单面卡可以直接识别。</div>`
+      `<div class="notice">还差一张图。补上第二张后再点「识别」；单面卡可以直接识别。</div>`
     );
   }
   if (card.status === "stale" && entries.length) {
@@ -622,15 +644,21 @@ function renderDetail(card) {
 
   const actions = [];
   if (images.length) {
-    const label = entries.length ? "重新识别" : "识别文字与字段";
+    const label = entries.length ? "重新识别" : "识别";
     actions.push(
       `<button type="button" class="btn primary" data-act="ocr"${reviewed ? " disabled" : ""}>${label}</button>`
     );
-    if (images.length < 2) {
-      actions.push(
-        `<button type="button" class="btn" data-act="add">补图</button>`
-      );
-    }
+    const full = images.length >= 2;
+    const fullTitle = "已拍满 2 张，先删掉一张再补";
+    actions.push(
+      `<label class="capture-quality" title="补拍相机压缩力度">相机压缩<select data-capture-quality aria-label="补拍相机压缩力度">${captureQualityOptions()}</select></label>`
+    );
+    actions.push(
+      `<button type="button" class="btn" data-act="retake"${full ? " disabled" : ""} title="${full ? fullTitle : "调用相机补拍"}" aria-label="${full ? fullTitle : "补拍"}">补拍</button>`
+    );
+    actions.push(
+      `<button type="button" class="btn" data-act="add"${full ? " disabled" : ""} title="${full ? fullTitle : "从相册或文件选择补图"}" aria-label="${full ? fullTitle : "补图"}">补图</button>`
+    );
   }
   if (card.can_delete) {
     actions.push(
@@ -651,7 +679,18 @@ function renderDetail(card) {
       if (act === "close") {
         return closeDetail();
       }
+      if (act === "retake") {
+        if (images.length >= 2) {
+          return;
+        }
+        state.uploadCardId = card.id;
+        $("#card-camera-input").click();
+        return;
+      }
       if (act === "add") {
+        if (images.length >= 2) {
+          return;
+        }
         state.uploadCardId = card.id;
         $("#card-file-input").click();
         return;
@@ -685,10 +724,7 @@ function renderDetail(card) {
           if (result?.ocr_saved === false) {
             toast("图片没有识别出文字，请换更清晰的照片", "err");
           } else if (result) {
-            toast(
-              entries.length ? "已重新识别文字与字段" : "已识别文字与字段",
-              "ok"
-            );
+            toast(entries.length ? "已重新识别" : "已识别", "ok");
           }
         } catch (err) {
           toast(`识别失败：${err.message}`, "err");
@@ -696,6 +732,22 @@ function renderDetail(card) {
       }
     });
   });
+
+  const qualitySelect = actionsEl.querySelector("[data-capture-quality]");
+  if (qualitySelect) {
+    qualitySelect.addEventListener("change", () => {
+      const quality = normalizeCaptureQuality(qualitySelect.value);
+      const dialogSelect = $("#capture-quality");
+      if (dialogSelect) {
+        dialogSelect.value = quality;
+      }
+      try {
+        localStorage.setItem(CAPTURE_QUALITY_KEY, quality);
+      } catch (_) {
+        /* ignore */
+      }
+    });
+  }
 
   const bodyEl = $("#detail-body");
   const saveBtn = bodyEl.querySelector("[data-act='save-fields']");
@@ -1017,6 +1069,42 @@ $("#card-file-input").addEventListener("change", async (event) => {
     return;
   }
   await uploadToCard(id, files);
+});
+
+$("#card-camera-input").addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  const id = state.uploadCardId;
+  state.uploadCardId = null;
+  if (!id || !file) {
+    return;
+  }
+  const card = state.cards.find((c) => c.id === id);
+  const room = Math.max(0, 2 - (card?.images?.length || 0));
+  if (room <= 0) {
+    toast("这张卡已经有 2 张图了，不能再加", "err");
+    return;
+  }
+  const select = $("#detail-actions [data-capture-quality]");
+  const quality = select?.value
+    ? normalizeCaptureQuality(select.value)
+    : readCaptureQuality();
+  const button = $("#detail-actions [data-act='retake']");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "上传中…";
+  }
+  try {
+    const image = await compressImage(file, quality);
+    await uploadToCard(id, [image]);
+  } catch (err) {
+    toast(`补拍失败：${err.message}`, "err");
+  } finally {
+    if (button?.isConnected) {
+      button.disabled = false;
+      button.textContent = "补拍";
+    }
+  }
 });
 
 function selectedProvider() {

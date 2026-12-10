@@ -41,7 +41,7 @@ python -m pip install -r requirements-dev.txt
 | `docs/development/markdown-style.md` | Markdown 段落、标题、链接与中文排版 |
 | `docs/development/repository-files.md` | 仓库配置文件清单、文件头、注释语言与 80 列规则 |
 | `docs/development/security.md` | 路径脱敏、XSS、CSRF、密钥与依赖 |
-| `docs/development/git-workflow.md` | Git 初始化、提交、版本与发布流程 |
+| `docs/development/git-workflow.md` | 提交、分支、版本、更新日志与发布流程 |
 | `docs/development/worktrees.md` | 可选的并行开发参考：槽位、依赖与集成分支验证 |
 | `docs/development/todo.md` | 未完成事项与维护约定 |
 | `docs/changelog.md` | 更新日志聚合页，正文来自根目录 `CHANGELOG.md` |

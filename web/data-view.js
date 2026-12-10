@@ -232,6 +232,13 @@ export function initDataView(options = {}) {
     toggleFilterPanel();
   });
   $("#data-filter-panel").addEventListener("click", (event) => {
+    // Re-rendering removes the clicked node, which makes the document-level
+    // outside-click check treat it as detached and close the panel.
+    event.stopPropagation();
+    if (event.target.closest("[data-filter-close]")) {
+      closeFilterPanel({ restoreFocus: true });
+      return;
+    }
     const scope = event.target.closest("[data-mark-scope]");
     if (scope) {
       state.scope = scope.dataset.markScope === "team" ? "team" : "my";
@@ -249,7 +256,6 @@ export function initDataView(options = {}) {
     if (event.target.closest("[data-filter-clear]")) {
       clearFilters();
     }
-    event.stopPropagation();
   });
   document.addEventListener("click", (event) => {
     if (
@@ -1070,7 +1076,15 @@ async function saveCooperator() {
 
 function renderFilterPanel() {
   const panel = $("#data-filter-panel");
+  const scrollTop = panel.scrollTop;
   panel.innerHTML =
+    `
+      <div class="filter-panel-head">
+        <span class="filter-panel-title">筛选条件</span>
+        <button class="filter-close" type="button" data-filter-close
+          aria-label="关闭筛选面板">×</button>
+      </div>
+    ` +
     FILTER_GROUPS.map((group) => {
       const selected = state.filters[group.key];
       const options = normalizeOptions(groupOptions(group));
@@ -1098,6 +1112,7 @@ function renderFilterPanel() {
         <button class="btn ghost filter-clear" type="button" data-filter-clear>清除筛选</button>
       </div>
     `;
+  panel.scrollTop = scrollTop;
   updateFilterBadge();
 }
 
@@ -1169,13 +1184,16 @@ function toggleFilterPanel() {
   $("#data-filter-toggle").setAttribute("aria-expanded", String(!hidden));
 }
 
-function closeFilterPanel() {
+function closeFilterPanel({ restoreFocus = false } = {}) {
   const panel = $("#data-filter-panel");
   if (!panel || panel.classList.contains("hidden")) {
     return;
   }
   panel.classList.add("hidden");
   $("#data-filter-toggle").setAttribute("aria-expanded", "false");
+  if (restoreFocus) {
+    $("#data-filter-toggle").focus({ preventScroll: true });
+  }
 }
 
 function entrySection(card, entry, entryIndex, total) {

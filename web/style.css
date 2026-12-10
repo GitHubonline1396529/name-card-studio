@@ -881,6 +881,35 @@ a {
 .filter-panel.hidden {
   display: none;
 }
+.filter-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.filter-panel-title {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.filter-close {
+  width: 32px;
+  height: 32px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.filter-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
 .filter-group + .filter-group {
   margin-top: 10px;
   padding-top: 10px;

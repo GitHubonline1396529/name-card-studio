@@ -494,6 +494,10 @@ a {
   opacity: 0.45;
   pointer-events: none;
 }
+.btn.icon-only {
+  width: 36px;
+  padding: 0;
+}
 .btn.danger {
   color: var(--err);
   border-color: var(--err-line);
@@ -3158,6 +3162,14 @@ a {
   }
   .actions .btn {
     flex: 1;
+  }
+  #btn-capture {
+    flex: none;
+    width: 36px;
+    padding: 0;
+  }
+  #btn-capture .btn-label {
+    display: none;
   }
   .search {
     width: 100%;

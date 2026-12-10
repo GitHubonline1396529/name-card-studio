@@ -651,23 +651,20 @@ function renderDetail(card) {
     const full = images.length >= 2;
     const fullTitle = "已拍满 2 张，先删掉一张再补";
     actions.push(
-      `<label class="capture-quality" title="补拍相机压缩力度">相机压缩<select data-capture-quality aria-label="补拍相机压缩力度">${captureQualityOptions()}</select></label>`
+      `<label class="capture-quality" title="补拍上传前压缩力度">压缩<select data-capture-quality aria-label="补拍压缩力度">${captureQualityOptions()}</select></label>`
     );
     actions.push(
-      `<button type="button" class="btn" data-act="retake"${full ? " disabled" : ""} title="${full ? fullTitle : "调用相机补拍"}" aria-label="${full ? fullTitle : "补拍"}">补拍</button>`
+      `<button type="button" class="btn icon-only" data-act="retake"${full ? " disabled" : ""} title="${full ? fullTitle : "调用相机补拍"}" aria-label="${full ? fullTitle : "补拍"}"><svg class="icon" aria-hidden="true"><use href="#icon-camera"></use></svg></button>`
     );
     actions.push(
-      `<button type="button" class="btn" data-act="add"${full ? " disabled" : ""} title="${full ? fullTitle : "从相册或文件选择补图"}" aria-label="${full ? fullTitle : "补图"}">补图</button>`
+      `<button type="button" class="btn icon-only" data-act="add"${full ? " disabled" : ""} title="${full ? fullTitle : "从相册或文件选择补图"}" aria-label="${full ? fullTitle : "补图"}"><svg class="icon" aria-hidden="true"><use href="#icon-image-up"></use></svg></button>`
     );
   }
   if (card.can_delete) {
     actions.push(
-      `<button type="button" class="btn danger" data-act="delete">删除卡片</button>`
+      `<button type="button" class="btn danger" data-act="delete">删除</button>`
     );
   }
-  actions.push(
-    `<button type="button" class="btn ghost" data-act="close">关闭</button>`
-  );
   actions.push(reviewToggleHtml(card));
 
   const actionsEl = $("#detail-actions");
@@ -676,9 +673,6 @@ function renderDetail(card) {
   actionsEl.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const act = btn.dataset.act;
-      if (act === "close") {
-        return closeDetail();
-      }
       if (act === "retake") {
         if (images.length >= 2) {
           return;

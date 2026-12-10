@@ -126,15 +126,15 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 | `GET` | `/api/settings/app` | 读取配置，返回 `settings`、`network`、`runtime`、`broadcast` 与 `secure`，需要 admin 或 su |
 | `PUT` | `/api/settings/app` | 校验并写回非网络配置，返回 `settings` |
 | `PUT` | `/api/settings/network` | 写 `web.mode` 与 `web.port`，仅 su，返回 `restart_required` |
-| `PUT` | `/api/settings/broadcast` | 停止或恢复本次运行的局域网广播，仅 su |
+| `PUT` | `/api/settings/broadcast` | 开启或停止本次运行的局域网广播，仅 su |
 | `GET` | `/api/settings/network/share` | 返回端口、私有 IPv4、候选访问 URL 与广播状态，需要 admin 或 su |
 | `GET` | `/api/settings/network/qr` | 为当前检测到的候选 URL 生成二维码 PNG，需要 admin 或 su |
 
-`PUT /api/settings/app` 接受 `web`、`prompts`、`extraction`、`auth` 与 `upload` 的任意子集，未提交的字段保持原值；`web.mode`、`web.host` 与 `web.port` 会被忽略，避免 `admin` 绕过网络权限。写入使用 ruamel round-trip，保留注释、键顺序与未知字段；非法值返回 400，提示文案在 `src/messages.py`。保存后进程内的 `APP_CONFIG`、`PROMPT_LANG`、`PREFERRED_LANGUAGE` 与上传参数立即刷新，访问方式立即生效，端口要重启才生效。
+`PUT /api/settings/app` 接受 `web`、`prompts`、`extraction`、`auth` 与 `upload` 的任意子集，未提交的字段保持原值；`web.mode`、`web.host` 与 `web.port` 会被忽略，避免 `admin` 绕过网络权限。写入使用 ruamel round-trip，保留注释、键顺序与未知字段；非法值返回 400，提示文案在 `src/messages.py`。保存后进程内的 `APP_CONFIG`、`PROMPT_LANG`、`PREFERRED_LANGUAGE` 与上传参数立即刷新；访问方式与端口要重启才生效。
 
-`GET /api/settings/app` 的 `network` 包含 `mode`、推导出的 `host`、`port` 与 `can_edit`；`runtime` 是当前进程实际绑定的地址、端口与来源；`broadcast` 包含 `started`、`enabled`、`can_toggle`、`host` 与 `port`。
+`GET /api/settings/app` 的 `network` 包含 `mode`、推导出的 `host`、`port` 与 `can_edit`；`runtime` 是当前进程实际绑定的地址、端口与来源；`broadcast` 包含 `available`、`enabled`、`can_toggle`、`host` 与 `port`。
 
-`PUT /api/settings/broadcast` 接受 `{"enabled": true|false}`。本次启动没有 `--lan` 时返回 400；使用自定义 `--host` 绑定具体网卡时返回 400，因为无法保证本机回环地址仍可访问。广播关闭后，中间件在任何登录或静态资源处理之前拒绝非回环请求，返回 403。`/api/settings/network/qr` 只接受 `/api/settings/network/share` 返回的 URL，不接受任意地址。
+`PUT /api/settings/broadcast` 接受 `{"enabled": true|false}`。当前进程只监听回环地址时返回 400；使用自定义 `--host` 绑定具体网卡时返回 400，因为无法保证本机回环地址仍可访问。广播关闭后，中间件在任何登录或静态资源处理之前拒绝非回环请求，返回 403。`/api/settings/network/qr` 只接受 `/api/settings/network/share` 返回的 URL，不接受任意地址。
 
 ### 错误约定
 

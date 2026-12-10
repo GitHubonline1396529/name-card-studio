@@ -78,9 +78,8 @@ python main.py
 ## 常用命令
 
 ```powershell
-python main.py                         # 启动 WebUI，默认只监听 127.0.0.1
+python main.py                         # 启动 WebUI，默认拒绝局域网请求
 python main.py serve --port 8800       # 指定端口
-python main.py serve --lan             # 本次启动临时开启局域网访问
 python main.py batch                   # 批量识别并导出，增量
 python main.py batch --force           # 全部重跑 LLM
 python main.py batch --no-llm          # 只用规则，不调用任何模型
@@ -105,7 +104,7 @@ python main.py user reset-password bob # 重置密码并强制下次改密
 
 ## 当前限制
 
-- 默认只监听 `127.0.0.1`；局域网访问用 `python main.py serve --lan` 临时开启。跨机或公网访问需自行配置 HTTPS 反向代理，登录凭据不应走明文网络。
+- 「本机使用」模式会监听所有网卡，但局域网广播默认关闭；需要手机或同事访问时，在运行服务的电脑上以 `su` 登录，到「应用配置」里开启。跨机或公网访问需自行配置 HTTPS 反向代理，登录凭据不应走明文网络。
 - 必须单 worker 运行；任务表、批量占用与登录限流都在进程内存里，部署约束见[部署与并发](docs/usage/deployment.md)。
 - `data/` 与 `data/auth.db` 需要自行备份；Excel 不能反向恢复原图。
 - OCR 与字段抽取质量取决于图片质量、Provider 与提示词。

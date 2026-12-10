@@ -76,14 +76,18 @@ def build_router() -> APIRouter:
         before = config.APP_CONFIG.web
         saved = save_network(body)
         after = config.APP_CONFIG.web
-        RUNTIME.mode = after.mode
-        # Both access modes bind loopback, so only the port needs a restart.
+        if before.mode == after.mode:
+            RUNTIME.mode = after.mode
+        # The access mode decides the bind address, so switching it needs a
+        # restart just like changing the port.
         return {
             "settings": saved,
             "network": _network_payload(True),
             "runtime": RUNTIME.runtime_payload(),
             "broadcast": RUNTIME.broadcast_payload(),
-            "restart_required": before.port != after.port,
+            "restart_required": (
+                before.mode != after.mode or before.port != after.port
+            ),
         }
 
     @router.put("/broadcast")
@@ -93,8 +97,8 @@ def build_router() -> APIRouter:
         enabled = body.get("enabled")
         if not isinstance(enabled, bool):
             raise CardError(messages.SETTINGS_BROADCAST_BODY_INVALID)
-        if not RUNTIME.lan_started:
-            raise CardError(messages.SETTINGS_BROADCAST_NOT_STARTED)
+        if not RUNTIME.lan_available:
+            raise CardError(messages.SETTINGS_BROADCAST_UNAVAILABLE)
         if not RUNTIME.can_toggle:
             raise CardError(messages.SETTINGS_BROADCAST_CUSTOM_HOST)
         RUNTIME.lan_enabled = enabled

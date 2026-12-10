@@ -68,16 +68,14 @@ FRONTEND_MISSING = "前端文件缺失"
 SERVER_ERROR = "服务器错误：{error}"
 SETTINGS_BODY_INVALID = "配置请求格式不正确"
 SETTINGS_HOST_INVALID = "监听地址不能为空"
-SETTINGS_MODE_INVALID = "运行模式必须是 local、lan 或 proxy"
+SETTINGS_MODE_INVALID = "运行模式必须是 local 或 proxy"
 SETTINGS_PORT_INVALID = "端口必须是 1 到 65535 的整数"
 SETTINGS_UPLOAD_MAX_SIDE_INVALID = "图片最长边必须是 0 到 6000 的整数"
 SETTINGS_UPLOAD_QUALITY_INVALID = "JPEG 质量必须是 0.4 到 1.0 之间的数字"
 SETTINGS_NETWORK_SU_ONLY = "只有超级管理员可以修改网络模式"
 SETTINGS_SHARE_URL_INVALID = "只能为当前检测到的局域网地址生成二维码"
 SETTINGS_BROADCAST_BODY_INVALID = "局域网广播请求格式不正确"
-SETTINGS_BROADCAST_NOT_STARTED = (
-    "本次启动未开启局域网广播，请重启服务并加 --lan"
-)
+SETTINGS_BROADCAST_UNAVAILABLE = "当前进程只监听回环地址，无法开启局域网广播"
 SETTINGS_BROADCAST_CUSTOM_HOST = (
     "当前使用自定义监听地址，不能从页面关闭局域网广播"
 )

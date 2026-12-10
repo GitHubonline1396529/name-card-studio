@@ -136,8 +136,8 @@ def _port_from_url(url: str, default: int) -> int:
 def build_app(values: dict[str, str]) -> dict:
     """Build the `config/app.yaml` payload from legacy values."""
     defaults = config.DEFAULT_APP_CONFIG
-    # LAN exposure is now a per-run `serve --lan` decision. Never migrate an
-    # old `WEB_HOST=0.0.0.0` into a persisted broadcast setting.
+    # LAN exposure is now enabled from the WebUI. Never migrate an old
+    # `WEB_HOST=0.0.0.0` into a persisted broadcast setting.
     mode = "local"
     port = _int(values.get("WEB_PORT"), defaults.web.port, 1)
     auto_open = _bool(values.get("WEB_AUTO_OPEN"), defaults.web.auto_open)

@@ -169,7 +169,7 @@ def _build_app() -> FastAPI:
 
     # ------------------------------------------------------------ 局域网闸门
     # Registered after the auth guard so it is the outermost middleware: a
-    # paused broadcast must reject LAN clients before any page, static asset
+    # closed broadcast must reject LAN clients before any page, static asset
     # or login request is served.
     @app.middleware("http")
     async def _lan_guard(request: Request, call_next):

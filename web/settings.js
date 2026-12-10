@@ -3,7 +3,7 @@
 import { $, api, esc, toast } from "./shared.js";
 
 const MODE_HINTS = {
-  local: "只允许这台电脑访问 127.0.0.1。",
+  local: "启动后默认拒绝局域网请求，可在下方开启广播。",
   proxy: "只监听 127.0.0.1，由 Caddy 或隧道对外提供 HTTPS。",
 };
 
@@ -83,11 +83,6 @@ function applyNetworkPermissions() {
 
 function restartCommand() {
   let command = "python main.py serve";
-  if (state.broadcast?.started) {
-    command += state.broadcast.can_toggle
-      ? " --lan"
-      : ` --host ${state.runtime.host || "0.0.0.0"}`;
-  }
   if (state.savedPort !== 8765) {
     command += ` --port ${state.savedPort}`;
   }
@@ -112,10 +107,14 @@ function renderRuntime(data) {
   $("#st-network-note").textContent = text;
 
   const box = $("#st-restart");
-  const stale = runtime.port && runtime.port !== network.port;
-  if (stale) {
+  const portChanged = runtime.port && runtime.port !== network.port;
+  const modeChanged = runtime.mode && runtime.mode !== network.mode;
+  if (portChanged) {
     $("#st-restart-text").textContent =
       `端口已改为 ${network.port}，需要重启服务后生效。`;
+    box.classList.remove("hidden");
+  } else if (modeChanged) {
+    $("#st-restart-text").textContent = "访问方式已更改，需要重启服务后生效。";
     box.classList.remove("hidden");
   } else {
     box.classList.add("hidden");
@@ -127,13 +126,13 @@ function renderBroadcast(broadcast) {
   const info = state.broadcast;
   const note = $("#st-broadcast-note");
   const button = $("#btn-broadcast-toggle");
-  if (!info.started) {
+  if (!info.available) {
     note.textContent =
-      "本次启动未开启。需要时重启服务并加 --lan；重启前不会监听局域网。";
-    button.textContent = "本次未开启";
+      "当前进程只监听回环地址（反向代理或自定义回环地址），无法从页面开启局域网广播。";
+    button.textContent = "不可用";
     button.disabled = true;
   } else if (!info.can_toggle) {
-    note.textContent = "当前使用自定义监听地址，不能从页面关闭广播。";
+    note.textContent = "已通过自定义监听地址对外提供，不能从页面关闭广播。";
     button.textContent = "自定义监听";
     button.disabled = true;
   } else if (info.enabled) {
@@ -141,11 +140,12 @@ function renderBroadcast(broadcast) {
     button.textContent = "停止广播";
     button.disabled = false;
   } else {
-    note.textContent = "广播已暂停：本机仍可访问，局域网设备会被拒绝。";
-    button.textContent = "恢复广播";
+    note.textContent =
+      "局域网广播已关闭，本机仍可访问；开启后手机与同事才能访问。";
+    button.textContent = "开启广播";
     button.disabled = false;
   }
-  if (!state.canEditNetwork && info.can_toggle) {
+  if (!state.canEditNetwork && info.available) {
     button.disabled = true;
   }
   updateShareVisibility();
@@ -153,7 +153,7 @@ function renderBroadcast(broadcast) {
 
 function updateShareVisibility() {
   const panel = $("#st-share");
-  if (!state.broadcast?.started) {
+  if (!state.broadcast?.available) {
     panel.classList.add("hidden");
     return;
   }
@@ -162,7 +162,7 @@ function updateShareVisibility() {
     refreshShare();
   } else {
     $("#st-share-body").innerHTML =
-      '<p class="muted">广播已暂停。恢复后可继续使用地址与二维码。</p>';
+      '<p class="muted">局域网广播已关闭。开启后可使用地址与二维码。</p>';
   }
 }
 
@@ -284,7 +284,7 @@ export async function refreshSettingsView() {
 
 async function toggleBroadcast() {
   const info = state.broadcast || {};
-  if (!state.canEditNetwork || !info.can_toggle) {
+  if (!state.canEditNetwork || !info.available || !info.can_toggle) {
     return;
   }
   const enabling = !info.enabled;
@@ -305,11 +305,11 @@ async function toggleBroadcast() {
     renderBroadcast(data.broadcast);
     showStatus(
       enabling
-        ? "已恢复局域网广播。"
+        ? "已开启局域网广播。"
         : "已停止局域网广播；局域网设备现在会被拒绝，本机仍可恢复。",
       "ok"
     );
-    toast(enabling ? "已恢复局域网广播" : "已停止局域网广播", "ok");
+    toast(enabling ? "已开启局域网广播" : "已停止局域网广播", "ok");
   } catch (err) {
     showStatus(`切换广播失败：${err.message}`, "err");
     toast(`切换广播失败：${err.message}`, "err");

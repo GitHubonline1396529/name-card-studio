@@ -25,7 +25,7 @@ def test_load_app_config_reads_custom_values(tmp_path: Path) -> None:
     app = config.load_app_config(path)
 
     assert app.web.mode == "local"
-    assert app.web.host == "127.0.0.1"
+    assert app.web.host == "0.0.0.0"
     assert app.web.port == 9000
     assert app.web.auto_open is False
     assert app.prompts.language == "en"
@@ -48,17 +48,18 @@ def test_effective_language_follows_prompt_language(tmp_path: Path) -> None:
 
 
 def test_web_mode_derives_bind_host(tmp_path: Path) -> None:
-    """Both access modes bind loopback; LAN is a startup flag, not a mode."""
-    for mode in ("local", "proxy"):
+    """Local listens on every interface; proxy keeps loopback for Caddy."""
+    expected = {"local": "0.0.0.0", "proxy": "127.0.0.1"}
+    for mode, host in expected.items():
         path = tmp_path / f"{mode}.yaml"
         path.write_text(f"web:\n  mode: {mode}\n", encoding="utf-8")
         app = config.load_app_config(path)
         assert app.web.mode == mode
-        assert app.web.bind_host == "127.0.0.1"
+        assert app.web.bind_host == host
 
 
-def test_legacy_network_settings_never_broadcast(tmp_path: Path) -> None:
-    """Old LAN hints are ignored so an upgrade cannot expose the server."""
+def test_legacy_network_settings_fall_back_to_local(tmp_path: Path) -> None:
+    """Old LAN hints map to local, where broadcast still starts disabled."""
     cases = {
         "web:\n  mode: lan\n": "local",
         "web:\n  host: 0.0.0.0\n": "local",
@@ -69,16 +70,16 @@ def test_legacy_network_settings_never_broadcast(tmp_path: Path) -> None:
         path.write_text(text, encoding="utf-8")
         app = config.load_app_config(path)
         assert app.web.mode == mode
-        assert app.web.bind_host == "127.0.0.1"
+        assert app.web.bind_host == "0.0.0.0"
 
 
 def test_invalid_mode_falls_back_to_local(tmp_path: Path) -> None:
-    """An explicit invalid mode never widens the listener."""
+    """An explicit invalid mode never selects the proxy bind."""
     path = tmp_path / "invalid.yaml"
     path.write_text("web:\n  mode: public\n  host: 0.0.0.0\n", encoding="utf-8")
     app = config.load_app_config(path)
     assert app.web.mode == "local"
-    assert app.web.bind_host == "127.0.0.1"
+    assert app.web.bind_host == "0.0.0.0"
 
 
 def test_upload_defaults_and_bounds(tmp_path: Path) -> None:
@@ -97,7 +98,7 @@ def test_load_app_config_falls_back_when_missing(tmp_path: Path) -> None:
     """Use the tracked default or code defaults when no runtime file exists."""
     app = config.load_app_config(tmp_path / "missing.yaml")
 
-    assert app.web.host == "127.0.0.1"
+    assert app.web.host == "0.0.0.0"
     assert app.web.theme == "auto"
     assert app.prompts.language == "zh"
     assert app.effective_language() == "zh"

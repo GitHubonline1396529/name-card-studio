@@ -43,15 +43,11 @@ upload:
   jpeg_quality: 0.85
 ```
 
-`web.mode` 的 `local` 与 `proxy` 都只监听 `127.0.0.1`，区别只在页面提示与部署说明。局域网广播不是配置项，而是本次启动参数：
+`web.mode` 的 `local` 监听所有网卡，但非本机请求默认被拒绝；`proxy` 只监听 `127.0.0.1`，由外部反向代理负责对外入口。局域网广播不是配置项，每次启动默认关闭，由 `su` 在「应用配置」里开启。
 
-```powershell
-python main.py serve --lan
-```
+旧配置里的 `mode: lan`、`host: 0.0.0.0` 或具体网卡地址都不会自动开启广播，统一按 `local` 处理；需要精确绑定某块网卡时用 `serve --host` 显式覆盖。
 
-每次启动默认关闭。旧配置里的 `mode: lan`、`host: 0.0.0.0` 或具体网卡地址都不会自动广播，统一按 `local` 处理；需要精确绑定某块网卡时用 `serve --host` 显式覆盖。
-
-`auth.session_ttl_hours` 在读取时会被限制在 1 到 720 之间，非法值回落到 12。`auth.cookie_name` 为空时回落到 `ncs_session`。`upload.max_side` 会被限制在 0 到 6000，`upload.jpeg_quality` 会被限制在 0.4 到 1.0。保存后，`session_ttl_hours` 立即作用于新登录的会话；修改 `cookie_name` 会让当前浏览器立即失去会话，需要重新登录。`web.mode` 切换立即生效；`web.port` 需要重启服务；局域网广播由 `--lan` 决定，可在页面停止与恢复。
+`auth.session_ttl_hours` 在读取时会被限制在 1 到 720 之间，非法值回落到 12。`auth.cookie_name` 为空时回落到 `ncs_session`。`upload.max_side` 会被限制在 0 到 6000，`upload.jpeg_quality` 会被限制在 0.4 到 1.0。保存后，`session_ttl_hours` 立即作用于新登录的会话；修改 `cookie_name` 会让当前浏览器立即失去会话，需要重新登录。`web.mode` 与 `web.port` 需要重启服务；局域网广播可立即开启或停止，但每次启动都默认关闭。
 
 `extraction.preferred_language` 目前支持 `zh` 与 `en`。取值无法识别时会关闭字段语言校验，并在日志里提示一次。
 
@@ -72,14 +68,14 @@ python main.py serve --lan
 - `auth.session_ttl_hours` 必须是 1 到 720 的整数，`auth.cookie_name` 只能包含字母、数字、下划线、点与连字符。
 - `upload.max_side` 必须是 0 到 6000 的整数，`upload.jpeg_quality` 必须在 0.4 到 1.0 之间。
 
-保存成功后，提示词语言、字段语言偏好、上传压缩、访问方式与新会话有效期立即生效；端口需要重启服务。普通用户看不到配置入口，直接调用接口会返回 403。
+保存成功后，提示词语言、字段语言偏好、上传压缩与新会话有效期立即生效；访问方式与端口需要重启服务。普通用户看不到配置入口，直接调用接口会返回 403。
 
 ## 加载规则
 
 1. 启动时优先读取 `config/app.yaml`。
 2. 运行时文件不存在时读取 `config/app.default.yaml`。
 3. 默认文件也不存在时使用代码内置默认值。
-4. `python main.py serve --lan` 临时开启局域网广播，`--host` 与 `--port` 可以临时覆盖监听地址和端口。
+4. `serve` 的 `--host` 与 `--port` 可以临时覆盖监听地址和端口；局域网广播在启动后由 `su` 在「应用配置」里开启。
 
 程序不再读取 `.env`。旧版本升级请运行一次 `scripts/migrate_env_to_yaml.py`。
 

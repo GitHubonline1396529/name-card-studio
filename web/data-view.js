@@ -1,6 +1,6 @@
 /* Data view: list browsing, detail panel and live QR codes. */
 
-import { $, api, esc, onMediaChange, toast } from "./shared.js";
+import { $, api, copyText, esc, onMediaChange, toast } from "./shared.js";
 import {
   cooperatorAction,
   cooperatorLabel,
@@ -213,11 +213,10 @@ export function initDataView(options = {}) {
     }
     const copy = event.target.closest("[data-copy]");
     if (copy) {
-      try {
-        await navigator.clipboard.writeText(copy.dataset.copy);
+      if (await copyText(copy.dataset.copy)) {
         toast("已复制", "ok");
-      } catch (_) {
-        toast(copy.dataset.copy);
+      } else {
+        toast("复制失败，请手动选择", "err");
       }
       return;
     }

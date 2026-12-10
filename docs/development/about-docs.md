@@ -6,7 +6,7 @@
 
 - **API 文档直接来自 docstring**：`mkdocs.yml` 用 mkdocstrings 抽取公开符号的 docstring 生成[API 参考](api-reference.md)。缺 docstring 的符号在页面上是空白，读者看到的是“这个函数不存在说明”，而不是“作者偷懒”。
 - **`meta.json` 与 Excel 列序是兼容性契约**：[数据格式](../reference/data-format.md)记录字段含义与顺序，历史名片的可迁移性依赖它。改了结构却不更新文档，下一个人只能靠读代码反推。
-- **人和 AI 助手共用同一入口**：`AGENTS.md` 只放摘要与索引，规范正文从[编码规范](coding-conventions.md)进入，写作方法在[文档工作流](docs-workflow.md)。入口过期会把后续所有改动带偏。
+- **人和 AI 助手共用同一入口**：文档同时是 Vibe Coding 开发的 AI Agent 提示词。在本项目中，`AGENTS.md` 只放摘要与索引，规范正文从[编码规范](coding-conventions.md)进入，写作方法在[文档工作流](docs-workflow.md)。入口过期会把后续所有改动带偏。
 - **文档能被构建检验**：`mkdocs build --strict` 会让缺失页面、失效引用、未登记 nav 直接失败。文档写得对不对需要人判断，但“有没有断”机器能判断。
 
 ## 代码与文档的对应关系

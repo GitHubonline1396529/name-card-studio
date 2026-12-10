@@ -69,6 +69,14 @@ const FILTER_GROUPS = [
     ],
   },
   {
+    key: "is_duplicate",
+    label: "重复",
+    options: [
+      { value: "yes", label: "是" },
+      { value: "no", label: "否" },
+    ],
+  },
+  {
     key: "status",
     label: "卡片状态",
     options: DATA_STATUS_FILTERS.map((item) => ({

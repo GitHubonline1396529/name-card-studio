@@ -198,6 +198,35 @@ describe("matchesDataFilters", () => {
     ).toBe(true);
   });
 
+  it("matches and excludes the duplicate flag", () => {
+    const duplicates = createEmptyFilters(["is_duplicate"]);
+    toggleFilterValue(duplicates, "is_duplicate", "yes", "include");
+    expect(matchesDataFilters(card({ is_duplicate: true }), duplicates)).toBe(
+      true
+    );
+    expect(matchesDataFilters(card({ is_duplicate: false }), duplicates)).toBe(
+      false
+    );
+
+    const unique = createEmptyFilters(["is_duplicate"]);
+    toggleFilterValue(unique, "is_duplicate", "no", "include");
+    expect(matchesDataFilters(card({ is_duplicate: true }), unique)).toBe(
+      false
+    );
+    expect(matchesDataFilters(card({ is_duplicate: false }), unique)).toBe(
+      true
+    );
+
+    const notDuplicate = createEmptyFilters(["is_duplicate"]);
+    toggleFilterValue(notDuplicate, "is_duplicate", "yes", "exclude");
+    expect(matchesDataFilters(card({ is_duplicate: true }), notDuplicate)).toBe(
+      false
+    );
+    expect(
+      matchesDataFilters(card({ is_duplicate: false }), notDuplicate)
+    ).toBe(true);
+  });
+
   it("uses the selected WeChat scope", () => {
     const filters = createEmptyFilters(["wechat_contact"]);
     toggleFilterValue(filters, "wechat_contact", "已加", "include");

@@ -127,6 +127,8 @@ function filterValueMatches(card, group, value, scope) {
       return Boolean(card.needs_review) === (value === "yes");
     case "status":
       return dataStatusGroup(card.status) === value;
+    case "is_duplicate":
+      return Boolean(card.is_duplicate) === (value === "yes");
     default:
       return false;
   }

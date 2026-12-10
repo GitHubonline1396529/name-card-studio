@@ -2,14 +2,14 @@
 
 > 本页是可选的并行开发参考，不是参与前提。单个 checkout 同样可以提交 PR；无论采用哪种方式，只需遵守下面的“必须遵守的边界”。
 
-本页记录维护者当前使用的多 worktree 布局、依赖安装、`integration` 组合验证与常见故障。它适合需要同时推进多条短分支的场景；只做一个改动时，按 `CONTRIBUTING.md` 的普通流程即可。
+本页记录维护者当前使用的多 worktree 布局、依赖安装、`integration` 组合验证与验收、常见故障。它适合需要同时推进多条短分支的场景；只做一个改动时，按 `CONTRIBUTING.md` 的普通流程即可。
 
 ## 必须遵守的边界
 
 这些与具体 Flow 无关：
 
 1. `main` 走 PR、线性历史，团队约定 squash。
-2. `integration` 只做组合验证，每轮复位，不作为 PR 目标。
+2. `integration` 只做组合验证与业务验收，每轮复位，不作为 PR 目标；验收实例在生产机的独立目录运行，不占用开发槽位。
 3. 运行时 `data/`、`config/*.yaml` 与 `models/` 不跨 checkout 共享；`%APPDATA%` 的主密钥可以共享。
 4. 一个分支同一时间只在一个 checkout 检出。
 5. 同时运行多个实例时避开生产端口 8765；只跑一个实例时用默认端口即可。
@@ -17,12 +17,12 @@
 
 ## 参考流程
 
-1. 如果采用这套布局，主目录常驻 `main`，只做落地、发布与必要的集成验证。
+1. 如果采用这套布局，主目录常驻 `main`，只做落地与发布；验收在生产机的验收实例上做。
 2. 需要并行开发时，在对应槽位从 `origin/main` 拉一条短分支。
 3. 槽位内使用自己的 `.venv` 与 `node_modules` 跑检查，不跨目录借用主目录依赖。
 4. 推送分支、开 PR，等必需检查通过后 squash 合并，手动删除源分支。
-5. 多条分支需要组合验证时，在 `ncs-verify` 里把它们 squash 到 `integration`，跑一遍本地检查与手动冒烟，再推送。
-6. 验证完立即把 `integration` 复位到 `origin/main`；落地仍然逐条走 PR。
+5. 多条分支需要组合验证时，在 `ncs-verify` 里把它们 squash 到 `integration`，跑一遍本地检查，再推送。
+6. 推送后在生产机的验收实例上按清单走查；验收通过并全部落地后，才把 `integration` 复位到 `origin/main`。
 
 ## 参考布局：槽位与端口
 
@@ -38,7 +38,7 @@
 | `ncs-platform` | 8785 | CLI、配置、核心工具、批量、导出、Web 基础设施与构建配置 |
 | `ncs-shell` | 8786 | 页面容器、全站样式、共享前端工具与静态资源 |
 | `ncs-docs` | 8787 | 新文档页面、导航、README、AGENTS 与最终措辞 |
-| `ncs-verify` | 8788 | 固定持有 `integration`，只做组合验证，不写业务代码 |
+| `ncs-verify` | 8788 | 固定持有 `integration`，做组合验证；业务验收在生产机的验收实例上，不占用槽位 |
 
 建议主写范围：
 
@@ -187,7 +187,7 @@ npm run check
 
 ## 维护者组合验证
 
-`integration` 是临时镜像，只用于组合验证。完整规则与冲突回写纪律见 [Git 与发布](git-workflow.md#集成分支)。
+`integration` 是临时镜像，用于组合验证与业务验收。完整规则、验收实例与冲突回写纪律见 [Git 与发布](git-workflow.md#集成分支)。
 
 维护者当前在 `ncs-verify` 内执行下面的命令；不采用多 worktree 的贡献者可以跳过这一节。
 
@@ -203,7 +203,7 @@ git reset --hard origin/main
 git merge --squash origin/feat/cards-<topic>
 git commit -m "feat(cards): 该 PR 的最终标题"
 
-# 本地检查与手动冒烟
+# 本地检查与快速冒烟；业务验收在生产机的验收实例上做
 & $PY -m ruff format --check .
 & $PY -m ruff check .
 & $PY -m pytest
@@ -214,9 +214,9 @@ npm run check
 git push --force-with-lease origin integration
 ```
 
-如果这一轮合入的分支改了依赖，先在 `ncs-verify` 执行 `& $PY -m pip install -r requirements-dev.txt` 与 `npm ci`，再跑检查。手动冒烟至少覆盖登录、上传、识别、详情与导出。
+如果这一轮合入的分支改了依赖，先在 `ncs-verify` 执行 `& $PY -m pip install -r requirements-dev.txt` 与 `npm ci`，再跑检查。`ncs-verify` 上的手动冒烟只做快速确认，业务验收按[部署与并发](../usage/deployment.md#验收实例与数据副本)在验收实例上完成，清单见[测试](testing.md#组合验收清单)。
 
-验证完成后复位：
+验收通过并全部 PR 落地后复位：
 
 ```powershell
 git fetch origin
@@ -224,7 +224,7 @@ git reset --hard origin/main
 git push --force-with-lease origin integration
 ```
 
-`integration` 不合并回 `main`。落地按 `git-workflow.md` 的逐条 PR 流程，冲突解法回写到后落地的源分支。
+`integration` 不合并回 `main`。落地按 `git-workflow.md` 的逐条 PR 流程，冲突解法回写到后落地的源分支；验收发现的问题同样回写源分支。
 
 ## 参考布局：删除槽位
 

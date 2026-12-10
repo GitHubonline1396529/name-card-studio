@@ -19,8 +19,8 @@
 - 改 `web/` 后运行 `npm run check`；Node 24+ 只用于前端开发与 CI，不是运行时依赖。
 - 前端共享逻辑放 `web/*-model.js` 并补 `tests/web/` 测试；`web/boot-errors.js` 与 HTML 内联启动脚本保留 ES5 豁免。
 - 提交信息用 Conventional Commits，标题与正文用英文；用户可见变更写 `CHANGELOG.md`。
-- 默认开短分支；`main` 只接受能一次 `revert` 的白名单改动；多条改动同时落地时先在 `integration` 组合验证，验证完复位，不合并回 `main`。判定表见[Git 与发布](docs/development/git-workflow.md#分支与合并)。
-- 多 worktree 并行开发是可选的，参考[并行开发与 worktree](docs/development/worktrees.md)；无论采用哪种方式，都不要共享 `data/`、运行时配置或模型，开发实例避开 8765，`integration` 只做组合验证并复位。
+- 默认开短分支；`main` 只接受能一次 `revert` 的白名单改动；多条改动同时落地时先在 `integration` 组合验证，用户可见改动还要在生产机的验收实例上按清单走查，验收通过后逐条 PR，最后复位，不合并回 `main`。判定表见[Git 与发布](docs/development/git-workflow.md#分支与合并)。
+- 多 worktree 并行开发是可选的，参考[并行开发与 worktree](docs/development/worktrees.md)；无论采用哪种方式，都不要共享 `data/`、运行时配置或模型，开发实例避开 8765，`integration` 只做组合验证与验收，验收通过后复位。
 - 不要在源码文件头写版本号；版本以 `pyproject.toml` 为准，发版后补 Git 标签。
 - 发布或改分支流程前先读[Git 与发布](docs/development/git-workflow.md)。
 - `.py` 行宽 80 列；`.md` 一段一行，不硬折行。
@@ -142,6 +142,7 @@ npm run format                                # 前端格式化
 - **公开 API 必须有 docstring**：MkDocs 用 mkdocstrings 从 docstring 生成 API 参考。
 - **Provider 密钥不外泄**：API 与 WebUI 只返回 `key_mode` 和 `key_hint`，不返回原文或密文。
 - **图片和二维码不出本机**：只有 OCR 文本会发给云端 LLM。
+- **验收副本也是用户数据**：只放生产机本地磁盘，只绑 `127.0.0.1`，一轮结束删除，不写回生产 `data/`。
 - **改 prompt 不需要手动升版本**：缓存键包含 prompt 内容摘要，内容变即失效。
 - **OCR 引擎不是线程安全的**：所有 OCR 调用必须经过全局锁串行。
 - **只跑单 worker**：任务表、批量占用与登录限流都在进程内存里，多 worker 会分叉状态。
@@ -160,6 +161,7 @@ npm run format                                # 前端格式化
 | 测试 | `pytest` 与 `npm run test` 全绿，且未触碰真实 `data/` |
 | 前端 | 改 `web/` 时 `npm run check` 通过，导出函数有 JSDoc |
 | 依赖 | 不共享 `data/` 与运行时配置；多 checkout 时依赖与端口按需隔离 |
+| 验收 | 用户可见改动有 PR 描述中的验收结论；验收实例只绑 `127.0.0.1`，副本 `data/` 已删除 |
 | 文档 | `mkdocs build --strict` 通过 |
 | 提交信息 | 安装可选工具后，`cz check --rev-range HEAD~1..HEAD` 通过 |
 | 排版 | 树形字符、全角括号、单独 `---` 行为 0 |

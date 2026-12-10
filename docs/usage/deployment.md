@@ -190,6 +190,57 @@ v1 没有审计表与审计页面，只有账号、角色与归属检查。把�
 3. 不要把生产目录的临时热修留在工作区；热修也要走短分支与 PR。
 4. 不要在开发 worktree 里直接对着生产数据调试；统一使用合成样例与测试夹具。
 
+## 验收实例与数据副本
+
+多条短分支组合起来是否顺手，要在生产机的验收实例上判断。验收实例与生产 checkout 分开，代码只读，数据是生产 `data/` 的一次性快照；分支与合并门槛见[Git 与发布](../development/git-workflow.md#验收实例)。
+
+### 一次性准备
+
+在生产机另建目录，例如 `D:\ncs-accept`，不要放在生产 checkout 下面，也不要在生产 checkout 里加 worktree：
+
+```powershell
+git clone https://github.com/GitHubonline1396529/name-card-studio D:\ncs-accept
+Set-Location D:\ncs-accept
+python -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+验收不需要 Node：`web/` 是静态托管，不需要 `npm ci`。
+
+### 每轮验收
+
+1. 停止生产服务，确认没有正在运行的批量识别或导出任务。
+2. 把生产 `data/`、`config/app.yaml` 与 `config/providers.yaml` 复制到验收目录，然后立刻重启生产服务。
+3. 在验收目录拉取本轮 `integration` 的游离提交，只监听 `127.0.0.1:8789` 启动。
+4. 用 `http://localhost:8789` 打开，按[组合验收清单](../development/testing.md#组合验收清单)走查，把结论写进对应 PR。
+
+```powershell
+# 生产目录：先停服务，再复制快照
+robocopy D:\name-card-studio\data D:\ncs-accept\data /MIR
+Copy-Item D:\name-card-studio\config\app.yaml D:\ncs-accept\config\
+Copy-Item D:\name-card-studio\config\providers.yaml D:\ncs-accept\config\
+# 回到生产目录启动服务
+
+# 验收目录
+Set-Location D:\ncs-accept
+git fetch origin
+git switch --detach origin/integration
+& .\.venv\Scripts\python.exe main.py serve --host 127.0.0.1 --port 8789 --no-open
+```
+
+`robocopy` 返回 1 表示已复制文件，不算失败；2 及以上才是错误。副本是时间点快照，之后生产里的新写入不会出现在副本里，这对验收是预期行为。
+
+用 `localhost` 而不是 `127.0.0.1` 打开：会话 cookie 只按 host 区分、不区分端口，两个地址分开才能保证验收登录不覆盖生产登录。同机同用户共用 `%APPDATA%` 下的 `master.key`，所以只复制 `providers.yaml`，不要复制或重建主密钥。
+
+### 边界与清理
+
+1. 副本只放在生产机本地磁盘；不打包、不上传、不同步到网盘。一轮结束删除 `D:\ncs-accept\data`。
+2. `data/auth.db` 会一起复制，副本里的会话与生产相同；需要独立账号时在副本里清掉 `sessions` 表。
+3. 验收实例不开局域网广播，也不改 `web.mode`；只用 `--host 127.0.0.1` 临时覆盖。
+4. 每轮结束把验收目录切到 `git switch --detach origin/main` 或停掉进程，避免下次误用旧代码。
+5. `requirements.txt` 变化时，本轮先重装依赖再启动；`web/` 的改动不需要重新构建。
+6. 验收不通过时不要合并该分支，把问题回写到源分支后重开一轮；验收副本不写回生产 `data/`。
+
 ## 升级与回滚
 
 从单用户版本升级、或从旧数据格式升级时，按下面的顺序操作。

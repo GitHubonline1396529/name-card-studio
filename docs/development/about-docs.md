@@ -37,6 +37,7 @@
 | 修改规范条文本身 | 从[编码规范](coding-conventions.md)找到对应分页，必要时同步 [Docstring 示例](docstring-guide.md) |
 | 修改 Git 流程、分支、版本或发布方式 | [Git 与发布](git-workflow.md) |
 | 修改可选的并行开发参考、worktree 槽位或依赖安装方式 | [并行开发与 worktree](worktrees.md) 与 [Git 与发布](git-workflow.md) |
+| 修改合并前验收流程、验收清单或验收实例 | [Git 与发布](git-workflow.md#验收实例)、[测试](testing.md#组合验收清单) 与 [部署与并发](../usage/deployment.md#验收实例与数据副本) |
 | 调整项目定位、适用范围或当前限制 | 根目录 `README.md` 与[首页](../index.md) |
 | 新增用户可见变更 | 写入根目录 `CHANGELOG.md`，发版时同步版本标题与标签 |
 | 新增文档页面 | `mkdocs.yml` 的 `nav`，以及 [文档工作流](docs-workflow.md) 中的目录表 |

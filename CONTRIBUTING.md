@@ -90,6 +90,7 @@ docs: clarify lan access boundary
 3. PR 描述写清问题、方案、验证方式与对数据格式的影响。
 4. 合并使用 squash merge，PR 标题就是最终提交标题。
 5. 合并后删除分支。
+6. 用户可见的改动由维护者合并前在生产机的验收实例上走查；外部贡献者不需要自建验收环境，按 PR 模板写清验证方式即可。
 
 细节见[Git 与发布](docs/development/git-workflow.md)。
 

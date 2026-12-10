@@ -16,6 +16,9 @@ python main.py user create alice        # 创建普通用户，首次登录需�
 python main.py user create bob --role admin
 python main.py user list                # 查看所有用户
 python main.py user reset-password bob  # 重置密码并强制下次改密
+python main.py user unlock bob          # 解除 bob 的登录锁定
+python main.py user unlock --ip 10.0.0.8  # 解除某个来源的登录锁定
+python main.py user unlock --all        # 清空全部登录锁定
 python scripts/migrate_multiuser.py --dry-run  # 预览旧卡片升级
 python scripts/migrate_multiuser.py            # 升级到 schema_version 2
 python scripts/migrate_cooperator.py --dry-run  # 预览合作业务员字段补齐
@@ -40,7 +43,7 @@ python scripts/migrate_cooperator.py            # 补齐 cooperator 字段
 | `export -o 路径` | 指定导出文件路径 |
 | `migrate -i 目录` | 指定旧照片目录，子目录按一张卡处理 |
 
-`serve` 固定单进程，后台任务、登录限流与导出占用都保存在进程内存里。不要自行改用多 worker 或多实例，部署约束见[部署与并发](deployment.md)。
+`serve` 固定单进程，后台任务、批量占用与导出占用都保存在进程内存里；登录失败计数保存在 `data/auth.db`。不要自行改用多 worker 或多实例，部署约束见[部署与并发](deployment.md)。
 
 ## 用户与登录
 
@@ -52,12 +55,18 @@ python scripts/migrate_cooperator.py            # 补齐 cooperator 字段
 | `user create 登录名` | 创建普通用户；加 `--role admin` 创建管理员，加 `--display-name` 设置显示名 |
 | `user list` | 列出用户名、角色、启用状态与是否需要首次改密 |
 | `user reset-password 登录名` | 重置密码，并注销该用户全部会话 |
+| `user unlock 登录名` | 解除该账号的账号锁与地址 + 用户名锁，不修改密码、不注销会话 |
+| `user unlock --ip 地址` | 解除该来源的地址锁与地址 + 用户名锁；地址填服务端记录到的来源 |
+| `user unlock --all` | 清空全部登录锁定，用于紧急恢复 |
+
+`unlock` 的三种模式互斥，必须且只能指定一种。计数保存在 `data/auth.db`，服务运行中执行立即生效，服务未运行时下次启动同样生效。`--ip` 只按字符串精确匹配，因为服务端记录的来源可能是代理地址或 `unknown`；代理部署时先看服务端日志或 `data/auth.db` 确认实际值。
 
 约定如下：
 
 - 登录名创建后不可修改，是微信标记与卡片归属的稳定键。
 - 密码至少 8 位；命令行通过 `getpass` 交互输入，不接受命令行参数。
 - 通过 `user create` 与 `user reset-password` 设置的密码是一次性的，用户下次登录必须先改密。
+- `user unlock` 只清除登录锁定，不修改密码、角色、启用状态或会话；它只提供本地命令行入口，没有对应的 HTTP 接口。
 - 角色边界、禁用与软删除后的会话行为见[账号与权限](auth.md#角色)。
 
 ## 从单用户数据升级

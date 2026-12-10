@@ -101,6 +101,22 @@ def test_put_settings_writes_yaml_without_losing_comments(
     assert config.PREFERRED_LANGUAGE == "en"
 
 
+def test_settings_save_keeps_yaml_only_auth_keys(isolated_config) -> None:
+    """Saving from the page keeps throttle and proxy settings."""
+    config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(config.APP_CONFIG_DEFAULT_PATH, config.APP_CONFIG_PATH)
+    client = _admin_client()
+
+    response = client.put("/api/settings/app", json={"web": {"theme": "dark"}})
+
+    assert response.status_code == 200
+    written = config.APP_CONFIG_PATH.read_text(encoding="utf-8")
+    assert "login_pair_limit: 5" in written
+    assert "login_account_lock_seconds: 900" in written
+    assert "login_ip_limit: 100" in written
+    assert "trusted_proxies: 127.0.0.1" in written
+
+
 def test_network_settings_are_su_only(isolated_config) -> None:
     """Only `su` may change the access mode or port."""
     config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)

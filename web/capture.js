@@ -1,15 +1,13 @@
 /* Mobile capture: system camera, browser-side compression and immediate upload. */
 
 import { $, api, toast } from "./shared.js";
+import {
+  CAPTURE_PRESETS,
+  CAPTURE_QUALITY_KEY,
+  normalizeCaptureQuality,
+  resolveCapturePreset,
+} from "./capture-model.js";
 import { refreshSummary } from "./taskbar.js";
-
-const QUALITY_KEY = "name-card-studio.capture-quality";
-const PRESETS = {
-  hd: { maxSide: 3000, quality: 0.9 },
-  standard: { maxSide: 2400, quality: 0.85 },
-  lite: { maxSide: 1600, quality: 0.75 },
-  original: { maxSide: 0, quality: 0.9 },
-};
 
 const state = {
   bound: false,
@@ -66,14 +64,31 @@ async function loadBitmap(file) {
   });
 }
 
-function preset() {
-  const value = $("#capture-quality").value || "standard";
-  return PRESETS[value] || PRESETS.standard;
+function currentQuality() {
+  return $("#capture-quality").value || "standard";
 }
 
-async function compress(file) {
+function restoreQuality() {
+  try {
+    const saved = localStorage.getItem(CAPTURE_QUALITY_KEY);
+    if (saved && Object.hasOwn(CAPTURE_PRESETS, saved)) {
+      $("#capture-quality").value = saved;
+    }
+  } catch (_) {
+    /* ignore */
+  }
+}
+
+/**
+ * Compress an image in the browser before uploading it.
+ *
+ * @param {File} file - Image from a camera or file input.
+ * @param {string} [quality] - Preset id from `CAPTURE_PRESETS`.
+ * @returns {Promise<File>} JPEG file ready for upload.
+ */
+export async function compressImage(file, quality = "standard") {
   const bitmap = await loadBitmap(file);
-  const { maxSide, quality } = preset();
+  const { maxSide, quality: jpegQuality } = resolveCapturePreset(quality);
   const width = bitmap.width || bitmap.naturalWidth;
   const height = bitmap.height || bitmap.naturalHeight;
   const scale =
@@ -94,14 +109,14 @@ async function compress(file) {
     canvas.toBlob(
       (value) => (value ? resolve(value) : reject(new Error("图片压缩失败"))),
       "image/jpeg",
-      quality
+      jpegQuality
     );
   });
   return new File([blob], `capture-${Date.now()}.jpg`, { type: "image/jpeg" });
 }
 
 async function uploadFront(file) {
-  const image = await compress(file);
+  const image = await compressImage(file, currentQuality());
   const form = new FormData();
   form.append("files", image);
   const data = await api("/api/cards", { method: "POST", body: form });
@@ -118,7 +133,7 @@ async function uploadFront(file) {
 }
 
 async function uploadBack(file) {
-  const image = await compress(file);
+  const image = await compressImage(file, currentQuality());
   const form = new FormData();
   form.append("files", image);
   await api(`/api/cards/${state.cardId}/images`, {
@@ -173,6 +188,7 @@ function open() {
     slot.classList.remove("done");
   });
   $("#capture-status").classList.add("hidden");
+  restoreQuality();
   updateButtons();
   const dialog = $("#capture-dialog");
   dialog.classList.remove("hidden");
@@ -199,17 +215,13 @@ export function initCapture(options = {}) {
   }
   state.bound = true;
   state.onChanged = onChanged || null;
-  try {
-    const saved = localStorage.getItem(QUALITY_KEY);
-    if (saved && PRESETS[saved]) {
-      $("#capture-quality").value = saved;
-    }
-  } catch (_) {
-    /* ignore */
-  }
+  restoreQuality();
   $("#capture-quality").addEventListener("change", () => {
     try {
-      localStorage.setItem(QUALITY_KEY, $("#capture-quality").value);
+      localStorage.setItem(
+        CAPTURE_QUALITY_KEY,
+        normalizeCaptureQuality($("#capture-quality").value)
+      );
     } catch (_) {
       /* ignore */
     }

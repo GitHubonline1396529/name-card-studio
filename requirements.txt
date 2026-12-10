@@ -17,7 +17,7 @@
 rapidocr>=3.9,<4
 onnxruntime>=1.20
 numpy>=1.24,<3
-opencv-python-headless>=4.8
+opencv-python-headless>=5.1.0.95
 openpyxl>=3.1
 pillow>=13.0.0
 requests>=2.31

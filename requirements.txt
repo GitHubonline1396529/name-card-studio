@@ -26,7 +26,7 @@ requests>=2.31
 ruamel.yaml>=0.18
 
 # Provider API key encryption: Fernet plus the system keyring.
-cryptography>=42
+cryptography>=51.0.1
 keyring>=25
 
 # QR decoding: pure local wheel with no extra DLL.

@@ -58,7 +58,7 @@ def _provider_from_body(body: dict) -> tuple[str | None, bool]:
 
 def _user_labels(ctx: AppContext) -> dict[str, str]:
     """Return login-name to display-name mappings for card payload labels."""
-    return {user.username: user.label for user in ctx.auth.list_users()}
+    return ctx.auth.label_map()
 
 
 def _with_cooperator_label(payload: dict, labels: dict[str, str]) -> dict:

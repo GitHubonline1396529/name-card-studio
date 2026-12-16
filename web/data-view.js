@@ -20,6 +20,7 @@ import {
   toggleFilterValue,
 } from "./data-view-model.js";
 import { watchJob } from "./jobs.js";
+import { labelFor, userSearchText } from "./user-directory-model.js";
 
 const MOBILE_DATA = window.matchMedia("(max-width: 960px)");
 
@@ -105,6 +106,7 @@ const state = {
   scope: "my",
   currentUsername: "",
   currentRole: "user",
+  userLabels: {},
   cooperatorCardId: null,
   cooperatorUsers: [],
   cooperatorQuery: "",
@@ -165,12 +167,14 @@ function setDetailOpen(open, { restoreList = true, focus = true } = {}) {
  * @param {string[]} [options.natureOptions] - Legacy nature option list.
  * @param {string} [options.currentUsername] - Login name of the viewer.
  * @param {string} [options.currentRole] - Role of the viewer.
+ * @param {Object<string, string>} [options.userLabels] - Display labels.
  * @returns {void}
  */
 export function initDataView(options = {}) {
   state.onOpenArchive = options.onOpenArchive || null;
   state.currentUsername = options.currentUsername || "";
   state.currentRole = options.currentRole || "user";
+  state.userLabels = options.userLabels || {};
   if (Array.isArray(options.relationshipOptions?.wechat_contact)) {
     state.relationshipOptions.wechat_contact =
       options.relationshipOptions.wechat_contact;
@@ -397,6 +401,7 @@ function filteredCards() {
     if (!q) {
       return true;
     }
+    const markUsers = Object.values(card.wechat_mark_summary || {}).flat();
     const hay = [
       card.id,
       card.label,
@@ -406,7 +411,10 @@ function filteredCards() {
       card.cooperator_label,
       card.created_by,
       card.reviewer,
-      ...Object.values(card.wechat_mark_summary || {}).flat(),
+      ...markUsers,
+      ...[card.cooperator, card.created_by, card.reviewer, ...markUsers].map(
+        (username) => userSearchText(state.userLabels, username)
+      ),
       ...(card.entries || []).flatMap((entry) => [
         entry.name,
         entry.company,
@@ -546,10 +554,14 @@ function renderDetail(card) {
   const entries = card.entries || [];
   const metaBits = [];
   if (card.created_by) {
-    metaBits.push(`上传者 ${esc(card.created_by)}`);
+    metaBits.push(`上传者 ${esc(labelFor(state.userLabels, card.created_by))}`);
   }
   if (card.reviewed) {
-    metaBits.push(card.reviewer ? `复核员 ${esc(card.reviewer)}` : "已复核");
+    metaBits.push(
+      card.reviewer
+        ? `复核员 ${esc(labelFor(state.userLabels, card.reviewer))}`
+        : "已复核"
+    );
   } else {
     metaBits.push("未复核");
   }
@@ -690,7 +702,9 @@ function markSummaryHtml(card) {
       (status) => `
         <span class="mark-summary-row">
           <b>${esc(status)}</b>
-          ${summary[status].map((user) => esc(user)).join("、")}
+          ${summary[status]
+            .map((user) => esc(labelFor(state.userLabels, user)))
+            .join("、")}
         </span>
       `
     );

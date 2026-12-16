@@ -78,6 +78,22 @@ def build_router(ctx: AppContext) -> APIRouter:
     """Build the user-management router."""
     router = APIRouter(prefix="/api/users")
 
+    @router.get("/directory")
+    async def user_directory(request: Request):
+        """Return minimal account labels for rendering historical records."""
+        current_user(request)
+        users = ctx.auth.list_users()
+        return {
+            "users": [
+                {
+                    "username": user.username,
+                    "label": user.label,
+                    "is_active": user.is_active,
+                }
+                for user in users
+            ]
+        }
+
     @router.get("/assignable")
     async def list_assignable_users(request: Request, card_id: str = ""):
         actor = current_user(request)

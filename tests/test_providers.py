@@ -5,7 +5,14 @@ from __future__ import annotations
 import pytest
 
 from src.providers import selection
+from src.providers.errors import (
+    KIND_AUTH,
+    KIND_BALANCE,
+    KIND_MODEL,
+    classify_provider_response,
+)
 from src.providers.models import (
+    LLMConfig,
     ProviderRecord,
     ProviderUnavailable,
     ProviderValidationError,
@@ -170,6 +177,153 @@ def test_selection_explicit_failure_raises(provider_store, monkeypatch) -> None:
 
     with pytest.raises(ProviderUnavailable):
         selection.select_llm_config("broken", store=provider_store)
+
+
+def test_selection_skips_excluded_provider(provider_store, monkeypatch) -> None:
+    """Allow auto selection to advance after a fatal provider error."""
+    first = provider_store.add(
+        _cloud(
+            "First",
+            "https://first.example/v1",
+            "m1",
+            "sk-" + "x" * 30,
+        )
+    )
+    second = provider_store.add(
+        _cloud(
+            "Second",
+            "https://second.example/v1",
+            "m2",
+            "sk-" + "y" * 30,
+        )
+    )
+    monkeypatch.setattr(
+        selection,
+        "probe_cloud",
+        lambda cfg, timeout=5.0: {
+            "ok": True,
+            "status": 200,
+            "detail": "ok",
+            "unknown": False,
+            "latency_ms": 1,
+        },
+    )
+
+    cfg = selection.select_llm_config(store=provider_store, exclude={first.id})
+
+    assert cfg.backend == second.id
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "kind"),
+    [
+        (
+            402,
+            '{"code":30001,"message":"account balance is insufficient"}',
+            KIND_BALANCE,
+        ),
+        (
+            429,
+            '{"code":30001,"message":"insufficient balance"}',
+            KIND_BALANCE,
+        ),
+        (400, '{"message":"账户余额不足"}', KIND_BALANCE),
+        (
+            400,
+            '{"error":{"message":"The model does not exist"}}',
+            KIND_MODEL,
+        ),
+        (401, '{"message":"invalid api key"}', KIND_AUTH),
+        (429, '{"message":"too many requests"}', None),
+        (400, '{"message":"invalid json schema"}', None),
+    ],
+)
+def test_classify_provider_response(status: int, body: str, kind) -> None:
+    """Classify balance, auth, model and retryable responses."""
+    result = classify_provider_response("SiliconFlow", status, body)
+
+    if kind is None:
+        assert result is None
+        return
+    assert result is not None
+    assert result.kind == kind
+    assert result.status == status
+
+
+class _ProbeResponse:
+    """Minimal response object for provider probe tests."""
+
+    def __init__(self, status_code: int, text: str):
+        self.status_code = status_code
+        self.text = text
+        self.headers: dict[str, str] = {}
+
+
+def _probe_config() -> LLMConfig:
+    return LLMConfig(
+        backend="sf",
+        provider_name="SiliconFlow",
+        provider_type="openai",
+        api_key="x" * 24,
+        base_url="https://api.siliconflow.cn/v1",
+        model="Qwen/Qwen2.5-7B-Instruct",
+        concurrency=1,
+        timeout=5.0,
+        max_retries=2,
+        min_interval=0.0,
+    )
+
+
+def test_provider_probe_reports_balance_error_from_chat(
+    monkeypatch,
+) -> None:
+    """Verify the model is callable and surface chat 402 in connection test."""
+    monkeypatch.setattr(
+        selection.requests,
+        "get",
+        lambda url, headers=None, timeout=None: _ProbeResponse(200, ""),
+    )
+    calls = {"count": 0}
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        calls["count"] += 1
+        assert url.endswith("/chat/completions")
+        assert json["max_tokens"] == 1
+        return _ProbeResponse(
+            402,
+            '{"code":30001,"message":"account balance is insufficient"}',
+        )
+
+    monkeypatch.setattr(selection.requests, "post", fake_post)
+
+    result = selection.probe_provider(_probe_config())
+
+    assert calls["count"] == 1
+    assert result["ok"] is False
+    assert "SiliconFlow" in result["detail"]
+    assert "余额不足" in result["detail"]
+    assert "402" in result["detail"]
+
+
+def test_provider_probe_confirms_callable_model(monkeypatch) -> None:
+    """Report success only after both model listing and chat succeed."""
+    monkeypatch.setattr(
+        selection.requests,
+        "get",
+        lambda url, headers=None, timeout=None: _ProbeResponse(200, ""),
+    )
+    monkeypatch.setattr(
+        selection.requests,
+        "post",
+        lambda url, headers=None, json=None, timeout=None: _ProbeResponse(
+            200, '{"choices":[]}'
+        ),
+    )
+
+    result = selection.probe_provider(_probe_config())
+
+    assert result["ok"] is True
+    assert result["detail"] == "模型可调用"
 
 
 def test_provider_api_does_not_leak_keys(isolated_config) -> None:

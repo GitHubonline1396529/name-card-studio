@@ -8,7 +8,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
-from .. import config
+from .. import config, messages
 from ..core.status import (
     READY_STATUSES,
     STATUS_COLLECTING,
@@ -19,6 +19,7 @@ from ..core.status import (
     STATUS_PROCESSING,
     STATUS_STALE,
 )
+from ..providers import ProviderFatalError
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from .card_service import CardService
@@ -143,25 +144,102 @@ def run_llm_stage(
     provider: str | None,
     use_llm: bool,
 ) -> list[str]:
-    """Run LLM extraction, or rules only, and return processed card IDs."""
-    extractor = None
-    llm_label = "off"
-    if use_llm:
+    """Run LLM extraction, failing over between auto-selected providers.
+
+    Cards that already succeeded are never sent to another provider. Fatal
+    provider errors stop further dispatch immediately; an explicit provider is
+    never replaced, while auto mode advances to the next candidate.
+
+    Args:
+        service: Card service owning provider state.
+        targets: Cards selected for this batch.
+        summary: Mutable batch summary.
+        report: Progress callback.
+        provider: Explicit provider ID or alias; `None` means auto.
+        use_llm: When false, only rule extraction runs.
+
+    Returns:
+        The processed card IDs, including rule fallbacks.
+    """
+    if not use_llm:
+        return _rules_only(service, targets, summary, report)
+
+    explicit = bool(provider and provider not in {"auto", "off"})
+    pending = list(targets)
+    processed: list[str] = []
+    excluded: set[str] = set()
+    failures: list[str] = []
+    fallback = False
+    while pending:
         try:
-            extractor, llm_label = service._ensure_llm(provider)
-            summary["llm"] = llm_label
+            extractor, llm_label = service._ensure_llm(
+                provider, exclude=excluded
+            )
         except Exception as exc:
-            summary["errors"].append(f"LLM 不可用：{exc}")
+            reason = f"LLM 不可用：{exc}"
+            failures.append(reason)
+            summary["errors"].append(reason)
             report(
                 "llm",
-                0,
+                len(processed),
                 len(targets),
                 f"LLM 不可用，使用规则结果：{exc}",
             )
-
-    if extractor is None:
-        return _rules_only(service, targets, summary, report)
-    return _llm_batch(service, targets, summary, report, extractor, llm_label)
+            fallback = True
+            break
+        summary["llm"] = llm_label
+        report(
+            "llm",
+            len(processed),
+            len(targets),
+            f"{llm_label} 抽取字段…",
+        )
+        try:
+            round_processed, fatal = _llm_batch(
+                service,
+                pending,
+                summary,
+                report,
+                extractor,
+                offset=len(processed),
+                total=len(targets),
+            )
+        finally:
+            service._close_llm()
+        processed.extend(round_processed)
+        done = set(processed)
+        pending = [meta for meta in pending if meta["id"] not in done]
+        if fatal is None:
+            fallback = False
+            break
+        failures.append(str(fatal))
+        summary["errors"].append(str(fatal))
+        log.warning("Provider fatal error: %s", fatal)
+        if explicit:
+            fallback = True
+            break
+        excluded.add(extractor.cfg.backend)
+        fallback = True
+        if not pending:
+            break
+        report(
+            "llm",
+            len(processed),
+            len(targets),
+            messages.PROVIDER_TRY_NEXT.format(reason=fatal),
+        )
+    if pending and fallback:
+        reason = "；".join(dict.fromkeys(failures)) or "没有可用的 Provider"
+        if not explicit:
+            reason = messages.LLM_ALL_PROVIDERS_FAILED.format(reason=reason)
+        report(
+            "llm",
+            len(processed),
+            len(targets),
+            f"使用规则结果：{reason}",
+        )
+        _retry_with_rules(service, pending, processed, reason)
+    return processed
 
 
 def _rules_only(
@@ -187,58 +265,75 @@ def _llm_batch(
     summary: dict,
     report,
     extractor,
-    llm_label: str,
-) -> list[str]:
+    *,
+    offset: int = 0,
+    total: int | None = None,
+) -> tuple[list[str], ProviderFatalError | None]:
+    """Run one concurrent extraction round with one provider.
+
+    Args:
+        service: Card service used to extract cards.
+        targets: Cards not yet processed in this batch.
+        summary: Mutable batch summary.
+        report: Progress callback.
+        extractor: Extractor configured for the active provider.
+        offset: Cards already processed before this round.
+        total: Total batch targets for progress reporting.
+
+    Returns:
+        The successfully processed card IDs and the first fatal provider
+        error, if any. Cards stopped by that error stay unprocessed.
+    """
     workers = _llm_worker_count(service)
-    report("llm", 0, len(targets), f"{llm_label} 抽取字段…")
     aborted = threading.Event()
     counter = {"done": 0}
     counter_lock = threading.Lock()
-    total = len(targets)
+    fatal_holder: list[ProviderFatalError] = []
+    fatal_lock = threading.Lock()
+    total = total if total is not None else len(targets)
 
-    def task(meta: dict) -> bool:
+    def task(meta: dict) -> str:
         if aborted.is_set():
-            return False
+            return "skipped"
         try:
             service._extract_card(meta["id"], extractor)
-            return True
-        except PermissionError:
+            return "done"
+        except ProviderFatalError as exc:
+            with fatal_lock:
+                if not fatal_holder:
+                    fatal_holder.append(exc)
             aborted.set()
-            raise
+            return "fatal"
         except Exception as exc:
             log.warning("LLM extraction failed: %s: %s", meta["id"], exc)
             service._mark_failed(meta["id"], f"LLM 抽取失败：{exc}")
-            return False
+            return "failed"
         finally:
             with counter_lock:
                 counter["done"] += 1
                 report(
                     "llm",
-                    counter["done"],
+                    min(total, offset + counter["done"]),
                     total,
                     "抽取字段…",
                     meta["id"],
                 )
 
-    try:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            outcomes = list(pool.map(task, targets))
-    except PermissionError:
-        aborted.set()
-        outcomes = []
-    processed = (
-        [meta["id"] for meta, ok in zip(targets, outcomes, strict=True) if ok]
-        if outcomes
-        else []
-    )
-    if aborted.is_set():
-        summary["errors"].append("LLM 鉴权失败，后续卡片降级为规则结果")
-        _retry_with_rules(service, targets, processed)
-    return processed
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        outcomes = list(pool.map(task, targets))
+    processed = [
+        meta["id"]
+        for meta, outcome in zip(targets, outcomes, strict=True)
+        if outcome == "done"
+    ]
+    return processed, (fatal_holder[0] if fatal_holder else None)
 
 
 def _retry_with_rules(
-    service: CardService, targets: list[dict], processed: list[str]
+    service: CardService,
+    targets: list[dict],
+    processed: list[str],
+    reason: str = "",
 ) -> None:
     for meta in targets:
         if meta["id"] in processed:
@@ -248,7 +343,7 @@ def _retry_with_rules(
             processed.append(meta["id"])
             continue
         try:
-            service._extract_card(meta["id"], None)
+            service._extract_card(meta["id"], None, fallback_reason=reason)
             processed.append(meta["id"])
         except Exception as exc:
             log.warning("Rule fallback failed: %s: %s", meta["id"], exc)

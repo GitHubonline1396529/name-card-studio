@@ -163,6 +163,12 @@ LLM 给出的语义字段必须能在 OCR 原文中找到依据，也就是 grou
 python main.py batch --provider local
 ```
 
+**提示余额不足或额度耗尽**
+
+Provider 返回 HTTP 402，或 429/400 响应体带余额、欠费、`insufficient_quota` 等业务码时，会显示类似「SiliconFlow 余额不足或额度耗尽 (402)：…」的具体原因。这是 Provider 级致命错误，不会按卡片重复重试：自动模式会切换到下一个候选并只重跑未成功的卡片，显式指定 Provider 时则停止并直接提示原因。请到对应服务充值、检查额度或调整优先级。
+
+「模型配置」里的「测试连接」会发送一次最小对话请求，区分「Key 可访问」与「模型可调用」，可提前发现余额不足、鉴权失败或模型不存在。
+
 **本地模型起不来**
 
 看「模型配置」里本地条目的日志，或直接打开 `output/llama_server_<provider_id>.log`。常见原因：
@@ -176,7 +182,7 @@ python main.py batch --provider local
 
 **没有 Provider 时会怎样**
 
-程序仍可启动、OCR、导出和跑规则批量。只会跳过 LLM 抽取。显式只用规则：
+程序仍可启动、OCR、导出和跑规则批量。只会跳过 LLM 抽取，卡片降级为规则字段并标记 `failed`，错误里会提示没有可用的模型配置。显式只用规则：
 
 ```powershell
 python main.py batch --no-llm     # 全程不出网

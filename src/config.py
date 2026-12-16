@@ -596,6 +596,12 @@ IMAGE_MAX_SIDE = 1600  # 送进 OCR 的最长边，兼顾速度与精度
 MIN_CARD_AREA_RATIO = 0.12  # 四边形面积占整图比例下限，过小认为检测失败
 MAX_CARD_AREA_RATIO = 0.985  # 贴近满幅说明没框住背景，意义不大
 MAX_CARD_ASPECT = 2.2  # 拉平后长边/短边上限，过高说明只框到卡片内部色块
+# 矫正结果可疑时，再用未矫正原图识别一次，取文字更完整的结果
+RECTIFY_SUSPECT_AREA_RATIO = 0.5  # 四边形占整图比例低于此值视为可疑
+RECTIFY_SUSPECT_ASPECT = 1.9  # 拉平后长边/短边超过此值视为可疑
+RECTIFY_SUSPECT_EDGE_RATIO = 0.5  # 贴住裁切边界的行框占比达到此值视为可疑
+RECTIFY_EDGE_MARGIN = 0.015  # 行框距边界的容差，占对应边长的比例
+RECTIFY_FALLBACK_GAIN = 1.05  # 原图质量需超出矫正结果的比例才替换
 ENABLE_RECTIFY = True
 
 # ---------------------------------------------------------------- OCR 参数

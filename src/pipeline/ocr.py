@@ -186,7 +186,15 @@ def _recognize(img: np.ndarray) -> OCRResult:
     return OCRResult(lines=lines)
 
 
-def _quality(result: OCRResult) -> float:
+def quality(result: OCRResult) -> float:
+    """Score a candidate result by recognised characters and confidence.
+
+    Args:
+        result: Recognition result to score.
+
+    Returns:
+        Character count multiplied by mean line confidence, `0.0` when empty.
+    """
     if not result.lines:
         return 0.0
     chars = sum(len(line.text) for line in result.lines)
@@ -237,13 +245,13 @@ def run(img: np.ndarray, allow_multi_angle: bool = True) -> OCRResult:
         ):
             break
 
-    best = max(candidates, key=_quality)
+    best = max(candidates, key=quality)
 
-    if _quality(best) < 40 or best.mean_score < config.LOW_MEAN_SCORE:
+    if quality(best) < 40 or best.mean_score < config.LOW_MEAN_SCORE:
         try:
             res = _recognize(preprocess.enhance(img))
             res.enhanced = True
-            if _quality(res) > _quality(best):
+            if quality(res) > quality(best):
                 best = res
         except Exception:
             pass

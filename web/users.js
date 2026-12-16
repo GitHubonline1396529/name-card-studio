@@ -1,6 +1,6 @@
 /* User management: list, create, change role, disable and reset passwords. */
 
-import { $, api, esc, fmtTime, toast } from "./shared.js";
+import { $, api, copyText, esc, fmtTime, toast } from "./shared.js";
 
 let options = { isSu: false, currentUsername: "" };
 let initialized = false;
@@ -300,12 +300,12 @@ export function initUsersView(config) {
     $("#temp-done").addEventListener("click", closeTempDialog);
     $("#temp-dialog-close").addEventListener("click", closeTempDialog);
     $("#temp-copy").addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText($("#temp-password").value);
+      const field = $("#temp-password");
+      if (await copyText(field.value)) {
         toast("已复制一次性密码", "ok");
-      } catch (_) {
-        $("#temp-password").select();
-        toast("请手动复制选中的密码");
+      } else {
+        field.select();
+        toast("复制失败，请手动复制选中的密码", "err");
       }
     });
   }

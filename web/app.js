@@ -3,6 +3,7 @@
 import {
   $,
   api,
+  copyText,
   esc,
   fmtTime,
   onMediaChange,
@@ -510,11 +511,10 @@ function renderDetail(card) {
   const idBtn = $("#detail-id");
   idBtn.textContent = `ID ${card.id}`;
   idBtn.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(card.id);
+    if (await copyText(card.id)) {
       toast("已复制 ID", "ok");
-    } catch (_) {
-      toast(card.id);
+    } else {
+      toast("复制失败，请手动选择 ID", "err");
     }
   };
 

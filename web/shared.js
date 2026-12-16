@@ -72,6 +72,65 @@ let toastTimer = null;
 let csrfToken = "";
 
 /**
+ * Copy text to the clipboard, with a fallback for insecure contexts.
+ *
+ * `navigator.clipboard` is unavailable when the page is opened over plain
+ * HTTP on a LAN address, which is how phones normally reach this app.
+ *
+ * @param {string} text - Text to copy.
+ * @returns {Promise<boolean>} Whether the text reached the clipboard.
+ */
+export async function copyText(text) {
+  const value = String(text ?? "");
+  if (!value) {
+    return false;
+  }
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch (_) {
+      /* fall through to the legacy path */
+    }
+  }
+  return legacyCopy(value);
+}
+
+/**
+ * Copy text with a hidden textarea and `document.execCommand`.
+ *
+ * @param {string} text - Text to copy.
+ * @returns {boolean} Whether the browser reported a successful copy.
+ */
+function legacyCopy(text) {
+  if (typeof document.execCommand !== "function") {
+    return false;
+  }
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "-1000px";
+  area.style.left = "-1000px";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  const previous = document.activeElement;
+  area.select();
+  area.setSelectionRange(0, area.value.length);
+  let copied;
+  try {
+    copied = document.execCommand("copy");
+  } catch (_) {
+    copied = false;
+  }
+  area.remove();
+  if (previous?.focus) {
+    previous.focus();
+  }
+  return copied;
+}
+
+/**
  * Store the CSRF token used by subsequent mutating requests.
  *
  * @param {string} token - Token returned by the session API.

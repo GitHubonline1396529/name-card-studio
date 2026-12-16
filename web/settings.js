@@ -1,6 +1,6 @@
 /* App settings: write config/app.yaml while preserving comments and extra keys. */
 
-import { $, api, esc, toast } from "./shared.js";
+import { $, api, copyText, esc, toast } from "./shared.js";
 
 const MODE_HINTS = {
   local: "启动后默认拒绝局域网请求，可在下方开启广播。",
@@ -199,10 +199,9 @@ async function refreshShare() {
     panel.classList.remove("hidden");
     body.querySelectorAll(".share-copy").forEach((button) => {
       button.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(button.dataset.url);
+        if (await copyText(button.dataset.url)) {
           toast("地址已复制", "ok");
-        } catch (_) {
+        } else {
           toast("复制失败，请手动选择地址", "err");
         }
       });
@@ -320,11 +319,10 @@ async function toggleBroadcast() {
 }
 
 async function copyRestartCommand() {
-  try {
-    await navigator.clipboard.writeText(restartCommand());
+  if (await copyText(restartCommand())) {
     toast("重启命令已复制", "ok");
-  } catch (_) {
-    toast(`请手动执行：${restartCommand()}`, "err");
+  } else {
+    toast(`复制失败，请手动执行：${restartCommand()}`, "err");
   }
 }
 

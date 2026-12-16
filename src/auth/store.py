@@ -99,8 +99,12 @@ class User:
 
     @property
     def label(self) -> str:
-        """Return the display name with the login name as fallback."""
-        return self.display_name or self.username
+        """Return the display name with a role-aware login-name fallback."""
+        if self.display_name:
+            return self.display_name
+        if self.role == ROLE_SU:
+            return messages.ROLE_LABELS[ROLE_SU]
+        return self.username
 
 
 @dataclass(frozen=True)
@@ -235,6 +239,15 @@ class AuthStore:
         with self._connection() as conn:
             rows = conn.execute("SELECT * FROM users ORDER BY id").fetchall()
         return [_user(row) for row in rows]
+
+    def label_map(self) -> dict[str, str]:
+        """Return login-name to display-label mappings for all accounts.
+
+        Returns:
+            A mapping for every account, including disabled ones, used to
+            render historical ownership and marks.
+        """
+        return {user.username: user.label for user in self.list_users()}
 
     # ------------------------------------------------------------ 账号
     def create_user(

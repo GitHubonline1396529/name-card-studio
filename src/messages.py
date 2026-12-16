@@ -76,7 +76,7 @@ SETTINGS_MODE_INVALID = "运行模式必须是 local 或 proxy"
 SETTINGS_PORT_INVALID = "端口必须是 1 到 65535 的整数"
 SETTINGS_UPLOAD_MAX_SIDE_INVALID = "图片最长边必须是 0 到 6000 的整数"
 SETTINGS_UPLOAD_QUALITY_INVALID = "JPEG 质量必须是 0.4 到 1.0 之间的数字"
-SETTINGS_NETWORK_SU_ONLY = "只有超级管理员可以修改网络模式"
+SETTINGS_NETWORK_SU_ONLY = "只有系统管理员可以修改网络模式"
 SETTINGS_SHARE_URL_INVALID = "只能为当前检测到的局域网地址生成二维码"
 SETTINGS_BROADCAST_BODY_INVALID = "局域网广播请求格式不正确"
 SETTINGS_BROADCAST_UNAVAILABLE = "当前进程只监听回环地址，无法开启局域网广播"
@@ -183,7 +183,7 @@ AUTH_PASSWORD_CHANGE_REQUIRED = "首次登录需要先修改密码"
 AUTH_LOGGED_OUT = "已退出登录"
 AUTH_USER_BODY_INVALID = "用户信息请求格式不正确"
 AUTH_USER_DELETED = "已停用用户 {username}，历史数据保留"
-ROLE_LABELS = {"su": "超级管理员", "admin": "管理员", "user": "普通用户"}
+ROLE_LABELS = {"su": "系统管理员", "admin": "管理员", "user": "普通用户"}
 
 LOCAL_SERVER_NOT_LOCAL = "这个 Provider 不是本地 llama.cpp。"
 LOCAL_SERVER_ALREADY_RUNNING = "本地服务已经在运行。"

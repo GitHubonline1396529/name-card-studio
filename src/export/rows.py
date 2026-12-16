@@ -38,6 +38,14 @@ def display_time(meta: dict) -> str:
     )
 
 
+def _display_user(username: object, labels: dict[str, str] | None) -> str:
+    """Return an account label, falling back to the login name."""
+    name = str(username or "")
+    if not name:
+        return ""
+    return (labels or {}).get(name) or name
+
+
 def write_data_row(
     ws: Worksheet,
     row: int,
@@ -49,6 +57,7 @@ def write_data_row(
     image_paths: list[str],
     first_abs: str,
     owners: dict[str, set[str]],
+    user_labels: dict[str, str] | None = None,
 ) -> None:
     """Write one entry row to the data sheet."""
     card_id = meta["id"]
@@ -64,17 +73,20 @@ def write_data_row(
         for name in config.FIELDS
     ]
     values.append(config.relationship_value(meta, "nature"))
-    values.append(meta.get(config.COOPERATOR_FIELD, ""))
+    values.append(
+        _display_user(meta.get(config.COOPERATOR_FIELD, ""), user_labels)
+    )
     values += [
-        "、".join(summary[status]) for status in config.WECHAT_MARK_OPTIONS
+        "、".join(_display_user(user, user_labels) for user in summary[status])
+        for status in config.WECHAT_MARK_OPTIONS
     ]
     values += [
         image_count,
         "\n".join(image_paths),
         round(float(entry.get("confidence") or 0.0), 2),
         "是" if entry_needs_review else "否",
-        meta.get("reviewer", ""),
-        meta.get("created_by", ""),
+        _display_user(meta.get("reviewer", ""), user_labels),
+        _display_user(meta.get("created_by", ""), user_labels),
         "；".join(entry_reasons),
         display_time(meta),
         model_label(meta),

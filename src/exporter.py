@@ -11,10 +11,22 @@ from pathlib import Path
 from openpyxl.utils import get_column_letter
 
 from . import config
+from .auth import AuthStore
 from .export import duplicates, rows
 from .storage.card_store import CardStore
 
 log = logging.getLogger(__name__)
+
+
+def _load_user_labels() -> dict[str, str]:
+    """Return display-name labels from the existing authentication database."""
+    if not config.AUTH_DB_PATH.exists():
+        return {}
+    try:
+        return AuthStore().label_map()
+    except Exception as exc:
+        log.warning("Could not load user display names: %s", exc)
+        return {}
 
 
 def _backup_daily(path: Path) -> None:
@@ -43,11 +55,21 @@ def _rel(path: Path) -> str:
 
 
 def export_cards(
-    store: CardStore | None = None, path: Path | None = None
+    store: CardStore | None = None,
+    path: Path | None = None,
+    user_labels: dict[str, str] | None = None,
 ) -> Path:
-    """Export every card with entries to the target workbook."""
+    """Export every card with entries to the target workbook.
+
+    Args:
+        store: Card library to read; defaults to the configured library.
+        path: Target workbook; defaults to the configured Excel path.
+        user_labels: Login-name to display-label mapping; when omitted, labels
+            are read from the existing authentication database if present.
+    """
     store = store or CardStore()
     path = Path(path or config.EXCEL_PATH)
+    labels = user_labels if user_labels is not None else _load_user_labels()
     cards = [meta for meta in store.iter_cards() if meta.get("entries")]
     cards.sort(key=lambda meta: meta.get("created_at", ""))
     owners = duplicates.build_owners(cards)
@@ -83,6 +105,7 @@ def export_cards(
                 image_paths=image_paths,
                 first_abs=first_abs,
                 owners=owners,
+                user_labels=labels,
             )
             row += 1
 

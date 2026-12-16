@@ -41,7 +41,7 @@ def _blocking_export(monkeypatch) -> tuple[threading.Event, threading.Event]:
     started = threading.Event()
     release = threading.Event()
 
-    def fake_export(_store):
+    def fake_export(_store, **_kwargs):
         started.set()
         release.wait(10)
         return "blocked.xlsx"

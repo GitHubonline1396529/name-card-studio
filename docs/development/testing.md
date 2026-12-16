@@ -55,7 +55,7 @@ npm run check
 | `tests/test_merge.py` | grounding、地址选择、职位拆分、去重键 |
 | `tests/test_card_store.py` | 建卡、补图、删图、索引重建、回收站、轻量列表字段、微信标记、性质、字段编辑与复核状态 |
 | `tests/test_batch.py` | 批量目标选择，含已复核卡在 `force` 下仍跳过 |
-| `tests/test_exporter.py` | 工作表、列顺序、跟进状态列、合作业务员列、复核列、重复标记、占用回退 |
+| `tests/test_exporter.py` | 工作表、列顺序、跟进状态列、合作业务员列、复核列、重复标记、占用回退与用户列显示名映射 |
 | `tests/test_config.py` | `config/app.yaml` 读取、默认回退、限流字段截断、代理信任与首次生成 |
 | `tests/test_providers.py` | Provider CRUD、名称与配置查重、密钥接口、模型预览、路径脱敏、选择与 HTTP 接口 |
 | `tests/test_migration_script.py` | 旧 `.env` 一次性迁移、dry-run、备份与删除 |
@@ -70,13 +70,14 @@ npm run check
 | `tests/test_cli_user.py` | `user init-su`、`create`、`list`、`reset-password`、`unlock` 与 `serve` 启动检查 |
 | `tests/test_cli_serve.py` | `serve` 的监听地址、广播闸门、代理信任参数与 `*` 警告 |
 | `tests/test_web_auth.py` | 登录页、会话 cookie、401/403、CSRF、登出、改密轮换、首次改密、三层限流、重启后仍锁定、CLI 解锁与代理头信任 |
-| `tests/test_users_api.py` | 用户列表、创建、一次性密码、软删除、角色矩阵与管理员边界 |
+| `tests/test_users_api.py` | 用户目录接口、登录与敏感字段边界、显示名更新、一次性密码、软删除、角色矩阵与管理员边界 |
 | `tests/test_web_settings.py` | 应用配置读写、YAML 注释与未知字段保留、非法值、配置权限与 Provider 读写拆分 |
 | `tests/test_web_jobs.py` | 任务归属检查、管理员可见性、批量与导出占用、未知任务 404 |
 | `tests/test_web_security.py` | 三层限流的阈值、跨地址与跨用户名、成功清零、锁定过期与窗口重置、状态跨实例保留 |
 | `tests/web/shared.test.js` | HTML 转义、短 ID、时间格式与前端共享工具 |
 | `tests/web/archive-model.test.js` | 归档筛选、搜索、标题与卡片合并逻辑 |
 | `tests/web/data-view-model.test.js` | 合作业务员搜索过滤、显示名回退与角色操作状态 |
+| `tests/web/user-directory-model.test.js` | 用户目录显示名映射、登录名回退与搜索文本 |
 
 ## 手动走查
 

@@ -60,7 +60,9 @@ def build_router(ctx: AppContext) -> APIRouter:
 
         def task(progress):
             progress({"stage": "export", "message": "生成 Excel…"})
-            path = exporter.export_cards(ctx.store)
+            path = exporter.export_cards(
+                ctx.store, user_labels=ctx.auth.label_map()
+            )
             return {"exported": str(path)}
 
         job_id = ctx.jobs.submit("export", task, owner=actor.username)

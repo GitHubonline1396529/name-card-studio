@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 本地 llama.cpp Provider 新增 `start_on_boot` 配置与「启动应用时自动唤起」复选框：勾选并保存后，WebUI 启动时会在后台拉起本地服务；启动失败只写日志，不影响页面打开，退出时仍按 `stop_on_exit` 处理。
+
 ## [0.2.0b3] - 2026-12-16
 
 ### Added

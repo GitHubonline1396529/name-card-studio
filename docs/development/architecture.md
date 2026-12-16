@@ -81,7 +81,7 @@
 3. 设置或修改 API Key 时，前端打开小对话框，`POST /api/providers/{id}/key` 调用 `src/providers/secrets.py` 用 Fernet 加密后立即落盘；主密钥优先来自系统钥匙串，其次来自用户配置目录。本地服务日志回传前用 `redact_text` 去掉绝对路径。
 4. 自动选择按数组顺序遍历启用的 Provider，云端请求 `/models`，本地检查 `/health` 与文件。
 5. 本地 llama.cpp 由 `LocalServerManager` 独立管理，WebUI 可以随时启动、停止、重启和查看日志。
-6. 应用启动不拉起本地服务；应用退出按 `stop_on_exit` 停止本程序启动的进程。
+6. 应用启动在后台线程中拉起启用了 `start_on_boot` 的本地服务，失败只写日志；应用退出按 `stop_on_exit` 停止本程序启动的进程。
 7. 普通用户只能读 Provider 列表、本地目录与本地状态；其余接口在服务端要求 admin 或 `su`。
 
 ## 应用配置与局域网广播数据流

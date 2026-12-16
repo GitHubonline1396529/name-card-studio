@@ -63,6 +63,7 @@ providers:
 | `threads` | CPU 线程数 |
 | `ngl` | GPU 层数，`0` 表示纯 CPU |
 | `autostart` | 批量任务是否允许自动拉起 |
+| `start_on_boot` | 应用启动时是否自动唤起本地服务，默认 `false` |
 | `stop_on_exit` | 应用退出时是否停止本程序启动的进程 |
 | `start_timeout` | 等待模型加载的超时秒数 |
 | `extra_args` | 追加到命令行的参数列表 |
@@ -80,6 +81,7 @@ providers:
     threads: 8
     ngl: 99
     autostart: true
+    start_on_boot: false
     stop_on_exit: true
     start_timeout: 180
     extra_args: []

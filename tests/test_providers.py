@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 
 from src.providers import selection
@@ -20,6 +22,7 @@ def test_default_store_creates_disabled_local(provider_store) -> None:
     assert records[0].id == "local"
     assert records[0].is_local
     assert records[0].enabled is False
+    assert records[0].start_on_boot is False
 
 
 def test_provider_crud_and_reorder(provider_store) -> None:
@@ -491,6 +494,155 @@ def test_local_status_payload_omits_log_path(provider_store) -> None:
 
     assert "log_path" not in status
     assert status["model_path"] == "models/a.gguf"
+
+
+def test_start_on_boot_config_round_trip(provider_store) -> None:
+    """Persist start_on_boot through YAML, public payload and runtime."""
+    record = provider_store.add(
+        {
+            "name": "本地自启",
+            "type": "llama_cpp",
+            "model_path": "models/a.gguf",
+            "host": "127.0.0.1",
+            "port": 19013,
+            "start_on_boot": True,
+        }
+    )
+
+    assert record.start_on_boot is True
+    reloaded = provider_store.get(record.id)
+    assert reloaded.start_on_boot is True
+    assert reloaded.public()["start_on_boot"] is True
+    mapping = reloaded.to_mapping()
+    assert mapping["start_on_boot"] is True
+    assert ProviderRecord.from_mapping(mapping).start_on_boot is True
+    cfg = reloaded.to_llm_config(provider_store.secret_box)
+    assert cfg.local is not None
+    assert cfg.local.start_on_boot is True
+
+
+def test_provider_api_accepts_start_on_boot(isolated_config) -> None:
+    """Create and toggle start_on_boot through the provider API."""
+    client = make_web_client()
+    created = client.post(
+        "/api/providers",
+        json={
+            "name": "本地自启",
+            "type": "llama_cpp",
+            "model_path": "models/a.gguf",
+            "host": "127.0.0.1",
+            "port": 19014,
+            "start_on_boot": True,
+        },
+    )
+
+    assert created.status_code == 200
+    provider = created.json()["provider"]
+    assert provider["start_on_boot"] is True
+
+    updated = client.put(
+        f"/api/providers/{provider['id']}",
+        json={"start_on_boot": False},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["provider"]["start_on_boot"] is False
+
+
+def test_local_manager_starts_only_enabled_boot_providers(
+    provider_store, monkeypatch, caplog
+) -> None:
+    """Start enabled local boot providers and isolate failures."""
+    from src.llm.local_server import LocalServerManager, ServerStartError
+
+    provider_store.add(
+        {
+            "id": "boot-local",
+            "name": "本地自启",
+            "type": "llama_cpp",
+            "model_path": "models/a.gguf",
+            "host": "127.0.0.1",
+            "port": 19015,
+            "start_on_boot": True,
+        }
+    )
+    provider_store.add(
+        {
+            "id": "broken-local",
+            "name": "本地损坏",
+            "type": "llama_cpp",
+            "model_path": "models/b.gguf",
+            "host": "127.0.0.1",
+            "port": 19016,
+            "start_on_boot": True,
+        }
+    )
+    provider_store.add(
+        {
+            "id": "manual-local",
+            "name": "本地手动",
+            "type": "llama_cpp",
+            "model_path": "models/c.gguf",
+            "host": "127.0.0.1",
+            "port": 19017,
+        }
+    )
+    provider_store.add(
+        {
+            "id": "disabled-local",
+            "name": "本地禁用",
+            "type": "llama_cpp",
+            "enabled": False,
+            "model_path": "models/d.gguf",
+            "host": "127.0.0.1",
+            "port": 19018,
+            "start_on_boot": True,
+        }
+    )
+    provider_store.add(
+        {
+            "id": "boot-cloud",
+            "name": "云端自启",
+            "type": "openai",
+            "base_url": "https://boot.example/v1",
+            "api_key": "sk-" + "b" * 30,
+            "model": "m",
+            "start_on_boot": True,
+        }
+    )
+    started: list[tuple[str, bool]] = []
+
+    def fake_start(provider_id: str, *, wait: bool = False) -> dict:
+        started.append((provider_id, wait))
+        if provider_id == "broken-local":
+            raise ServerStartError("boom")
+        return {"state": "starting"}
+
+    manager = LocalServerManager(provider_store)
+    monkeypatch.setattr(manager, "start", fake_start)
+    manager.start_on_boot()
+
+    assert started == [("boot-local", False), ("broken-local", False)]
+    assert "broken-local" in caplog.text
+    assert "boom" in caplog.text
+
+
+def test_web_lifespan_invokes_boot_start(isolated_config, monkeypatch) -> None:
+    """Call the boot hook from the WebUI lifespan in the background."""
+    from fastapi.testclient import TestClient
+
+    from src.llm.local_server import LocalServerManager
+    from src.web import app as app_module
+
+    called = threading.Event()
+    monkeypatch.setattr(app_module, "_warmup", lambda: None)
+    monkeypatch.setattr(
+        LocalServerManager,
+        "start_on_boot",
+        lambda self: called.set(),
+    )
+
+    with TestClient(app_module.create_app()):
+        assert called.wait(2.0)
 
 
 def test_duplicate_key_is_caught_when_other_fields_match(

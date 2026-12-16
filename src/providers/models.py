@@ -178,6 +178,7 @@ class LocalServerConfig:
         threads: Number of CPU threads used for generation.
         ngl: Layers offloaded to the GPU; `0` keeps everything on the CPU.
         autostart: Whether batch jobs may start the server automatically.
+        start_on_boot: Whether app startup starts the server automatically.
         stop_on_exit: Whether app shutdown stops a process started here.
         start_timeout: Seconds to wait for the health endpoint.
         extra_args: Additional command line arguments appended verbatim.
@@ -191,6 +192,7 @@ class LocalServerConfig:
     threads: int
     ngl: int
     autostart: bool
+    start_on_boot: bool
     stop_on_exit: bool
     start_timeout: float
     extra_args: tuple[str, ...] = ()
@@ -323,6 +325,7 @@ class ProviderRecord:
     threads: int = 8
     ngl: int = 99
     autostart: bool = True
+    start_on_boot: bool = False
     stop_on_exit: bool = True
     start_timeout: float = 180.0
     extra_args: list[str] = field(default_factory=list)
@@ -395,6 +398,7 @@ class ProviderRecord:
             "threads",
             "ngl",
             "autostart",
+            "start_on_boot",
             "stop_on_exit",
             "start_timeout",
             "extra_args",
@@ -453,6 +457,7 @@ class ProviderRecord:
             threads=_as_int(data.get("threads"), 8, 1),
             ngl=_as_int(data.get("ngl"), 99, 0),
             autostart=_as_bool(data.get("autostart"), True),
+            start_on_boot=_as_bool(data.get("start_on_boot"), False),
             stop_on_exit=_as_bool(data.get("stop_on_exit"), True),
             start_timeout=_as_float(data.get("start_timeout"), 180.0, 10.0),
             extra_args=_as_list(data.get("extra_args")),
@@ -524,6 +529,7 @@ class ProviderRecord:
                     "threads": self.threads,
                     "ngl": self.ngl,
                     "autostart": self.autostart,
+                    "start_on_boot": self.start_on_boot,
                     "stop_on_exit": self.stop_on_exit,
                     "start_timeout": self.start_timeout,
                     "extra_args": list(self.extra_args),
@@ -563,6 +569,7 @@ class ProviderRecord:
                     "threads": self.threads,
                     "ngl": self.ngl,
                     "autostart": self.autostart,
+                    "start_on_boot": self.start_on_boot,
                     "stop_on_exit": self.stop_on_exit,
                     "start_timeout": self.start_timeout,
                     "extra_args": list(self.extra_args),
@@ -624,6 +631,7 @@ class ProviderRecord:
                 threads=self.threads,
                 ngl=self.ngl,
                 autostart=self.autostart,
+                start_on_boot=self.start_on_boot,
                 stop_on_exit=self.stop_on_exit,
                 start_timeout=self.start_timeout,
                 extra_args=tuple(self.extra_args),

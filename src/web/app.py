@@ -75,6 +75,14 @@ def _warmup() -> None:
         log.warning("OCR warmup failed: %s", exc)
 
 
+def _boot_local_servers(local_servers: LocalServerManager) -> None:
+    """Start local providers configured for boot without blocking startup."""
+    try:
+        local_servers.start_on_boot()
+    except Exception as exc:
+        log.warning("Local server boot start failed: %s", exc)
+
+
 def _build_app() -> FastAPI:
     """Create the application, its stores, routes and error handlers."""
     store = CardStore()
@@ -106,6 +114,12 @@ def _build_app() -> FastAPI:
                 )
                 store.save(meta)
         threading.Thread(target=_warmup, daemon=True).start()
+        threading.Thread(
+            target=_boot_local_servers,
+            args=(local_servers,),
+            name="local-server-boot",
+            daemon=True,
+        ).start()
         yield
         local_servers.stop_all()
 

@@ -26,6 +26,7 @@ providers:
     threads: 8
     ngl: 99
     autostart: true
+    start_on_boot: false
     stop_on_exit: true
     start_timeout: 180
     extra_args: []

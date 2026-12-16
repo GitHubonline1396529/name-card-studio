@@ -12,10 +12,20 @@
 | `web.port` | `8765` | WebUI 端口 |
 | `web.auto_open` | `true` | 启动时是否自动打开浏览器 |
 | `web.theme` | `auto` | 默认主题，可选 `light`、`dark` 或 `auto`；浏览器里手动切换后以本地选择为准 |
+| `web.trusted_proxies` | `127.0.0.1` | 允许携带 `X-Forwarded-*` 的来源，逗号分隔的 IP、CIDR 或 `*` |
 | `prompts.language` | `zh` | 提示词目录名，对应 `config/prompts/<language>/` |
 | `extraction.preferred_language` | `zh` | 字段语言偏好，同一字段有中英文写法时优先输出该语言；留空跟随 `prompts.language` |
 | `auth.session_ttl_hours` | `12` | 登录有效期 (小时)，范围 1 到 720；过期后需要重新登录 |
 | `auth.cookie_name` | `ncs_session` | 浏览器保存 session 的 cookie 名称 |
+| `auth.login_pair_limit` | `5` | 同一来源地址与登录名的失败次数上限，范围 1 到 1000 |
+| `auth.login_pair_window_seconds` | `300` | 地址与登录名维度的统计窗口，单位秒，范围 10 到 604800 |
+| `auth.login_pair_lock_seconds` | `300` | 地址与登录名维度达到上限后的锁定时长，单位秒 |
+| `auth.login_account_limit` | `20` | 同一登录名跨地址的失败次数上限，范围 1 到 1000 |
+| `auth.login_account_window_seconds` | `1800` | 账号维度的统计窗口，单位秒 |
+| `auth.login_account_lock_seconds` | `900` | 账号维度达到上限后的锁定时长，单位秒 |
+| `auth.login_ip_limit` | `100` | 同一来源地址跨登录名的失败次数上限，范围 1 到 10000 |
+| `auth.login_ip_window_seconds` | `600` | 来源地址维度的统计窗口，单位秒 |
+| `auth.login_ip_lock_seconds` | `600` | 来源地址维度达到上限后的锁定时长，单位秒 |
 | `upload.max_side` | `2400` | 手机上传压缩后的最长边，`0` 表示不缩放 |
 | `upload.jpeg_quality` | `0.85` | 手机上传 JPEG 质量，范围 0.4 到 1.0 |
 
@@ -27,6 +37,7 @@ web:
   port: 8765
   auto_open: true
   theme: auto
+  trusted_proxies: 127.0.0.1
 
 prompts:
   language: zh
@@ -37,6 +48,15 @@ extraction:
 auth:
   session_ttl_hours: 12
   cookie_name: ncs_session
+  login_pair_limit: 5
+  login_pair_window_seconds: 300
+  login_pair_lock_seconds: 300
+  login_account_limit: 20
+  login_account_window_seconds: 1800
+  login_account_lock_seconds: 900
+  login_ip_limit: 100
+  login_ip_window_seconds: 600
+  login_ip_lock_seconds: 600
 
 upload:
   max_side: 2400
@@ -49,6 +69,22 @@ upload:
 
 `auth.session_ttl_hours` 在读取时会被限制在 1 到 720 之间，非法值回落到 12。`auth.cookie_name` 为空时回落到 `ncs_session`。`upload.max_side` 会被限制在 0 到 6000，`upload.jpeg_quality` 会被限制在 0.4 到 1.0。保存后，`session_ttl_hours` 立即作用于新登录的会话；修改 `cookie_name` 会让当前浏览器立即失去会话，需要重新登录。`web.mode` 与 `web.port` 需要重启服务；局域网广播可立即开启或停止，但每次启动都默认关闭。
 
+### 登录限流
+
+`auth.login_*` 控制三层登录限流，三层同时生效，登录前取最大剩余锁定时长：
+
+| 维度 | 含义 | 默认值 |
+|---|---|---|
+| `pair` | 来源地址 + 登录名 | 5 次失败 / 300 秒窗口，锁定 300 秒 |
+| `account` | 登录名跨地址 | 20 次失败 / 1800 秒窗口，锁定 900 秒 |
+| `ip` | 来源地址跨登录名 | 100 次失败 / 600 秒窗口，锁定 600 秒 |
+
+`limit` 非法值回落到默认值，`window_seconds` 与 `lock_seconds` 限制在 10 到 604800 秒。计数保存在 `data/auth.db`，重启不会清空；成功登录会清除当前来源与账号的记录。锁定期结束后重新计数。达到上限时接口返回 429 与 `Retry-After`，立即恢复用 `python main.py user unlock`，见[命令行](../usage/cli.md#用户与登录)。这些字段只能改 YAML，页面不提供编辑，修改后需要重启服务。
+
+### 代理信任
+
+`web.trusted_proxies` 接受逗号分隔的 IP、CIDR 或 `*`。只有直接来源命中该列表时，uvicorn 才会采用 `X-Forwarded-For` 与 `X-Forwarded-Proto`；应用只按重写后的 scheme 判断 HTTPS。同机 Caddy 保持默认 `127.0.0.1`；Docker、WSL、异机代理或容器网络需要填入代理的实际来源地址或网段。`*` 只允许在端口仅由受信代理访问时使用，否则客户端可以伪造来源地址，绕过来源级限流。
+
 `extraction.preferred_language` 目前支持 `zh` 与 `en`。取值无法识别时会关闭字段语言校验，并在日志里提示一次。
 
 `web.theme` 只提供安装级默认值：浏览器里手动切换主题后，选择会覆盖它并保存在 `localStorage`。取值无法识别时回落到 `auto`，即跟随操作系统。
@@ -57,7 +93,7 @@ upload:
 
 ## WebUI 编辑
 
-管理员与 `su` 可以在侧边栏的「应用配置」页面修改上表中的字段，操作步骤与生效时机见[应用配置](../usage/webui-settings.md)。`su` 还可以修改 `web.mode`、`web.port` 与局域网广播，`admin` 对这些项只读。保存时直接写回 `config/app.yaml`，保留文件里的注释、键顺序与未知字段；局域网广播只存在于进程内存，不写入配置。
+管理员与 `su` 可以在侧边栏的「应用配置」页面修改上表中的字段，操作步骤与生效时机见[应用配置](../usage/webui-settings.md)。`su` 还可以修改 `web.mode`、`web.port` 与局域网广播，`admin` 对这些项只读。保存时直接写回 `config/app.yaml`，保留文件里的注释、键顺序与未知字段；局域网广播只存在于进程内存，不写入配置。`auth.login_*` 与 `web.trusted_proxies` 不在页面中，保存其他字段不会覆盖它们。
 
 校验规则：
 

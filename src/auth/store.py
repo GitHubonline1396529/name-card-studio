@@ -11,6 +11,7 @@ import hashlib
 import re
 import secrets
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -20,12 +21,15 @@ from pathlib import Path
 from .. import config, messages
 from ..core.time import now_iso
 from .errors import AuthConflict, AuthError, AuthForbidden, AuthNotFound
-from .passwords import hash_password, verify_password
+from .passwords import burn_password_check, hash_password, verify_password
 from .permissions import ROLE_SU, ROLES, is_role
 
 USERNAME_RE = re.compile(r"^[a-z][a-z0-9_-]{1,31}$")
+MAX_USERNAME_LENGTH = 32
 MAX_DISPLAY_NAME = 64
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+LOGIN_FAILURE_LIMIT = 10000
+LOGIN_FAILURE_RETENTION_SECONDS = 7 * 24 * 3600
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -49,6 +53,21 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+CREATE TABLE IF NOT EXISTS login_failures (
+    scope TEXT NOT NULL,
+    client TEXT NOT NULL DEFAULT '',
+    username TEXT NOT NULL DEFAULT '',
+    failures INTEGER NOT NULL,
+    window_started_at REAL NOT NULL,
+    locked_until REAL NOT NULL,
+    PRIMARY KEY (scope, client, username)
+);
+CREATE INDEX IF NOT EXISTS idx_login_failures_username
+    ON login_failures(scope, username);
+CREATE INDEX IF NOT EXISTS idx_login_failures_client
+    ON login_failures(scope, client);
+CREATE INDEX IF NOT EXISTS idx_login_failures_window
+    ON login_failures(window_started_at);
 """
 
 
@@ -99,6 +118,27 @@ class SessionInfo:
     expires_at: str
 
 
+@dataclass(frozen=True)
+class LoginFailure:
+    """One persisted login-throttle counter.
+
+    Attributes:
+        scope: `pair`, `account` or `ip`.
+        client: Source address; empty for the `account` scope.
+        username: Normalized login name; empty for the `ip` scope.
+        failures: Failed attempts inside the current window.
+        window_started_at: Unix seconds when the window opened.
+        locked_until: Unix seconds until which logins are rejected.
+    """
+
+    scope: str
+    client: str
+    username: str
+    failures: int
+    window_started_at: float
+    locked_until: float
+
+
 class AuthStore:
     """Persist accounts and sessions in one SQLite database."""
 
@@ -115,12 +155,21 @@ class AuthStore:
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     @contextmanager
-    def _connection(self) -> Iterator[sqlite3.Connection]:
-        """Yield a connection inside a commit-or-rollback transaction."""
+    def _connection(
+        self, immediate: bool = False
+    ) -> Iterator[sqlite3.Connection]:
+        """Yield a connection inside a commit-or-rollback transaction.
+
+        Args:
+            immediate: Take the write lock up front so a read-modify-write
+                sequence cannot interleave with another process.
+        """
         conn = sqlite3.connect(self.path, timeout=10)
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
         try:
+            conn.execute("PRAGMA foreign_keys = ON")
+            if immediate:
+                conn.execute("BEGIN IMMEDIATE")
             yield conn
             conn.commit()
         except Exception:
@@ -272,7 +321,10 @@ class AuthStore:
                 disabled.
         """
         row = self._fetch_user_row(username)
-        if row is None or not verify_password(password, row["password_hash"]):
+        if row is None:
+            burn_password_check(password)
+            return None
+        if not verify_password(password, row["password_hash"]):
             return None
         if not bool(row["is_active"]):
             raise AuthError(messages.AUTH_USER_DISABLED)
@@ -555,6 +607,185 @@ class AuthStore:
             )
         return len(expired)
 
+    # ------------------------------------------------------------ 登录限流
+    def get_login_failures(
+        self, keys: list[tuple[str, str, str]]
+    ) -> dict[str, LoginFailure]:
+        """Read throttle counters for several scope keys at once.
+
+        Args:
+            keys: `(scope, client, username)` tuples; missing rows are
+                omitted from the result.
+
+        Returns:
+            A mapping from scope to the stored counter.
+        """
+        if not keys:
+            return {}
+        clauses = " OR ".join(
+            "(scope = ? AND client = ? AND username = ?)" for _ in keys
+        )
+        params: list[str] = []
+        for scope, client, username in keys:
+            params.extend(
+                (scope, (client or "").strip(), _normalize_username(username))
+            )
+        with self._connection() as conn:
+            rows = conn.execute(
+                "SELECT scope, client, username, failures,"
+                f" window_started_at, locked_until FROM login_failures"
+                f" WHERE {clauses}",
+                params,
+            ).fetchall()
+        return {str(row["scope"]): _login_failure(row) for row in rows}
+
+    def save_login_failures(self, states: list[LoginFailure]) -> None:
+        """Insert or update throttle counters and keep the table bounded.
+
+        Args:
+            states: Counters to persist. All of them are written in one
+                immediate transaction so a parallel CLI unlock cannot
+                interleave between the read and the write.
+        """
+        if not states:
+            return
+        now = time.time()
+        with self._connection(immediate=True) as conn:
+            conn.executemany(
+                "INSERT INTO login_failures (scope, client, username,"
+                " failures, window_started_at, locked_until)"
+                " VALUES (?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT(scope, client, username) DO UPDATE SET"
+                " failures = excluded.failures,"
+                " window_started_at = excluded.window_started_at,"
+                " locked_until = excluded.locked_until",
+                [
+                    (
+                        state.scope,
+                        state.client,
+                        state.username,
+                        int(state.failures),
+                        float(state.window_started_at),
+                        float(state.locked_until),
+                    )
+                    for state in states
+                ],
+            )
+            self._trim_login_failures(conn, now)
+
+    def reset_login_failures(self, client: str, username: str) -> int:
+        """Clear the three counters a successful sign-in has just passed.
+
+        Args:
+            client: Source address of the successful request.
+            username: Normalized login name that signed in.
+
+        Returns:
+            Number of deleted rows.
+        """
+        name = _normalize_username(username)
+        with self._connection(immediate=True) as conn:
+            cursor = conn.execute(
+                "DELETE FROM login_failures WHERE"
+                " (scope = 'pair' AND client = ? AND username = ?)"
+                " OR (scope = 'account' AND username = ?)"
+                " OR (scope = 'ip' AND client = ?)",
+                (client, name, name, client),
+            )
+        return int(cursor.rowcount or 0)
+
+    def delete_login_failures_by_username(self, username: str) -> int:
+        """Delete the account row and every address pair of one login name."""
+        name = _normalize_username(username)
+        with self._connection(immediate=True) as conn:
+            cursor = conn.execute(
+                "DELETE FROM login_failures WHERE"
+                " (scope = 'account' AND username = ?)"
+                " OR (scope = 'pair' AND username = ?)",
+                (name, name),
+            )
+        return int(cursor.rowcount or 0)
+
+    def delete_login_failures_by_client(self, client: str) -> int:
+        """Delete the source row and every address pair of one client."""
+        value = (client or "").strip()
+        with self._connection(immediate=True) as conn:
+            cursor = conn.execute(
+                "DELETE FROM login_failures WHERE"
+                " (scope = 'ip' AND client = ?)"
+                " OR (scope = 'pair' AND client = ?)",
+                (value, value),
+            )
+        return int(cursor.rowcount or 0)
+
+    def delete_all_login_failures(self) -> int:
+        """Delete every stored login counter."""
+        with self._connection(immediate=True) as conn:
+            cursor = conn.execute("DELETE FROM login_failures")
+        return int(cursor.rowcount or 0)
+
+    def purge_expired_login_failures(self, now: float | None = None) -> int:
+        """Delete counters whose lock and counting window are long gone.
+
+        Args:
+            now: Unix seconds used for the comparison; defaults to the
+                current system clock.
+
+        Returns:
+            Number of deleted rows.
+        """
+        moment = time.time() if now is None else float(now)
+        with self._connection(immediate=True) as conn:
+            cursor = conn.execute(
+                "DELETE FROM login_failures"
+                " WHERE locked_until <= ? AND window_started_at <= ?",
+                (moment, moment - LOGIN_FAILURE_RETENTION_SECONDS),
+            )
+        return int(cursor.rowcount or 0)
+
+    def count_login_failures(self) -> int:
+        """Return how many throttle rows are stored."""
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS total FROM login_failures"
+            ).fetchone()
+        return int(row["total"])
+
+    def _trim_login_failures(
+        self, conn: sqlite3.Connection, now: float
+    ) -> None:
+        """Drop stale rows, then evict the oldest scopes beyond the cap."""
+        conn.execute(
+            "DELETE FROM login_failures"
+            " WHERE locked_until <= ? AND window_started_at <= ?",
+            (now, now - LOGIN_FAILURE_RETENTION_SECONDS),
+        )
+        total = int(
+            conn.execute(
+                "SELECT COUNT(*) AS total FROM login_failures"
+            ).fetchone()["total"]
+        )
+        excess = total - LOGIN_FAILURE_LIMIT
+        if excess <= 0:
+            return
+        for scope in ("ip", "pair", "account"):
+            if excess <= 0:
+                break
+            rows = conn.execute(
+                "SELECT client, username FROM login_failures"
+                " WHERE scope = ? ORDER BY window_started_at LIMIT ?",
+                (scope, excess),
+            ).fetchall()
+            conn.executemany(
+                "DELETE FROM login_failures"
+                " WHERE scope = ? AND client = ? AND username = ?",
+                [
+                    (scope, str(row["client"]), str(row["username"]))
+                    for row in rows
+                ],
+            )
+            excess -= len(rows)
+
     # ------------------------------------------------------------ 内部
     def _fetch_user_row(self, username: str) -> sqlite3.Row | None:
         """Return a user row by normalized login name."""
@@ -594,6 +825,23 @@ def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def _login_failure(row: sqlite3.Row) -> LoginFailure:
+    """Build a `LoginFailure` from a database row."""
+    return LoginFailure(
+        scope=str(row["scope"]),
+        client=str(row["client"]),
+        username=str(row["username"]),
+        failures=int(row["failures"]),
+        window_started_at=float(row["window_started_at"]),
+        locked_until=float(row["locked_until"]),
+    )
+
+
+def _normalize_username(username: str) -> str:
+    """Return the lower-case login name used in throttle keys."""
+    return (username or "").strip().lower()
+
+
 def _is_future(stamp: str) -> bool:
     """Return whether an ISO timestamp is still in the future."""
     try:
@@ -604,9 +852,13 @@ def _is_future(stamp: str) -> bool:
 
 
 __all__ = [
+    "LOGIN_FAILURE_LIMIT",
+    "LOGIN_FAILURE_RETENTION_SECONDS",
+    "MAX_USERNAME_LENGTH",
     "ROLES",
     "SCHEMA_VERSION",
     "AuthStore",
+    "LoginFailure",
     "SessionInfo",
     "User",
 ]

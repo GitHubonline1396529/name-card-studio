@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from fastapi.testclient import TestClient
 
 from src import config
@@ -14,6 +16,19 @@ COOKIE = config.APP_CONFIG.auth.cookie_name
 
 def _client() -> TestClient:
     return TestClient(create_app())
+
+
+def _short_limits(monkeypatch, **overrides) -> None:
+    """Replace the process-wide auth settings before building an app."""
+    auth = replace(config.APP_CONFIG.auth, **overrides)
+    monkeypatch.setattr(
+        config, "APP_CONFIG", replace(config.APP_CONFIG, auth=auth)
+    )
+
+
+def _client_from(host: str) -> TestClient:
+    """Return a client that looks like the given source address."""
+    return TestClient(create_app(), client=(host, 40000))
 
 
 def _su() -> None:
@@ -88,7 +103,23 @@ def test_login_sets_hardened_cookie(isolated_config) -> None:
 
 
 def test_cookie_is_secure_behind_https_proxy(isolated_config) -> None:
-    """`X-Forwarded-Proto: https` marks the cookie Secure."""
+    """A request that really arrived over HTTPS marks the cookie Secure."""
+    _su()
+    client = TestClient(create_app(), base_url="https://testserver")
+    response = client.post(
+        "/api/auth/login",
+        json={"username": "su", "password": PASSWORD},
+    )
+
+    assert response.status_code == 200
+    cookie = response.headers["set-cookie"].lower()
+    assert "secure" in cookie
+    assert "httponly" in cookie
+    assert "samesite=lax" in cookie
+
+
+def test_forwarded_proto_header_is_not_trusted(isolated_config) -> None:
+    """A plain HTTP client cannot claim HTTPS with a header."""
     _su()
     client = _client()
     response = client.post(
@@ -98,10 +129,7 @@ def test_cookie_is_secure_behind_https_proxy(isolated_config) -> None:
     )
 
     assert response.status_code == 200
-    cookie = response.headers["set-cookie"].lower()
-    assert "secure" in cookie
-    assert "httponly" in cookie
-    assert "samesite=lax" in cookie
+    assert "secure" not in response.headers["set-cookie"].lower()
 
 
 def test_mutating_requests_need_csrf_token(isolated_config) -> None:
@@ -203,6 +231,149 @@ def test_login_is_rate_limited(isolated_config) -> None:
     )
     assert blocked.status_code == 429
     assert blocked.headers["Retry-After"]
+
+
+def test_lock_survives_restart(isolated_config, monkeypatch) -> None:
+    """A new app instance reads the same persisted counters."""
+    _short_limits(
+        monkeypatch,
+        login_pair_limit=2,
+        login_pair_window_seconds=300,
+        login_pair_lock_seconds=300,
+    )
+    _su()
+    payload = {"username": "su", "password": "wrong-password"}
+    for _ in range(2):
+        assert (
+            _client().post("/api/auth/login", json=payload).status_code == 401
+        )
+
+    restarted = _client().post(
+        "/api/auth/login",
+        json={"username": "su", "password": PASSWORD},
+    )
+
+    assert restarted.status_code == 429
+
+
+def test_account_limit_blocks_other_addresses(
+    isolated_config, monkeypatch
+) -> None:
+    """Failures for one name lock it even from a new address."""
+    _short_limits(
+        monkeypatch,
+        login_pair_limit=100,
+        login_account_limit=2,
+        login_account_lock_seconds=900,
+    )
+    _su()
+    payload = {"username": "su", "password": "wrong-password"}
+    for host in ("10.0.0.1", "10.0.0.2"):
+        assert (
+            _client_from(host).post("/api/auth/login", json=payload).status_code
+            == 401
+        )
+
+    blocked = _client_from("10.0.0.3").post(
+        "/api/auth/login",
+        json={"username": "su", "password": PASSWORD},
+    )
+
+    assert blocked.status_code == 429
+
+
+def test_source_limit_blocks_other_names(isolated_config, monkeypatch) -> None:
+    """One address is locked after scanning several names."""
+    _short_limits(
+        monkeypatch,
+        login_pair_limit=100,
+        login_account_limit=100,
+        login_ip_limit=2,
+    )
+    _su()
+    client = _client_from("10.0.0.7")
+    for name in ("alice", "bob"):
+        response = client.post(
+            "/api/auth/login",
+            json={"username": name, "password": "wrong-password"},
+        )
+        assert response.status_code == 401
+
+    blocked = client.post(
+        "/api/auth/login",
+        json={"username": "su", "password": PASSWORD},
+    )
+
+    assert blocked.status_code == 429
+
+
+def test_unlock_restores_login(isolated_config, monkeypatch) -> None:
+    """Deleting the account counter, as `user unlock` does, lifts the lock."""
+    _short_limits(
+        monkeypatch,
+        login_pair_limit=100,
+        login_account_limit=2,
+        login_account_lock_seconds=900,
+    )
+    _su()
+    payload = {"username": "su", "password": "wrong-password"}
+    for host in ("10.0.0.1", "10.0.0.2"):
+        assert (
+            _client_from(host).post("/api/auth/login", json=payload).status_code
+            == 401
+        )
+    blocked = _client_from("10.0.0.3").post(
+        "/api/auth/login",
+        json={"username": "su", "password": PASSWORD},
+    )
+    assert blocked.status_code == 429
+
+    AuthStore().delete_login_failures_by_username("su")
+    allowed = _client_from("10.0.0.3").post(
+        "/api/auth/login",
+        json={"username": "su", "password": PASSWORD},
+    )
+
+    assert allowed.status_code == 200
+
+
+def test_overlong_username_counts_source_only(
+    isolated_config, monkeypatch
+) -> None:
+    """A 33-character name never becomes a database key."""
+    _short_limits(monkeypatch, login_ip_limit=2)
+    _su()
+    client = _client_from("10.0.0.8")
+    payload = {"username": "a" * 33, "password": "wrong-password"}
+
+    for _ in range(2):
+        assert client.post("/api/auth/login", json=payload).status_code == 401
+    blocked = client.post(
+        "/api/auth/login",
+        json={"username": "su", "password": PASSWORD},
+    )
+
+    assert blocked.status_code == 429
+    assert AuthStore().count_login_failures() == 1
+
+
+def test_overlong_password_is_rejected_and_counted(
+    isolated_config, monkeypatch
+) -> None:
+    """A password above the hashing limit fails without reaching scrypt."""
+    _short_limits(monkeypatch, login_pair_limit=2)
+    _su()
+    client = _client()
+    payload = {"username": "su", "password": "x" * 257}
+
+    for _ in range(2):
+        assert client.post("/api/auth/login", json=payload).status_code == 401
+    blocked = client.post(
+        "/api/auth/login",
+        json={"username": "su", "password": PASSWORD},
+    )
+
+    assert blocked.status_code == 429
 
 
 def test_unknown_cookie_is_treated_as_anonymous(isolated_config) -> None:

@@ -13,9 +13,19 @@ def _run_serve(monkeypatch, argv: list[str]) -> dict:
     """Run `serve` with uvicorn replaced and return the captured bind call."""
     calls: dict = {}
 
-    def fake_run(app, *, host: str, port: int, log_level: str) -> None:
+    def fake_run(
+        app,
+        *,
+        host: str,
+        port: int,
+        log_level: str,
+        proxy_headers: bool,
+        forwarded_allow_ips: str,
+    ) -> None:
         calls["host"] = host
         calls["port"] = port
+        calls["proxy_headers"] = proxy_headers
+        calls["forwarded_allow_ips"] = forwarded_allow_ips
 
     monkeypatch.setattr("uvicorn.run", fake_run)
     ensure_su()
@@ -35,7 +45,12 @@ def test_default_local_serves_lan_but_starts_closed(
     """Local binds every interface while the gate defaults to closed."""
     calls = _run_serve(monkeypatch, [])
 
-    assert calls == {"host": "0.0.0.0", "port": config.WEB_PORT}
+    assert calls == {
+        "host": "0.0.0.0",
+        "port": config.WEB_PORT,
+        "proxy_headers": True,
+        "forwarded_allow_ips": "127.0.0.1",
+    }
     assert RUNTIME.lan_available is True
     assert RUNTIME.lan_enabled is False
     assert RUNTIME.can_toggle is True
@@ -73,3 +88,33 @@ def test_custom_wildcard_host_starts_closed(
     assert RUNTIME.lan_available is True
     assert RUNTIME.lan_enabled is False
     assert RUNTIME.can_toggle is True
+
+
+def test_trusted_proxies_are_passed_to_uvicorn(
+    isolated_config, monkeypatch
+) -> None:
+    """The configured proxy list reaches uvicorn's forwarded-header guard."""
+    config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    config.APP_CONFIG_PATH.write_text(
+        "web:\n  trusted_proxies: '10.0.0.0/8'\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(config, "APP_CONFIG", config.load_app_config())
+
+    calls = _run_serve(monkeypatch, [])
+
+    assert calls["forwarded_allow_ips"] == "10.0.0.0/8"
+
+
+def test_wildcard_proxy_warns_on_public_bind(
+    isolated_config, monkeypatch, capsys
+) -> None:
+    """Trusting every peer while binding a LAN address prints a warning."""
+    config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    config.APP_CONFIG_PATH.write_text(
+        "web:\n  trusted_proxies: '*'\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(config, "APP_CONFIG", config.load_app_config())
+
+    _run_serve(monkeypatch, ["--host", "192.168.1.5"])
+
+    assert "警告" in capsys.readouterr().out

@@ -24,13 +24,23 @@ python main.py user init-su
 
 **忘记密码，或登录被锁定**
 
-用管理员账号重置：
+忘记密码时用管理员账号重置：
 
 ```powershell
 python main.py user reset-password 登录名
 ```
 
-重置会注销该用户全部会话，并要求下次登录改密。连续输错 5 次会锁定该地址与用户名的组合，等待提示的秒数结束即可；重启服务也会清空内存里的锁定计数。
+重置会注销该用户全部会话，并要求下次登录改密，但不会清除登录锁定。
+
+登录被锁定后，页面会提示等待秒数。三层限流同时生效，最常见的是地址与登录名的 5 分钟锁；账号锁最长 15 分钟。需要立即恢复时：
+
+```powershell
+python main.py user unlock 登录名      # 解除账号与地址 + 用户名锁定
+python main.py user unlock --ip 地址   # 解除某个来源的锁定
+python main.py user unlock --all       # 清空全部登录锁定
+```
+
+计数保存在 `data/auth.db`，重启服务不会清空。`--ip` 要填服务端看到的来源地址；经过反向代理时通常是代理地址，先确认 `web.trusted_proxies` 是否配置正确。
 
 **依赖装完仍提示找不到模块**
 

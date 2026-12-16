@@ -25,6 +25,11 @@ web:
   auto_open: true
   # Default theme: light / dark / auto. A manual browser choice wins.
   theme: auto
+  # Comma-separated IPs, CIDRs or `*`. uvicorn trusts X-Forwarded-* only
+  # from these clients, so the source-address login limit sees the real
+  # client. Keep 127.0.0.1 for a local Caddy. Use `*` only when the port is
+  # reachable by the proxy alone; otherwise clients can spoof their address.
+  trusted_proxies: 127.0.0.1
 
 prompts:
   # Directory under config/prompts/<language>/; default is zh.
@@ -40,6 +45,20 @@ auth:
   session_ttl_hours: 12
   # Session cookie name stored in the browser.
   cookie_name: ncs_session
+  # Login throttling. Changes need a restart; the settings page cannot
+  # edit these keys. All limits are stored in data/auth.db.
+  # Address + login name: single-point password guessing.
+  login_pair_limit: 5
+  login_pair_window_seconds: 300
+  login_pair_lock_seconds: 300
+  # Account across every address: guessing one account from many IPs.
+  login_account_limit: 20
+  login_account_window_seconds: 1800
+  login_account_lock_seconds: 900
+  # Source address across every login name: username scanning from one IP.
+  login_ip_limit: 100
+  login_ip_window_seconds: 600
+  login_ip_lock_seconds: 600
 
 upload:
   # Default compression for phone uploads; 0 keeps the longest side.

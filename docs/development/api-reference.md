@@ -175,9 +175,11 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ### 认证
 
-`src.auth` 负责账号、密码哈希、服务端会话与角色判断。账号保存在 SQLite 的 `data/auth.db`，卡片数据仍只存 `meta.json`。
+`src.auth` 负责账号、密码哈希、服务端会话与角色判断。账号、会话与登录限流状态保存在 SQLite 的 `data/auth.db`，卡片数据仍只存 `meta.json`。
 
 ::: src.auth.store.AuthStore
+
+::: src.auth.store.LoginFailure
 
 ::: src.auth.store.User
 
@@ -193,7 +195,7 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ### Web 安全
 
-`src.web.security` 负责解析会话 cookie、校验 CSRF、写 hardened cookie 与登录限流；`src.web.app` 的中间件在进入业务路由之前完成这些检查。
+`src.web.security` 负责解析会话 cookie、校验 CSRF、写 hardened cookie 与三层登录限流；`src.web.app` 的中间件在进入业务路由之前完成这些检查。登录限流状态保存在 `auth.db`，本地 `user unlock` 与运行中的服务共用同一份数据。
 
 ::: src.web.security.LoginLimiter
 

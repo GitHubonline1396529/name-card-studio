@@ -10,6 +10,7 @@ from __future__ import annotations
 import secrets
 import threading
 import time
+from dataclasses import dataclass
 
 from fastapi import Request
 from fastapi.responses import Response
@@ -23,6 +24,7 @@ from ..auth import (
     User,
 )
 from ..auth.permissions import ROLE_ADMIN, ROLE_SU
+from ..auth.store import LoginFailure
 
 SESSION_ATTR = "auth_session"
 USER_ATTR = "auth_user"
@@ -53,13 +55,12 @@ def is_public_path(path: str) -> bool:
 def request_is_secure(request: Request) -> bool:
     """Return whether the request arrived over HTTPS.
 
-    Reverse proxies usually forward `X-Forwarded-Proto`; uvicorn only trusts
-    the header when `--proxy-headers` is enabled, which is the default.
+    uvicorn rewrites `request.url.scheme` from `X-Forwarded-Proto` only when
+    the direct peer is listed in `web.trusted_proxies`. Reading the header
+    here again would let any client claim HTTPS, so the scheme is the only
+    source of truth.
     """
-    if request.url.scheme == "https":
-        return True
-    forwarded = request.headers.get("x-forwarded-proto", "")
-    return forwarded.split(",")[0].strip().lower() == "https"
+    return request.url.scheme == "https"
 
 
 def session_token(request: Request) -> str:
@@ -169,60 +170,185 @@ def clear_session_cookie(response: Response) -> None:
     )
 
 
-class LoginLimiter:
-    """In-memory failure counter for login attempts.
+@dataclass(frozen=True)
+class _Policy:
+    """One throttle dimension.
 
-    One uvicorn worker is a documented requirement, so no shared backend is
-    needed. Keys combine the client address and the submitted username to slow
-    down both password guessing and account enumeration.
+    Attributes:
+        limit: Failed attempts that trigger a lockout.
+        window_seconds: Length of the counting window.
+        lock_seconds: How long logins stay blocked.
     """
 
-    def __init__(self, limit: int = 5, window_seconds: int = 300) -> None:
-        """Create a limiter with a fixed window.
+    limit: int
+    window_seconds: int
+    lock_seconds: int
+
+
+@dataclass(frozen=True)
+class _Counter:
+    """Mutable-in-spirit throttle state for one scope."""
+
+    failures: int = 0
+    window_started_at: float = 0.0
+    locked_until: float = 0.0
+
+
+def _advance(counter: _Counter, policy: _Policy, now: float) -> _Counter:
+    """Return the counter after one more failed attempt.
+
+    An expired lock starts a fresh window, and an expired window drops the
+    old failures, so a lockout never accumulates forever.
+
+    Args:
+        counter: Current state, possibly from an earlier window.
+        policy: Threshold and durations of this scope.
+        now: Unix seconds.
+
+    Returns:
+        The next state; `locked_until` is set when the limit is reached.
+    """
+    if counter.locked_until > now:
+        return counter
+    if counter.locked_until > 0.0:
+        counter = _Counter()
+    if now - counter.window_started_at >= policy.window_seconds:
+        counter = _Counter(window_started_at=now)
+    failures = counter.failures + 1
+    locked_until = 0.0
+    if failures >= policy.limit:
+        locked_until = now + policy.lock_seconds
+    return _Counter(failures, counter.window_started_at, locked_until)
+
+
+def _remaining(counter: LoginFailure, now: float) -> int:
+    """Return whole seconds left on a lock, or 0 when it has expired."""
+    if counter.locked_until <= now:
+        return 0
+    return max(1, int(counter.locked_until - now) + 1)
+
+
+class LoginLimiter:
+    """Persistent failure counters for login attempts.
+
+    Three scopes are evaluated on every attempt and the longest remaining
+    lock wins:
+
+    - `pair`: client address and submitted login name.
+    - `account`: submitted login name across every address.
+    - `ip`: client address across every login name.
+
+    State lives in `data/auth.db` so it survives restarts and the local
+    `user unlock` command can clear it while the WebUI keeps running. A
+    successful sign-in clears all three records for that client and name.
+    """
+
+    def __init__(self, settings: config.AuthConfig, store: AuthStore) -> None:
+        """Create a limiter that reads and writes the shared database.
 
         Args:
-            limit: Failed attempts allowed per window.
-            window_seconds: Length of the window in seconds.
+            settings: Thresholds and durations from `auth.login_*`.
+            store: Account store that owns `login_failures`.
         """
-        self.limit = max(1, int(limit))
-        self.window_seconds = max(1, int(window_seconds))
+        self.store = store
+        self._policies = {
+            "pair": _Policy(
+                max(1, int(settings.login_pair_limit)),
+                max(1, int(settings.login_pair_window_seconds)),
+                max(1, int(settings.login_pair_lock_seconds)),
+            ),
+            "account": _Policy(
+                max(1, int(settings.login_account_limit)),
+                max(1, int(settings.login_account_window_seconds)),
+                max(1, int(settings.login_account_lock_seconds)),
+            ),
+            "ip": _Policy(
+                max(1, int(settings.login_ip_limit)),
+                max(1, int(settings.login_ip_window_seconds)),
+                max(1, int(settings.login_ip_lock_seconds)),
+            ),
+        }
         self._lock = threading.Lock()
-        self._failures: dict[str, tuple[int, float]] = {}
 
-    def blocked_for(self, key: str) -> int:
-        """Return remaining lockout seconds, or 0 when an attempt is allowed."""
-        now = time.monotonic()
+    def retry_after(self, client: str, username: str = "") -> int:
+        """Return the longest remaining lock in seconds, or 0 when allowed.
+
+        Args:
+            client: Direct peer address, already resolved through the proxy
+                trust list.
+            username: Submitted login name; empty checks the source scope
+                only.
+        """
+        now = time.time()
+        keys = self._keys(client, username)
+        states = self.store.get_login_failures(
+            [(scope, *key) for scope, key in keys.items()]
+        )
+        remaining = 0
+        for state in states.values():
+            remaining = max(remaining, _remaining(state, now))
+        return remaining
+
+    def record_failure(self, client: str, username: str) -> None:
+        """Count one failed attempt against all three scopes."""
         with self._lock:
-            failures, reset_at = self._failures.get(key, (0, 0.0))
-            if failures < self.limit:
-                return 0
-            if reset_at <= now:
-                self._failures.pop(key, None)
-                return 0
-            return max(1, int(reset_at - now) + 1)
+            self._record(client, username, scopes=("pair", "account", "ip"))
 
-    def record_failure(self, key: str) -> None:
-        """Count one failed attempt and start a window when needed."""
-        now = time.monotonic()
+    def record_source_failure(self, client: str) -> None:
+        """Count only the source scope, for unbounded login names.
+
+        Args:
+            client: Direct peer address.
+        """
         with self._lock:
-            failures, reset_at = self._failures.get(key, (0, 0.0))
-            if reset_at <= now:
-                failures, reset_at = 0, now + self.window_seconds
-            self._failures[key] = (failures + 1, reset_at)
-            if len(self._failures) > 1000:
-                self._drop_expired(now)
+            self._record(client, "", scopes=("ip",))
 
-    def reset(self, key: str) -> None:
-        """Forget failures for a key after a successful login."""
-        with self._lock:
-            self._failures.pop(key, None)
+    def reset(self, client: str, username: str) -> None:
+        """Forget the failed attempts of a successful sign-in."""
+        self.store.reset_login_failures(client, username)
 
-    def _drop_expired(self, now: float) -> None:
-        """Remove expired entries so memory stays bounded."""
-        expired = [
-            key
-            for key, (_, reset_at) in self._failures.items()
-            if reset_at <= now
-        ]
-        for key in expired:
-            self._failures.pop(key, None)
+    def _record(
+        self, client: str, username: str, scopes: tuple[str, ...]
+    ) -> None:
+        """Advance the selected scopes and persist them in one transaction."""
+        now = time.time()
+        keys = self._keys(client, username)
+        selected = tuple(scope for scope in scopes if scope in keys)
+        states = self.store.get_login_failures(
+            [(scope, *keys[scope]) for scope in selected]
+        )
+        saved: list[LoginFailure] = []
+        for scope in selected:
+            key_client, key_name = keys[scope]
+            current = states.get(scope) or LoginFailure(
+                scope, key_client, key_name, 0, 0.0, 0.0
+            )
+            next_state = _advance(
+                _Counter(
+                    current.failures,
+                    current.window_started_at,
+                    current.locked_until,
+                ),
+                self._policies[scope],
+                now,
+            )
+            saved.append(
+                LoginFailure(
+                    scope,
+                    key_client,
+                    key_name,
+                    next_state.failures,
+                    next_state.window_started_at,
+                    next_state.locked_until,
+                )
+            )
+        self.store.save_login_failures(saved)
+
+    def _keys(self, client: str, username: str) -> dict[str, tuple[str, str]]:
+        """Map each scope to its `(client, username)` database key."""
+        name = (username or "").strip().lower()
+        keys: dict[str, tuple[str, str]] = {"ip": (client, "")}
+        if name:
+            keys["pair"] = (client, name)
+            keys["account"] = ("", name)
+        return keys

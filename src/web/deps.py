@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from fastapi import UploadFile
 
-from .. import messages
+from .. import config, messages
 from ..auth import AuthStore, User
 from ..core import ownership
 from ..core.errors import CardError, TooManyImages
@@ -51,7 +51,7 @@ def make_context(
         local_servers=local_servers,
         secret_box=secret_box,
         auth=auth,
-        login_limiter=LoginLimiter(),
+        login_limiter=LoginLimiter(config.APP_CONFIG.auth, auth),
         provider_health={},
     )
 

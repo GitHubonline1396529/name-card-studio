@@ -2,10 +2,30 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from src import cli
-from src.auth.store import AuthStore
+from src.auth.store import AuthStore, LoginFailure
+
+
+def _seed(store: AuthStore, *rows: tuple[str, str, str]) -> None:
+    """Insert one throttle row per `(scope, client, username)` triple."""
+    now = time.time()
+    store.save_login_failures(
+        [
+            LoginFailure(
+                scope=scope,
+                client=client,
+                username=username,
+                failures=5,
+                window_started_at=now,
+                locked_until=0.0,
+            )
+            for scope, client, username in rows
+        ]
+    )
 
 
 @pytest.fixture
@@ -65,3 +85,93 @@ def test_serve_requires_su(isolated_config, capsys) -> None:
     """`serve` refuses to start before `su` is initialized."""
     assert cli.main(["serve", "--no-open"]) == 2
     assert "init-su" in capsys.readouterr().out
+
+
+def test_unlock_user_clears_account_and_pairs(
+    isolated_config, fixed_password, capsys
+) -> None:
+    """`user unlock NAME` drops the account row and that name's pairs."""
+    assert cli.main(["user", "create", "alice"]) == 0
+    capsys.readouterr()
+    store = AuthStore()
+    _seed(
+        store,
+        ("account", "", "alice"),
+        ("pair", "10.0.0.1", "alice"),
+        ("pair", "10.0.0.2", "alice"),
+        ("ip", "10.0.0.1", ""),
+    )
+
+    assert cli.main(["user", "unlock", "alice"]) == 0
+
+    assert "已解除" in capsys.readouterr().out
+    assert store.count_login_failures() == 1
+    remaining = store.get_login_failures([("ip", "10.0.0.1", "")])
+    assert set(remaining) == {"ip"}
+
+
+def test_unlock_ip_clears_source_and_pairs(
+    isolated_config, fixed_password, capsys
+) -> None:
+    """`--ip` leaves other accounts untouched."""
+    assert cli.main(["user", "create", "alice"]) == 0
+    capsys.readouterr()
+    store = AuthStore()
+    _seed(
+        store,
+        ("ip", "10.0.0.5", ""),
+        ("pair", "10.0.0.5", "alice"),
+        ("account", "", "alice"),
+    )
+
+    assert cli.main(["user", "unlock", "--ip", "10.0.0.5"]) == 0
+
+    assert "已解除来源" in capsys.readouterr().out
+    remaining = store.get_login_failures([("account", "", "alice")])
+    assert set(remaining) == {"account"}
+
+
+def test_unlock_all_clears_every_row(
+    isolated_config, fixed_password, capsys
+) -> None:
+    """`--all` empties the throttle table."""
+    assert cli.main(["user", "create", "alice"]) == 0
+    capsys.readouterr()
+    store = AuthStore()
+    _seed(
+        store,
+        ("account", "", "alice"),
+        ("pair", "10.0.0.5", "alice"),
+        ("ip", "10.0.0.5", ""),
+    )
+
+    assert cli.main(["user", "unlock", "--all"]) == 0
+
+    assert "已清空" in capsys.readouterr().out
+    assert store.count_login_failures() == 0
+
+
+def test_unlock_without_lock_reports_nothing(
+    isolated_config, fixed_password, capsys
+) -> None:
+    """An existing account with no counter still succeeds."""
+    assert cli.main(["user", "create", "alice"]) == 0
+    capsys.readouterr()
+
+    assert cli.main(["user", "unlock", "alice"]) == 0
+
+    assert "没有需要解除" in capsys.readouterr().out
+
+
+def test_unlock_unknown_user_fails(isolated_config, capsys) -> None:
+    """A missing account is reported with a non-zero exit code."""
+    assert cli.main(["user", "unlock", "nobody"]) == 1
+    assert "用户不存在" in capsys.readouterr().out
+
+
+def test_unlock_requires_exactly_one_mode(isolated_config, capsys) -> None:
+    """Missing or conflicting selectors print the usage line."""
+    assert cli.main(["user", "unlock"]) == 2
+    assert "用法" in capsys.readouterr().out
+    assert cli.main(["user", "unlock", "alice", "--all"]) == 2
+    assert "用法" in capsys.readouterr().out

@@ -44,6 +44,8 @@
 | 上传 | `upload.max_side` | 手机压缩后的最长边，0 表示不缩放 |
 | 上传 | `upload.jpeg_quality` | JPEG 质量，0.4 到 1.0 |
 
+`auth.login_*` 登录限流阈值与 `web.trusted_proxies` 代理信任不在页面表单里，只能直接编辑 `config/app.yaml`；本页保存其他字段时会保留它们，不会覆盖。
+
 ## 保存与校验
 
 应用配置通过 `PUT /api/settings/app` 写回 `config/app.yaml`，访问方式与端口通过 `PUT /api/settings/network` 单独写入，局域网广播通过 `PUT /api/settings/broadcast` 即时切换。写入都用 ruamel round-trip 保留文件里的注释、键顺序与未知字段。
@@ -77,6 +79,7 @@
 | 自动打开 | 下次启动时生效 |
 | Cookie 名称 | 改完当前浏览器立即失去会话，需要重新登录 |
 | 默认主题 | 只影响没有手动切换过主题的浏览器 |
+| 登录限流阈值、代理信任 | 只能改 YAML，需要重启服务 |
 
 直接编辑 `config/app.yaml` 同样有效，但需要重启服务才会重新加载；修改前建议先停掉正在运行的批量任务。
 

@@ -7,6 +7,8 @@ from fastapi.responses import JSONResponse
 
 from ... import messages
 from ...auth import AuthError, User
+from ...auth.passwords import MAX_PASSWORD_LENGTH
+from ...auth.store import MAX_USERNAME_LENGTH
 from ..deps import AppContext
 from ..security import (
     clear_session_cookie,
@@ -36,10 +38,9 @@ def public_user(user: User) -> dict:
     }
 
 
-def _limit_key(request: Request, username: str) -> str:
-    """Build the limiter key from the client address and login name."""
-    host = request.client.host if request.client else "unknown"
-    return f"{host}:{username.strip().lower()}"
+def _client_host(request: Request) -> str:
+    """Return the direct peer address, already proxy-resolved by uvicorn."""
+    return request.client.host if request.client else "unknown"
 
 
 async def _json_body(request: Request, invalid: str) -> dict:
@@ -67,8 +68,13 @@ def build_router(ctx: AppContext) -> APIRouter:
                 {"detail": messages.AUTH_CREDENTIALS_INVALID},
                 status_code=401,
             )
-        key = _limit_key(request, username)
-        retry = ctx.login_limiter.blocked_for(key)
+        client = _client_host(request)
+        too_long_name = len(username) > MAX_USERNAME_LENGTH
+        # Overlong names cannot be stored as keys; only the source counter
+        # applies so a bogus key never reaches the database.
+        retry = ctx.login_limiter.retry_after(
+            client, "" if too_long_name else username
+        )
         if retry:
             return JSONResponse(
                 {
@@ -79,19 +85,31 @@ def build_router(ctx: AppContext) -> APIRouter:
                 status_code=429,
                 headers={"Retry-After": str(retry)},
             )
+        if too_long_name:
+            ctx.login_limiter.record_source_failure(client)
+            return JSONResponse(
+                {"detail": messages.AUTH_CREDENTIALS_INVALID},
+                status_code=401,
+            )
+        if len(password) > MAX_PASSWORD_LENGTH:
+            ctx.login_limiter.record_failure(client, username)
+            return JSONResponse(
+                {"detail": messages.AUTH_CREDENTIALS_INVALID},
+                status_code=401,
+            )
         try:
             user = ctx.auth.authenticate(username, password)
         except AuthError as exc:
-            ctx.login_limiter.record_failure(key)
+            ctx.login_limiter.record_failure(client, username)
             return JSONResponse({"detail": str(exc)}, status_code=403)
         if user is None:
-            ctx.login_limiter.record_failure(key)
+            ctx.login_limiter.record_failure(client, username)
             return JSONResponse(
                 {"detail": messages.AUTH_CREDENTIALS_INVALID},
                 status_code=401,
             )
 
-        ctx.login_limiter.reset(key)
+        ctx.login_limiter.reset(client, username)
         ctx.auth.mark_login(user.id)
         token, csrf = ctx.auth.create_session(user.id)
         set_session_cookie(response, token, request_is_secure(request))

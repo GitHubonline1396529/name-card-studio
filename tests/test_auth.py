@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from src.auth import (
@@ -18,6 +20,11 @@ from src.auth import (
     verify_password,
 )
 from src.auth.permissions import ROLE_ADMIN, ROLE_SU, ROLE_USER
+from src.auth.store import (
+    LOGIN_FAILURE_LIMIT,
+    LOGIN_FAILURE_RETENTION_SECONDS,
+    LoginFailure,
+)
 
 
 @pytest.fixture
@@ -178,3 +185,170 @@ def test_permissions() -> None:
     assert not can_access_settings(ROLE_USER)
     assert can_edit_providers(ROLE_ADMIN)
     assert not can_edit_providers(ROLE_USER)
+
+
+def _failure(
+    scope: str,
+    client: str,
+    username: str,
+    failures: int = 1,
+    window_started_at: float | None = None,
+    locked_until: float = 0.0,
+) -> LoginFailure:
+    """Build a throttle row for the store tests."""
+    return LoginFailure(
+        scope=scope,
+        client=client,
+        username=username,
+        failures=failures,
+        window_started_at=(
+            time.time() if window_started_at is None else window_started_at
+        ),
+        locked_until=locked_until,
+    )
+
+
+def test_login_failures_roundtrip(auth_store: AuthStore) -> None:
+    """Counters can be written and read back by scope key."""
+    rows = [
+        _failure("pair", "10.0.0.1", "alice", failures=3),
+        _failure("account", "", "alice", failures=4),
+        _failure("ip", "10.0.0.1", "", failures=5),
+    ]
+    auth_store.save_login_failures(rows)
+
+    read = auth_store.get_login_failures(
+        [
+            ("pair", "10.0.0.1", "alice"),
+            ("account", "", "ALICE"),
+            ("ip", "10.0.0.1", ""),
+        ]
+    )
+
+    assert read["pair"].failures == 3
+    assert read["account"].username == "alice"
+    assert read["ip"].client == "10.0.0.1"
+
+
+def test_login_failures_normalize_usernames(auth_store: AuthStore) -> None:
+    """Lookups and deletes match the case `authenticate` stores."""
+    auth_store.save_login_failures(
+        [
+            _failure("account", "", "alice"),
+            _failure("pair", "10.0.0.1", "alice"),
+        ]
+    )
+
+    assert auth_store.delete_login_failures_by_username("  Alice  ") == 2
+    assert auth_store.count_login_failures() == 0
+
+
+def test_delete_login_failures_by_client(auth_store: AuthStore) -> None:
+    """Clearing one source keeps other accounts and addresses."""
+    auth_store.save_login_failures(
+        [
+            _failure("ip", "10.0.0.1", ""),
+            _failure("pair", "10.0.0.1", "alice"),
+            _failure("account", "", "alice"),
+        ]
+    )
+
+    assert auth_store.delete_login_failures_by_client("10.0.0.1") == 2
+    remaining = auth_store.get_login_failures([("account", "", "alice")])
+    assert set(remaining) == {"account"}
+
+
+def test_delete_all_login_failures(auth_store: AuthStore) -> None:
+    """The maintenance helper empties the table."""
+    auth_store.save_login_failures(
+        [_failure("account", "", "alice"), _failure("ip", "10.0.0.1", "")]
+    )
+
+    assert auth_store.delete_all_login_failures() == 2
+    assert auth_store.delete_all_login_failures() == 0
+
+
+def test_purge_expired_login_failures(auth_store: AuthStore) -> None:
+    """Old unlocked rows are removed; locked rows are kept."""
+    now = time.time()
+    auth_store.save_login_failures(
+        [
+            _failure("ip", "10.0.0.1", "", window_started_at=now),
+            _failure("account", "", "alice", window_started_at=now),
+        ]
+    )
+    auth_store.save_login_failures(
+        [
+            _failure(
+                "ip",
+                "10.0.0.2",
+                "",
+                locked_until=now + LOGIN_FAILURE_RETENTION_SECONDS + 100,
+            )
+        ]
+    )
+
+    removed = auth_store.purge_expired_login_failures(
+        now + LOGIN_FAILURE_RETENTION_SECONDS + 1
+    )
+
+    assert removed == 2
+    assert auth_store.count_login_failures() == 1
+
+
+def test_login_failure_table_stays_bounded(auth_store: AuthStore) -> None:
+    """The oldest source rows are evicted before account rows."""
+    now = time.time()
+    total = LOGIN_FAILURE_LIMIT + 4
+    rows: list[LoginFailure] = []
+    for index in range(total):
+        if index % 2 == 0:
+            rows.append(
+                _failure(
+                    "ip",
+                    f"10.1.{index // 200}.{index % 200}",
+                    "",
+                    window_started_at=now + index,
+                )
+            )
+        else:
+            rows.append(
+                _failure(
+                    "account", "", f"user{index}", window_started_at=now + index
+                )
+            )
+
+    auth_store.save_login_failures(rows)
+
+    assert auth_store.count_login_failures() == LOGIN_FAILURE_LIMIT
+    remaining = auth_store.get_login_failures([("account", "", "user1")])
+    assert set(remaining) == {"account"}
+
+
+def test_authenticate_burns_unknown_user(
+    auth_store: AuthStore, monkeypatch
+) -> None:
+    """A missing account still pays the scrypt cost once."""
+    calls = []
+    monkeypatch.setattr(
+        "src.auth.store.burn_password_check",
+        lambda password: calls.append(password),
+    )
+
+    assert auth_store.authenticate("nobody", "whatever") is None
+    assert calls == ["whatever"]
+
+
+def test_authenticate_skips_burn_for_known_user(
+    auth_store: AuthStore, monkeypatch
+) -> None:
+    """An existing account only runs the real password check."""
+    auth_store.create_user("alice", "password123", must_change_password=False)
+    calls = []
+    monkeypatch.setattr(
+        "src.auth.store.burn_password_check",
+        lambda password: calls.append(password),
+    )
+
+    assert auth_store.authenticate("alice", "wrong-password") is None
+    assert calls == []

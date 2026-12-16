@@ -115,7 +115,7 @@
 
 ## 认证与权限数据流
 
-1. `POST /api/auth/login` 校验登录名与密码，密码用 scrypt 校验；成功后写入 `data/auth.db` 的 session 表，浏览器只保存随机会话 token，数据库保存它的 SHA-256。
+1. `POST /api/auth/login` 校验登录名与密码，密码用 scrypt 校验；成功后写入 `data/auth.db` 的 session 表，浏览器只保存随机会话 token，数据库保存它的 SHA-256。失败尝试写入同库的 `login_failures`，按地址 + 登录名、账号、来源地址三层计数，取最大剩余锁定时间。
 2. 中间件顺序是「局域网闸门 → 认证 → 路由」：广播关闭时，非回环请求在读取 session、返回登录页或静态文件之前就会被拒绝。
 3. 认证中间件统一处理所有请求：页面未登录跳转 `/login`，API 未登录返回 401 JSON；写请求校验 `X-CSRF-Token`。
 4. 路由使用 `require_user`、`require_admin`、`require_su` 依赖做授权。界面隐藏按钮只是体验，服务端始终复核角色。
@@ -131,12 +131,12 @@
 - **重复关系实时计算**：canonical 不落盘，删除或新增卡片后自动重算，避免维护悬空引用与迁移。
 - **认证用 SQLite、卡片用 JSON**：认证需要唯一约束与会话表，卡片继续用 `meta.json` 便于备份、导出与手工修复。
 - **登录名作为存储键**：登录名不可修改，账号只软删除，保证 `wechat_marks`、`created_by`、`cooperator` 与 `reviewer` 不会指向复用后的新用户。
-- **单进程运行**：任务表、批量占用、登录限流与 Provider 健康缓存都在内存里，多 worker 会分叉状态。
+- **单进程运行**：任务表、批量占用与 Provider 健康缓存都在内存里，多 worker 会分叉状态；登录限流虽然持久化到 `auth.db`，但读改写仍由单个进程串行化。
 
 ## 关键约束
 
 - OCR 引擎不是线程安全的，所有 OCR 调用都经过全局锁串行。
-- 后台任务表、批量占用、登录限流与 Provider 健康缓存都在进程内存中，必须单 worker，见[部署与并发](../usage/deployment.md)。
+- 后台任务表、批量占用与 Provider 健康缓存都在进程内存中，必须单 worker；登录限流状态在 `auth.db`，同样不适合多实例共享，见[部署与并发](../usage/deployment.md)。
 - 云端只发送 OCR 文本，图片与二维码解码始终在本机。
 - `meta.json` 字段与 Excel 列顺序是兼容性约定，改动前先补测试。
 - Prompt 缓存键包含 prompt 内容摘要，改文案不需要手动升版本。

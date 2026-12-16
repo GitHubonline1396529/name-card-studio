@@ -94,6 +94,43 @@ def test_upload_defaults_and_bounds(tmp_path: Path) -> None:
     assert app.upload.jpeg_quality == 1.0
 
 
+def test_login_limits_are_loaded_and_clamped(tmp_path: Path) -> None:
+    """Throttle settings are read, clamped and fall back per field."""
+    path = tmp_path / "limits.yaml"
+    path.write_text(
+        "auth:\n"
+        "  login_pair_limit: 7\n"
+        "  login_pair_window_seconds: 3\n"
+        "  login_ip_limit: 999999\n"
+        "  login_account_lock_seconds: abc\n",
+        encoding="utf-8",
+    )
+
+    app = config.load_app_config(path)
+
+    assert app.auth.login_pair_limit == 7
+    assert app.auth.login_pair_window_seconds == 10
+    assert app.auth.login_pair_lock_seconds == 300
+    assert app.auth.login_ip_limit == 10000
+    assert app.auth.login_account_lock_seconds == 900
+    assert app.auth.login_account_limit == 20
+
+
+def test_trusted_proxies_are_loaded(tmp_path: Path) -> None:
+    """The proxy trust list is a plain string with a loopback default."""
+    path = tmp_path / "proxies.yaml"
+    path.write_text(
+        "web:\n  trusted_proxies: '10.0.0.0/8, 172.16.0.1, *'\n",
+        encoding="utf-8",
+    )
+    app = config.load_app_config(path)
+    assert app.web.trusted_proxies == "10.0.0.0/8, 172.16.0.1, *"
+
+    path.write_text('web:\n  trusted_proxies: ""\n', encoding="utf-8")
+    app = config.load_app_config(path)
+    assert app.web.trusted_proxies == "127.0.0.1"
+
+
 def test_load_app_config_falls_back_when_missing(tmp_path: Path) -> None:
     """Use the tracked default or code defaults when no runtime file exists."""
     app = config.load_app_config(tmp_path / "missing.yaml")

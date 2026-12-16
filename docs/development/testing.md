@@ -48,6 +48,7 @@ npm run check
 | `tests/card_factory.py` | 合成名片、透视拍照模拟、生成图片与标注 |
 | `tests/test_card_factory.py` | 二维码生成与解码、卡片渲染、拍照确定性、数据集写出 |
 | `tests/test_qr.py` | 二维码分类、二值化回退、裁切放大重试、扫描汇总、写回字段 |
+| `tests/test_rectify_fallback.py` | 透视矫正可疑时的原图 OCR 回退与保留条件 |
 | `tests/test_preprocess.py` | 缩放、旋转、无矫正预处理、增强 |
 | `tests/test_ocr.py` | OCR 输出归一化、阅读顺序 |
 | `tests/test_pipeline_smoke.py` | 合成名片经 OCR 与规则抽取的端到端冒烟 |

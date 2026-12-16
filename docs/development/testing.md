@@ -163,6 +163,16 @@ python scripts/run_eval.py --labels input/labels.json --no-llm
 
 不传 `--dir` 时图片目录与标注文件同目录。真实名片的标注属于私人数据，放在 `input/labels.json`，由 `.gitignore` 排除。评估会跑完整 OCR 与二维码链路，结果受字体、拍摄模拟和模型版本影响，只用于人工对比，不作为 CI 断言。
 
+## 矫正回退复核
+
+`scripts/recheck_rectify.py` 用于在真实库上只读复核透视矫正的回退逻辑，逐张重跑识别但不写 `data/`，输出回退次数、原因分布与字数变化。`--suspect-only` 用库内几何信息预筛，省掉不必要的 OCR：
+
+```powershell
+python scripts/recheck_rectify.py --suspect-only --json output/rectify-audit.json
+```
+
+脚本依赖 `CardService._recognize`，它是被审计的代码路径本身；输出属于私人数据，`output/` 已被 `.gitignore` 排除。
+
 ## 原则
 
 - 测试使用 `isolated_config`，不要碰真实 `data/`。

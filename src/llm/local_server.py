@@ -554,6 +554,39 @@ class LocalServerManager:
             raise ServerStartError(messages.LOCAL_SERVER_AUTOSTART_OFF)
         return self.start(provider_id, wait=True)
 
+    def start_on_boot(self) -> None:
+        """Start enabled local providers marked ``start_on_boot``.
+
+        Each provider is started independently so one broken executable or
+        model path cannot block the others or HTTP startup. ``start`` checks
+        health first and serializes on the provider lock, so an existing
+        external service is reused and concurrent batch starts stay
+        idempotent.
+        """
+        try:
+            records = self.store.load()
+        except Exception as exc:
+            log.warning("Could not load providers for boot start: %s", exc)
+            return
+        for record in records:
+            if not record.enabled or not record.is_local:
+                continue
+            if not record.start_on_boot:
+                continue
+            try:
+                status = self.start(record.id, wait=False)
+                log.info(
+                    "Boot start for local provider %s: %s",
+                    record.id,
+                    status.get("state", "unknown"),
+                )
+            except Exception as exc:
+                log.warning(
+                    "Failed to start local provider %s at boot: %s",
+                    record.id,
+                    exc,
+                )
+
     def stop(self, provider_id: str) -> dict:
         """Stop a local provider started by this process.
 

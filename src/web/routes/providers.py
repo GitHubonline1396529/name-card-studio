@@ -46,6 +46,7 @@ PROVIDER_FIELDS = {
     "threads",
     "ngl",
     "autostart",
+    "start_on_boot",
     "stop_on_exit",
     "start_timeout",
     "extra_args",

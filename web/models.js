@@ -380,6 +380,9 @@ function localSection(provider) {
         <label class="form-field checkbox"><input id="pf-autostart" type="checkbox" ${
           (provider?.autostart ?? true) ? "checked" : ""
         }><span>批量任务可自动启动</span></label>
+        <label class="form-field checkbox"><input id="pf-start-on-boot" type="checkbox" ${
+          provider?.start_on_boot ? "checked" : ""
+        }><span>启动应用时自动唤起</span></label>
         <label class="form-field checkbox"><input id="pf-stop-exit" type="checkbox" ${
           (provider?.stop_on_exit ?? true) ? "checked" : ""
         }><span>退出时停止</span></label>
@@ -737,6 +740,7 @@ function captureForm() {
       threads: Number(value("#pf-threads") || 8),
       ngl: Number(value("#pf-ngl") || 0),
       autostart: checked("#pf-autostart"),
+      start_on_boot: checked("#pf-start-on-boot"),
       stop_on_exit: checked("#pf-stop-exit"),
       start_timeout: Number(value("#pf-start-timeout") || 180),
       extra_args: value("#pf-extra-args").split(/\s+/).filter(Boolean),

@@ -16,6 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .. import config, messages
+from ..core.card_errors import append_card_error
 from ..core.errors import CardError
 from ..core.fs import sha256_file
 from ..core.status import (
@@ -162,9 +163,9 @@ class CardService:
             with self.store.lock(card_id):
                 meta = self.store.get(card_id)
                 meta["status"] = STATUS_OCR_FAILED
-                meta["errors"] = (meta.get("errors") or []) + [
-                    f"OCR 失败：{exc}"
-                ]
+                meta["errors"] = append_card_error(
+                    meta.get("errors"), f"OCR 失败：{exc}"
+                )
                 self.store.save(meta)
             return meta
 
@@ -187,9 +188,10 @@ class CardService:
                 meta["status"] = STATUS_STALE
             elif empty:
                 meta["status"] = STATUS_OCR_FAILED
-                meta["errors"] = (meta.get("errors") or []) + [
-                    "OCR 未识别出文字，可能是模糊、反光或非名片图片"
-                ]
+                meta["errors"] = append_card_error(
+                    meta.get("errors"),
+                    "OCR 未识别出文字，可能是模糊、反光或非名片图片",
+                )
             else:
                 meta["status"] = STATUS_OCR_DONE
                 if len(meta.get("images", [])) < config.MAX_IMAGES_PER_CARD:
@@ -497,7 +499,7 @@ class CardService:
         with self.store.lock(card_id):
             meta = self.store.get(card_id)
             meta["status"] = STATUS_FAILED
-            meta["errors"] = ((meta.get("errors") or []) + [message])[-20:]
+            meta["errors"] = append_card_error(meta.get("errors"), message)
             self.store.save(meta)
 
     def _extract_card(
@@ -511,9 +513,9 @@ class CardService:
             )
             if not raw_text.strip():
                 meta["status"] = STATUS_OCR_FAILED
-                meta["errors"] = (
-                    (meta.get("errors") or []) + [messages.NO_OCR_TEXT]
-                )[-20:]
+                meta["errors"] = append_card_error(
+                    meta.get("errors"), messages.NO_OCR_TEXT
+                )
                 self.store.save(meta)
                 raise ValueError(messages.NO_OCR_TEXT)
 
@@ -557,10 +559,10 @@ class CardService:
             # LLM 调用失败时保留启发式结果，但标记 failed，下次批量会重试
             if extractor is not None and llm_values is None:
                 meta["status"] = STATUS_FAILED
-                meta["errors"] = (
-                    (meta.get("errors") or [])
-                    + ["LLM 未返回结果，已用启发式字段，下次批量会重试"]
-                )[-20:]
+                meta["errors"] = append_card_error(
+                    meta.get("errors"),
+                    "LLM 未返回结果，已用启发式字段，下次批量会重试",
+                )
             else:
                 meta["status"] = STATUS_DONE
                 meta["errors"] = []

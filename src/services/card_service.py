@@ -33,7 +33,11 @@ from ..llm.local_server import LocalServerManager
 from ..pipeline import fields, merge, preprocess
 from ..pipeline import ocr as ocr_engine
 from ..pipeline import qr as qr_engine
-from ..providers import ProviderStore, select_llm_config
+from ..providers import (
+    ProviderFatalError,
+    ProviderStore,
+    select_llm_config,
+)
 from ..providers.models import LLMConfig
 from ..storage.card_store import CardStore
 
@@ -313,9 +317,11 @@ class CardService:
 
     # ================================================================ LLM
     def _ensure_llm(
-        self, provider: str | None
+        self, provider: str | None, *, exclude: set[str] | None = None
     ) -> tuple[llm_extract.LLMExtractor | None, str]:
-        cfg = select_llm_config(provider, store=self.provider_store)
+        cfg = select_llm_config(
+            provider, store=self.provider_store, exclude=exclude
+        )
         if cfg.is_local:
             self.local_servers.ensure_running(cfg.backend)
             cfg = self.local_servers.resolve_model(cfg)
@@ -395,31 +401,51 @@ class CardService:
                 "card_id": card_id,
             }
         )
+        explicit = bool(provider and provider not in {"auto", "off"})
         try:
             with _LLM_LOCK:
-                extractor = None
-                llm_label = "off"
-                if use_llm:
-                    try:
-                        extractor, llm_label = self._ensure_llm(provider)
-                    except Exception as exc:
-                        log.warning(
-                            "%s LLM unavailable, using heuristics: %s",
-                            card_id,
-                            exc,
+                if not use_llm:
+                    self._extract_card(card_id, None)
+                else:
+                    excluded: set[str] = set()
+                    failures: list[str] = []
+                    succeeded = False
+                    while not succeeded:
+                        try:
+                            extractor, llm_label = self._ensure_llm(
+                                provider, exclude=excluded
+                            )
+                        except Exception as exc:
+                            reason = f"LLM 不可用：{exc}"
+                            log.warning("%s %s", card_id, reason)
+                            summary["errors"].append(reason)
+                            failures.append(reason)
+                            break
+                        try:
+                            self._extract_card(card_id, extractor)
+                            succeeded = True
+                        except ProviderFatalError as exc:
+                            log.warning("%s %s", card_id, exc)
+                            summary["errors"].append(str(exc))
+                            failures.append(str(exc))
+                            if explicit:
+                                break
+                            excluded.add(extractor.cfg.backend)
+                        finally:
+                            self._close_llm()
+                    if succeeded:
+                        summary["llm"] = llm_label
+                        summary["rules_only"] = extractor is None
+                    else:
+                        reason = "；".join(dict.fromkeys(failures))
+                        self._extract_card(
+                            card_id, None, fallback_reason=reason
                         )
-                        summary["errors"].append(f"LLM 不可用：{exc}")
-                try:
-                    self._extract_card(card_id, extractor)
-                finally:
-                    self._close_llm()
         except Exception as exc:
             log.exception("Field extraction failed: %s", card_id)
             self._mark_failed(card_id, f"字段抽取失败：{exc}")
             raise
 
-        summary["llm"] = llm_label
-        summary["rules_only"] = extractor is None
         summary["status"] = self.store.get(card_id).get("status", "")
         return summary
 
@@ -501,7 +527,11 @@ class CardService:
             self.store.save(meta)
 
     def _extract_card(
-        self, card_id: str, extractor: llm_extract.LLMExtractor | None
+        self,
+        card_id: str,
+        extractor: llm_extract.LLMExtractor | None,
+        *,
+        fallback_reason: str = "",
     ) -> None:
         with self.store.lock(card_id):
             meta = self.store.get(card_id)
@@ -523,12 +553,18 @@ class CardService:
             )
             rule = fields.extract(raw_text)
             llm_values = None
+            failure = ""
             if extractor is not None:
                 llm_values = extractor.extract(raw_text, rule.values)
                 if llm_values is None:
+                    failure = messages.LLM_NOT_RETURNED
                     log.warning(
                         "%s LLM returned nothing, using heuristics", card_id
                     )
+            elif fallback_reason:
+                failure = messages.LLM_FALLBACK_REASON.format(
+                    reason=fallback_reason
+                )
 
             merged = merge.merge(
                 raw_text=raw_text,
@@ -555,12 +591,9 @@ class CardService:
             }
             meta["entries"] = [entry]
             # LLM 调用失败时保留启发式结果，但标记 failed，下次批量会重试
-            if extractor is not None and llm_values is None:
+            if failure:
                 meta["status"] = STATUS_FAILED
-                meta["errors"] = (
-                    (meta.get("errors") or [])
-                    + ["LLM 未返回结果，已用启发式字段，下次批量会重试"]
-                )[-20:]
+                meta["errors"] = ((meta.get("errors") or []) + [failure])[-20:]
             else:
                 meta["status"] = STATUS_DONE
                 meta["errors"] = []

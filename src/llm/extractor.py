@@ -20,6 +20,7 @@ from string import Template
 import requests
 
 from .. import config, messages
+from ..providers.errors import ProviderFatalError, classify_provider_response
 from ..providers.models import LLMConfig
 
 log = logging.getLogger(__name__)
@@ -312,6 +313,11 @@ class LLMExtractor:
             json=payload,
             timeout=self.cfg.timeout,
         )
+        fatal = classify_provider_response(
+            self.cfg.provider_name, resp.status_code, resp.text
+        )
+        if fatal is not None:
+            raise fatal
         if (
             resp.status_code == 400
             and self.cfg.extra_body
@@ -331,12 +337,11 @@ class LLMExtractor:
                 json=payload,
                 timeout=self.cfg.timeout,
             )
-        if resp.status_code in (401, 403):
-            raise PermissionError(
-                f"鉴权失败({resp.status_code})，"
-                f"请检查「{self.cfg.provider_name}」的 API Key："
-                f"{resp.text[:200]}"
+            fatal = classify_provider_response(
+                self.cfg.provider_name, resp.status_code, resp.text
             )
+            if fatal is not None:
+                raise fatal
         if resp.status_code == 429:
             retry_after = resp.headers.get("Retry-After")
             try:
@@ -438,7 +443,7 @@ class LLMExtractor:
                     }
                     self._dirty = True
                 return values
-            except PermissionError:
+            except ProviderFatalError:
                 raise
             except RateLimited as exc:
                 attempt += 1

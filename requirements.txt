@@ -19,7 +19,7 @@ onnxruntime>=1.20
 numpy>=1.24,<3
 opencv-python-headless>=4.8
 openpyxl>=3.1
-pillow>=10.0
+pillow>=13.0.0
 requests>=2.31
 
 # YAML read/write that preserves comments.

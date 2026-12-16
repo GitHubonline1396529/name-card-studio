@@ -55,7 +55,7 @@
 
 1. `CardService.batch_extract()` 选出待处理卡片，筛选逻辑在 `services/batch.py`。单图卡与已上传但未识别的卡都会入选；已复核卡无论是否 `force` 都跳过。
 2. OCR 阶段补齐缺失文本。
-3. LLM 阶段按 Provider 优先级选择模型，按并发配置抽取语义字段，失败时标记 `failed` 或降级为规则。
+3. LLM 阶段按 Provider 优先级选择模型，按并发配置抽取语义字段。遇到余额不足、鉴权失败或模型不可用等 Provider 级致命错误时不再按 `max_retries` 重试：自动模式停止当前 Provider 的后续派发，只对未成功卡片切换到下一个候选；显式指定 Provider 时直接显示原因。全部候选失败或临时错误重试耗尽后，卡片标记 `failed` 并降级为规则结果，错误里保留真实原因。
 4. `pipeline.merge` 做 grounding、地址校正、职位清理、字段语言偏好校正与置信度计算。
 5. 结果写回 `meta.json`。
 6. `exporter.export_cards()` 生成 Excel。
@@ -79,10 +79,11 @@
 1. 前端进入 `#models`，调用 `GET /api/providers` 读取 `config/providers.yaml`，只返回密钥状态，不返回原文，也不返回配置文件路径。
 2. 新建或编辑 Provider 时，`src/providers/store.py` 先检查名称唯一性，再按“接口 + 模型 + API Key 指纹”或“监听地址 + 模型文件”判重，然后用 `ruamel.yaml` 保留注释并原子写入。模型路径按 `models/` 相对路径保存，展示前经 `src/core/fs.py` 的 `display_path` 脱敏。
 3. 设置或修改 API Key 时，前端打开小对话框，`POST /api/providers/{id}/key` 调用 `src/providers/secrets.py` 用 Fernet 加密后立即落盘；主密钥优先来自系统钥匙串，其次来自用户配置目录。本地服务日志回传前用 `redact_text` 去掉绝对路径。
-4. 自动选择按数组顺序遍历启用的 Provider，云端请求 `/models`，本地检查 `/health` 与文件。
-5. 本地 llama.cpp 由 `LocalServerManager` 独立管理，WebUI 可以随时启动、停止、重启和查看日志。
-6. 应用启动不拉起本地服务；应用退出按 `stop_on_exit` 停止本程序启动的进程。
-7. 普通用户只能读 Provider 列表、本地目录与本地状态；其余接口在服务端要求 admin 或 `su`。
+4. 自动选择按数组顺序遍历启用的 Provider，云端请求 `/models`，本地检查 `/health` 与文件。运行时由 `src/providers/errors.py` 解析错误响应并分类；致命错误触发上述候选切换。
+5. WebUI 的「测试连接」与批量检测在 `/models` 后额外发送一次最小对话请求，确认模型可调用并提前发现余额、鉴权与模型问题。
+6. 本地 llama.cpp 由 `LocalServerManager` 独立管理，WebUI 可以随时启动、停止、重启和查看日志。
+7. 应用启动不拉起本地服务；应用退出按 `stop_on_exit` 停止本程序启动的进程。
+8. 普通用户只能读 Provider 列表、本地目录与本地状态；其余接口在服务端要求 admin 或 `su`。
 
 ## 应用配置与局域网广播数据流
 

@@ -109,8 +109,8 @@
 | `POST` | `/api/providers/{provider_id}/key` | 设置或替换 API Key，默认立即加密 |
 | `DELETE` | `/api/providers/{provider_id}/key` | 清除 API Key |
 | `POST` | `/api/providers/{provider_id}/encrypt-key` | 加密现有明文密钥 |
-| `POST` | `/api/providers/{provider_id}/test` | 测试连接，默认只请求 `/models` |
-| `POST` | `/api/providers/test-all` | 批量检测可用性 |
+| `POST` | `/api/providers/{provider_id}/test` | 测试连接，请求 `/models` 后再发一次最小对话请求 |
+| `POST` | `/api/providers/test-all` | 批量检测可用性 (含最小对话请求) |
 | `POST` | `/api/providers/models/preview` | 未保存的 Provider 也能预览模型列表 |
 | `GET` | `/api/providers/{provider_id}/models` | 获取远程或本地服务模型列表 |
 | `GET` | `/api/providers/local/catalog` | 扫描 GGUF、检测 llama-server |
@@ -221,6 +221,10 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 ::: src.providers.secrets.SecretBox
 
 ::: src.providers.selection.select_llm_config
+
+::: src.providers.errors.ProviderFatalError
+
+::: src.providers.errors.classify_provider_response
 
 ### 领域异常
 

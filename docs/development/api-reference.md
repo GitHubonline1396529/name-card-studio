@@ -30,6 +30,7 @@
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|
 | `GET` | `/api/users` | admin、su | 账号列表，含角色、启用状态与最近登录时间 |
+| `GET` | `/api/users/directory` | 登录用户 | 返回 `username`、`label`、`is_active`，供展示历史归属与标记的显示名，不含密码哈希、会话等敏感字段 |
 | `GET` | `/api/users/assignable?card_id={card_id}` | 登录用户 | 该卡的可指派用户；上传者、admin、su 返回所有启用用户，非上传者的普通用户返回 403；不传 `card_id` 时普通用户只返回自己 |
 | `POST` | `/api/users` | admin、su | 创建账号并返回一次性密码；只有 su 能指定 `role=admin` |
 | `PATCH` | `/api/users/{id}` | admin、su | 修改 `display_name` 或 `is_active`，管理员只能操作普通用户 |
@@ -37,7 +38,7 @@
 | `POST` | `/api/users/{id}/reset-password` | admin、su | 生成新的一次性密码并注销该用户全部会话 |
 | `POST` | `/api/users/{id}/role` | su | 在 `user` 与 `admin` 之间切换，`su` 自身受保护 |
 
-创建与重置接口返回的 `temporary_password` 只出现一次，对应账号会被标记 `must_change_password`。管理员不能操作其他管理员，`su` 不能被禁用、删除或降级。
+创建与重置接口返回的 `temporary_password` 只出现一次，对应账号会被标记 `must_change_password`。管理员不能操作其他管理员，`su` 不能被禁用、删除或降级。`GET /api/users/directory` 每个账号的 `label` 优先取显示名；未设置显示名时，`su` 显示「系统管理员」，其他账号回退登录名。`metadata` 中的归属、合作业务员与微信标记仍保存登录名。
 
 ### 卡片
 

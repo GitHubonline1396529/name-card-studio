@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from fastapi.testclient import TestClient
+
 from src.auth import AuthNotFound
 from src.auth.store import AuthStore
+from src.web.app import create_app
 from webclient import make_web_client
 
 PASSWORD = "password123"
@@ -51,6 +54,52 @@ def test_normal_user_cannot_list_users(isolated_config) -> None:
 
     assert response.status_code == 403
     assert response.json()["detail"] == "没有权限执行这个操作"
+
+
+def test_directory_requires_login_and_returns_minimal_fields(
+    isolated_config,
+) -> None:
+    """Every signed-in account can read labels without sensitive fields."""
+    anonymous = TestClient(create_app())
+    assert anonymous.get("/api/users/directory").status_code == 401
+
+    client = _user_client()
+    response = client.get("/api/users/directory")
+
+    assert response.status_code == 200
+    users = {item["username"]: item for item in response.json()["users"]}
+    assert users["su"]["label"] == "系统管理员"
+    assert users["bob"]["label"] == "bob"
+    assert set(users["bob"]) == {"username", "label", "is_active"}
+
+
+def test_directory_reflects_display_name_changes(isolated_config) -> None:
+    """Directory labels update and disabled accounts keep their history."""
+    client = _user_client()
+    admin = _admin_client()
+    bob_id = _store().get_user_by_username("bob").id
+
+    updated = admin.patch(f"/api/users/{bob_id}", json={"display_name": "鲍勃"})
+    assert updated.status_code == 200
+
+    users = {
+        item["username"]: item
+        for item in client.get("/api/users/directory").json()["users"]
+    }
+    assert users["bob"] == {
+        "username": "bob",
+        "label": "鲍勃",
+        "is_active": True,
+    }
+
+    deleted = admin.delete(f"/api/users/{bob_id}")
+    assert deleted.status_code == 200
+    users = {
+        item["username"]: item
+        for item in admin.get("/api/users/directory").json()["users"]
+    }
+    assert users["bob"]["is_active"] is False
+    assert users["bob"]["label"] == "鲍勃"
 
 
 def test_admin_creates_normal_user_with_temp_password(

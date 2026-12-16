@@ -96,6 +96,77 @@ def test_prepare_accepts_plausible_card_quad(
     assert max(prepared.work_size) / min(prepared.work_size) < 2.2
 
 
+def test_rectify_suspicion_ignores_unrectified_photo() -> None:
+    """Skip the suspicion check when the raw photo was passed to OCR."""
+    prepared = _prepared(rectified=False, quad_ratio=0.2, size=(1000, 600))
+
+    assert preprocess.rectify_suspicion(prepared, [_box(0, 0, 100, 20)]) is None
+
+
+def test_rectify_suspicion_flags_small_crop_area() -> None:
+    """Report a quad that covers only a small part of the photo."""
+    prepared = _prepared(quad_ratio=0.3, size=(1000, 600))
+
+    assert (
+        preprocess.rectify_suspicion(prepared, [_box(100, 100, 300, 140)])
+        == "area"
+    )
+
+
+def test_rectify_suspicion_flags_wide_crop() -> None:
+    """Report a crop whose aspect is card-like but stretched."""
+    prepared = _prepared(quad_ratio=0.7, size=(1200, 600))
+
+    assert (
+        preprocess.rectify_suspicion(prepared, [_box(100, 100, 300, 140)])
+        == "aspect"
+    )
+
+
+def test_rectify_suspicion_flags_edge_text() -> None:
+    """Report lines that run into the crop border."""
+    prepared = _prepared(quad_ratio=0.7, size=(1000, 600))
+    interior = _box(100, 100, 300, 140)
+    clipped = _box(100, 560, 500, 598)
+
+    assert preprocess.rectify_suspicion(prepared, [interior, clipped]) == "edge"
+
+
+def test_rectify_suspicion_accepts_interior_text() -> None:
+    """Keep a plausible crop whose lines stay inside the border."""
+    prepared = _prepared(quad_ratio=0.7, size=(1000, 600))
+    lines = [_box(100, 100, 300, 140), _box(100, 200, 500, 240)]
+
+    assert preprocess.rectify_suspicion(prepared, lines) is None
+
+
+def test_rectify_suspicion_ignores_lines_without_boxes() -> None:
+    """Skip edge detection when no line has geometry."""
+    prepared = _prepared(quad_ratio=0.7, size=(1000, 600))
+
+    assert preprocess.rectify_suspicion(prepared, [[], []]) is None
+
+
+def _prepared(
+    rectified: bool = True,
+    quad_ratio: float = 0.7,
+    size: tuple[int, int] = (1000, 600),
+) -> preprocess.Prepared:
+    """Build a prepared image stub with the requested geometry."""
+    return preprocess.Prepared(
+        image=np.zeros((size[1], size[0], 3), dtype=np.uint8),
+        rectified=rectified,
+        quad_ratio=quad_ratio,
+        orig_size=size,
+        work_size=size,
+    )
+
+
+def _box(x0: float, y0: float, x1: float, y1: float) -> list[list[float]]:
+    """Return the four corners of an axis-aligned box."""
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
 def test_enhance_preserves_shape_and_dtype() -> None:
     """Keep the image geometry while boosting contrast."""
     img = np.full((40, 60, 3), 128, dtype=np.uint8)

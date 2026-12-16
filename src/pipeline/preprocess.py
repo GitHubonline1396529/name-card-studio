@@ -7,6 +7,7 @@ decoding. Rotation and contrast enhancement are exposed for retry passes.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -224,6 +225,56 @@ def prepare(
         work_size=(work.shape[1], work.shape[0]),
         image_hd=hd,
     )
+
+
+def rectify_suspicion(
+    prepared: Prepared,
+    boxes: Sequence[Sequence[Sequence[float]]],
+) -> str | None:
+    """Explain why a rectified crop may have cut off card content.
+
+    A false quadrilateral can slice a card into a card-shaped piece that
+    passes the aspect guard in `prepare`, so geometry alone cannot catch it.
+    The recognised line boxes are the second signal: text running into the
+    crop border hints that content continues past the edge.
+
+    Args:
+        prepared: Result of `prepare` for the image being recognised.
+        boxes: Four corner points per OCR line, in working-copy pixels.
+
+    Returns:
+        `"area"`, `"aspect"` or `"edge"` for the first failing signal, or
+        `None` when the image was not rectified or the crop looks plausible.
+    """
+    if not prepared.rectified:
+        return None
+    if prepared.quad_ratio < config.RECTIFY_SUSPECT_AREA_RATIO:
+        return "area"
+    width, height = prepared.work_size
+    short_side = min(width, height)
+    if short_side and max(width, height) / short_side > (
+        config.RECTIFY_SUSPECT_ASPECT
+    ):
+        return "aspect"
+    with_box = [box for box in boxes if box]
+    if not with_box:
+        return None
+    margin_x = width * config.RECTIFY_EDGE_MARGIN
+    margin_y = height * config.RECTIFY_EDGE_MARGIN
+    on_edge = sum(
+        1
+        for box in with_box
+        if any(
+            x <= margin_x
+            or x >= width - margin_x
+            or y <= margin_y
+            or y >= height - margin_y
+            for x, y in box
+        )
+    )
+    if on_edge / len(with_box) >= config.RECTIFY_SUSPECT_EDGE_RATIO:
+        return "edge"
+    return None
 
 
 def enhance(img: np.ndarray) -> np.ndarray:

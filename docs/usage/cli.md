@@ -51,7 +51,7 @@ python scripts/migrate_cooperator.py            # 补齐 cooperator 字段
 
 | 命令 | 说明 |
 |---|---|
-| `user init-su` | 交互输入两次密码，创建唯一的超级管理员 `su`；重复执行会报错 |
+| `user init-su` | 交互输入两次密码，创建唯一的系统管理员 `su`；重复执行会报错 |
 | `user create 登录名` | 创建普通用户；加 `--role admin` 创建管理员，加 `--display-name` 设置显示名 |
 | `user list` | 列出用户名、角色、启用状态与是否需要首次改密 |
 | `user reset-password 登录名` | 重置密码，并注销该用户全部会话 |

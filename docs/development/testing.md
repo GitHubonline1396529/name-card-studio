@@ -56,6 +56,7 @@ npm run check
 | `tests/test_merge.py` | grounding、地址选择、职位拆分、去重键 |
 | `tests/test_card_store.py` | 建卡、补图、删图、索引重建、回收站、轻量列表字段、微信标记、性质、字段编辑与复核状态 |
 | `tests/test_batch.py` | 批量目标选择，含已复核卡在 `force` 下仍跳过 |
+| `tests/test_card_errors.py` | 卡片错误提示去重、最近顺序、数量上限与重复失败落盘 |
 | `tests/test_exporter.py` | 工作表、列顺序、跟进状态列、合作业务员列、复核列、重复标记、占用回退 |
 | `tests/test_config.py` | `config/app.yaml` 读取、默认回退、限流字段截断、代理信任与首次生成 |
 | `tests/test_providers.py` | Provider CRUD、名称与配置查重、密钥接口、模型预览、路径脱敏、选择与 HTTP 接口 |
@@ -75,7 +76,7 @@ npm run check
 | `tests/test_web_settings.py` | 应用配置读写、YAML 注释与未知字段保留、非法值、配置权限与 Provider 读写拆分 |
 | `tests/test_web_jobs.py` | 任务归属检查、管理员可见性、批量与导出占用、未知任务 404 |
 | `tests/test_web_security.py` | 三层限流的阈值、跨地址与跨用户名、成功清零、锁定过期与窗口重置、状态跨实例保留 |
-| `tests/web/shared.test.js` | HTML 转义、短 ID、时间格式与前端共享工具 |
+| `tests/web/shared.test.js` | HTML 转义、短 ID、时间格式、错误提示去重与前端共享工具 |
 | `tests/web/archive-model.test.js` | 归档筛选、搜索、标题与卡片合并逻辑 |
 | `tests/web/data-view-model.test.js` | 合作业务员搜索过滤、显示名回退与角色操作状态 |
 

@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { copyText, esc, fmtTime, shortId } from "../../web/shared.js";
+import {
+  copyText,
+  esc,
+  fmtTime,
+  recentErrors,
+  shortId,
+} from "../../web/shared.js";
 
 const originalExecCommand = document.execCommand;
 
@@ -43,6 +49,22 @@ describe("shortId", () => {
   it("handles missing identifiers", () => {
     expect(shortId("")).toBe("");
     expect(shortId(null)).toBe("");
+  });
+});
+
+describe("recentErrors", () => {
+  it("collapses repeated messages while keeping recent order", () => {
+    expect(recentErrors(["A", "B", "A", "A"], 3)).toEqual(["B", "A"]);
+  });
+
+  it("keeps distinct messages and limits the result", () => {
+    expect(recentErrors(["A", "B", "C", "D"], 3)).toEqual(["B", "C", "D"]);
+    expect(recentErrors(["A", "B", "C", "A"], 2)).toEqual(["C", "A"]);
+  });
+
+  it("handles missing errors and invalid limits", () => {
+    expect(recentErrors(null, 3)).toEqual([]);
+    expect(recentErrors(["A"], 0)).toEqual([]);
   });
 });
 

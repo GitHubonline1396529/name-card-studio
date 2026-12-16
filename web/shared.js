@@ -51,6 +51,32 @@ export function shortId(id) {
 }
 
 /**
+ * Return the latest unique card error messages for display.
+ *
+ * Exact duplicates are collapsed across the whole list, and a repeated
+ * message moves to the end so it stays visible within the requested limit.
+ *
+ * @param {string[] | null | undefined} errors - Raw error messages.
+ * @param {number} [limit] - Maximum number of recent messages to return.
+ * @returns {string[]} Unique messages in recency order.
+ */
+export function recentErrors(errors, limit = 3) {
+  if (!(limit > 0)) {
+    return [];
+  }
+  const unique = [];
+  for (const raw of errors || []) {
+    const message = String(raw);
+    const index = unique.indexOf(message);
+    if (index !== -1) {
+      unique.splice(index, 1);
+    }
+    unique.push(message);
+  }
+  return unique.slice(-limit);
+}
+
+/**
  * Format an ISO timestamp for the current locale-independent UI.
  *
  * @param {string} iso - ISO timestamp from the API.

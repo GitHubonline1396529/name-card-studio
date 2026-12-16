@@ -7,6 +7,7 @@ import {
   esc,
   fmtTime,
   onMediaChange,
+  recentErrors,
   setCsrfToken,
   shortId,
   toast,
@@ -592,7 +593,7 @@ function renderDetail(card) {
     );
   }
   if (!reviewed) {
-    (card.errors || []).slice(-3).forEach((err) => {
+    recentErrors(card.errors, 3).forEach((err) => {
       notices.push(`<div class="notice err">${esc(err)}</div>`);
     });
   }

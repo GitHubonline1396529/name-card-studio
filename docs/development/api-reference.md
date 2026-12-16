@@ -231,6 +231,12 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ::: src.core.errors.UnsupportedImage
 
+### 卡片错误提示
+
+`src.core.card_errors` 维护 `meta.json` 的 `errors` 列表，重复文案只保留最新一条。
+
+::: src.core.card_errors.append_card_error
+
 ### 状态常量
 
 `src.core.status` 定义卡片生命周期状态，`READY_STATUSES` 表示仍需要 LLM 处理的状态集合，`UNRECOGNIZED_STATUSES` 是界面统一显示「未识别」的状态集合。

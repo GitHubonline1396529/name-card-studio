@@ -65,6 +65,40 @@ def _qr_codes_from_dict(data: dict | None) -> list[qr_engine.QRCode]:
     return codes
 
 
+def _recognize(
+    prepared: preprocess.Prepared, path: Path
+) -> tuple[preprocess.Prepared, ocr_engine.OCRResult, str]:
+    """Recognise text, retrying the raw photo when the crop looks cut off.
+
+    A false quadrilateral can pass the aspect guard yet still slice off part
+    of the card, and the truncated lines keep high confidence. When the crop
+    geometry or edge-hugging lines look suspicious, run OCR on the raw photo
+    too and keep it only when it clearly reads more text.
+
+    Args:
+        prepared: Prepared image produced from `path`.
+        path: Original image path, used for the fallback pass.
+
+    Returns:
+        The prepared copy that produced the text, the OCR result and the
+        fallback reason (`""` when the rectified result was kept).
+    """
+    result = ocr_engine.run(prepared.image)
+    if not prepared.rectified:
+        return prepared, result, ""
+    reason = preprocess.rectify_suspicion(
+        prepared, [line.box for line in result.lines]
+    )
+    if not reason:
+        return prepared, result, ""
+    raw = preprocess.prepare(path, rectify=False)
+    raw_result = ocr_engine.run(raw.image)
+    threshold = ocr_engine.quality(result) * config.RECTIFY_FALLBACK_GAIN
+    if ocr_engine.quality(raw_result) > threshold:
+        return raw, raw_result, reason
+    return prepared, result, ""
+
+
 def _scan_qr(prepared: preprocess.Prepared, path: Path) -> qr_engine.QRScan:
     """Decode QR codes, retrying the unrectified photo when needed.
 
@@ -202,7 +236,7 @@ class CardService:
         path = self.store.image_path(meta, image)
         started = time.perf_counter()
         prepared = preprocess.prepare(path, rectify=config.ENABLE_RECTIFY)
-        ocr = ocr_engine.run(prepared.image)
+        prepared, ocr, fallback = _recognize(prepared, path)
         try:
             scan = _scan_qr(prepared, path)
         except Exception as exc:
@@ -219,6 +253,7 @@ class CardService:
                 "quad_ratio": round(prepared.quad_ratio, 4),
                 "orig_size": list(prepared.orig_size),
                 "work_size": list(prepared.work_size),
+                "fallback": fallback,
             },
             "ocr": ocr.to_dict(),
             "qr": scan.to_dict(),

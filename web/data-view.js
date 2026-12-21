@@ -1,6 +1,14 @@
 /* Data view: list browsing, detail panel and live QR codes. */
 
-import { $, api, copyText, esc, onMediaChange, toast } from "./shared.js";
+import {
+  $,
+  api,
+  copyText,
+  esc,
+  onMediaChange,
+  recentErrors,
+  toast,
+} from "./shared.js";
 import {
   DATA_STATUS_FILTERS,
   cooperatorAction,
@@ -579,7 +587,7 @@ function renderDetail(card) {
     );
   }
   if (!card.reviewed) {
-    (card.errors || []).slice(-2).forEach((err) => {
+    recentErrors(card.errors, 2).forEach((err) => {
       notices.push(`<div class="notice err">${esc(err)}</div>`);
     });
   }

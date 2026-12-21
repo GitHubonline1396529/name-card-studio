@@ -37,6 +37,7 @@
 - `reviewed` 与 `reviewed_at` 记录人工复核状态。已复核时 `entries[].review_reasons` 仍保留在 `meta.json`，但 API 与 Excel 按“无复核原因”处理；切回未复核后自动恢复。
 - 给已复核卡补图或删图会自动把 `reviewed` 置回 `false`，同时清空 `reviewer`。
 - 标记已复核时，若状态为 `stale`、`failed` 或 `ocr_failed`，会归一为 `done` 并清空 `errors`；切回未复核不会恢复原状态。
+- `errors` 记录卡片最近最多 20 条识别失败提示；完全相同的提示只保留一条并排到末尾，不同原因的提示分别保留。
 
 ## `meta.json` 示例
 

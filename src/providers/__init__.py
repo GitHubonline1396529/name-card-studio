@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+from .errors import (
+    KIND_AUTH,
+    KIND_BALANCE,
+    KIND_MODEL,
+    ProviderFatalError,
+    classify_provider_response,
+)
 from .models import (
     LLMConfig,
     LocalServerConfig,
@@ -22,10 +29,14 @@ from .selection import (
 from .store import ProviderConfigError, ProviderStore
 
 __all__ = [
+    "KIND_AUTH",
+    "KIND_BALANCE",
+    "KIND_MODEL",
     "PRESETS",
     "LLMConfig",
     "LocalServerConfig",
     "ProviderConfigError",
+    "ProviderFatalError",
     "ProviderNotFound",
     "ProviderRecord",
     "ProviderSecretError",
@@ -33,6 +44,7 @@ __all__ = [
     "ProviderUnavailable",
     "ProviderValidationError",
     "SecretBox",
+    "classify_provider_response",
     "local_ready",
     "probe_cloud",
     "probe_provider",

@@ -98,6 +98,9 @@ LLM_NOT_CONFIGURED = (
 )
 NO_OCR_TEXT = "没有可用的 OCR 文本"
 MISSING_IMAGE_RESULT = "仅有单面图片，背面信息可能缺失"
+LLM_NOT_RETURNED = "LLM 未返回结果，已用启发式字段，下次批量会重试"
+LLM_FALLBACK_REASON = "{reason}；已用启发式字段，下次批量会重试"
+LLM_ALL_PROVIDERS_FAILED = "所有候选 Provider 均不可用：{reason}"
 
 PROVIDER_NOT_FOUND = "模型配置不存在"
 PROVIDER_NAME_REQUIRED = "Provider 名称不能为空"
@@ -128,6 +131,10 @@ PROVIDER_EXTRA_BODY_INVALID = "extra_body 不是有效 JSON：{error}"
 PROVIDER_LOCAL_NOT_FOUND = "本地 llama.cpp 配置不存在"
 PROVIDER_LOCAL_CATALOG_FAILED = "读取本地模型目录失败：{error}"
 PROVIDER_BATCH_PROVIDER_INVALID = "指定的模型配置不可用：{error}"
+PROVIDER_AUTH_ERROR = "鉴权失败({status})，请检查「{provider}」的 API Key"
+PROVIDER_BALANCE_ERROR = "{provider} 余额不足或额度耗尽({status})"
+PROVIDER_MODEL_ERROR = "模型不可用({status})，请检查「{provider}」的模型配置"
+PROVIDER_TRY_NEXT = "{reason}；尝试下一个 Provider"
 
 LOCAL_SERVER_EXE_MISSING = (
     "找不到 llama-server（{exe}）。请安装或填写正确路径。"

@@ -456,7 +456,9 @@ def test_reprocess_runs_ocr_and_extraction(
 
     monkeypatch.setattr(CardService, "run_ocr_for_card", fake_ocr)
     monkeypatch.setattr(
-        CardService, "_ensure_llm", lambda self, provider: (None, "off")
+        CardService,
+        "_ensure_llm",
+        lambda self, provider, exclude=None: (None, "off"),
     )
 
     client = _make_client()
@@ -493,7 +495,9 @@ def test_reprocess_keeps_ocr_text_when_extraction_fails(
 
     monkeypatch.setattr(CardService, "run_ocr_for_card", fake_ocr)
     monkeypatch.setattr(
-        CardService, "_ensure_llm", lambda self, provider: (None, "off")
+        CardService,
+        "_ensure_llm",
+        lambda self, provider, exclude=None: (None, "off"),
     )
     monkeypatch.setattr(CardService, "_extract_card", boom)
 

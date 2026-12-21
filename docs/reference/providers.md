@@ -4,7 +4,7 @@ Provider 配置位于 `config/providers.yaml`。首次运行会把 `config/provi
 
 `config/providers.default.yaml` 与 `config/providers.example.yaml` 的注释使用英文；字段含义、重复检查与迁移说明以本页中文说明为准。
 
-数组顺序就是优先级：越靠前越优先，不可用时自动跳过。WebUI 的「模型配置」页可以增删改、排序、加密密钥和启停本地 llama.cpp。
+数组顺序就是优先级：越靠前越优先，不可用时自动跳过。WebUI 的“模型配置”页可以增删改、排序、加密密钥和启停本地 llama.cpp。
 
 ## 通用字段
 

@@ -1,6 +1,6 @@
 # 仓库文件与配置
 
-本页说明仓库根目录、`.github/` 与 `config/` 下的配置文件如何写文件头、使用什么注释语言、如何遵守 80 列规则，以及改动时应该同步哪些文档。业务代码规范见[Python 规范](python-style.md)与[前端规范](frontend-style.md)，Markdown 排版见[Markdown 文档规范](markdown-style.md)。
+本页说明仓库根目录、`.github/` 与 `config/` 下的配置文件如何写文件头、使用什么注释语言、如何遵守 80 列规则，以及改动时应该同步哪些文档。业务代码规范见 [Python 规范](python-style.md) 与 [前端规范](frontend-style.md)，Markdown 排版见 [Markdown 文档规范](markdown-style.md)。
 
 ## 目标与范围
 
@@ -27,10 +27,10 @@
 
 | 文件 | 作用 | 维护方式 |
 |---|---|---|
-| `.editorconfig` | 编辑器默认编码、换行、缩进与行宽 | 修改缩进或行宽时同步本页与[编码规范](coding-conventions.md) |
+| `.editorconfig` | 编辑器默认编码、换行、缩进与行宽 | 修改缩进或行宽时同步本页与 [编码规范](coding-conventions.md) |
 | `.gitattributes` | Git 换行与二进制文件规则 | 新增二进制扩展名时先改这里，再提交资源 |
 | `.gitignore` | 忽略运行时数据、缓存、密钥与构建产物 | 新增项目路径时写英文注释，并用 `git check-ignore -v` 验证 |
-| `.gitmessage` | 提交信息模板 | 跟随[Git 与发布](git-workflow.md)的 Conventional Commits 规则 |
+| `.gitmessage` | 提交信息模板 | 跟随 [Git 与发布](git-workflow.md) 的 Conventional Commits 规则 |
 | `.pre-commit-config.yaml` | 可选的本地 Git hook | `rev` 与 `requirements-dev.txt` 的版本区间保持一致 |
 | `.prettierignore` | Prettier 跳过的路径 | 新增生成目录时同步这里，不要靠 Prettier 报错 |
 | `.yamllint.yaml` | YAML 语法、行宽与注释检查 | 修改 80 列或忽略目录时同步本页与 CI |
@@ -43,7 +43,7 @@
 | `.github/workflows/ci.yml` | Python、前端与 secret 检查 | 与 `pyproject.toml`、`.nvmrc`、`package.json` 的版本保持一致 |
 | `.github/workflows/docs.yml` | GitHub Pages 文档发布 | 只从 `main` 发布，PR 检查交给 `ci.yml` |
 | `eslint.config.js` | 前端 JavaScript Lint 与 JSDoc 规则 | 改规则后跑 `npm run check` |
-| `vitest.config.js` | 前端单元测试环境与收集范围 | 改测试布局时同步[测试](testing.md) |
+| `vitest.config.js` | 前端单元测试环境与收集范围 | 改测试布局时同步 [测试](testing.md) |
 
 ### 运行时配置模板
 
@@ -51,14 +51,14 @@
 
 | 文件 | 作用 | 维护方式 |
 |---|---|---|
-| `config/app.default.yaml` | 全局配置默认值，首次运行复制为 `config/app.yaml` | 同步 `src/config.py`、WebUI 应用配置表单与[全局配置](../reference/app-config.md) |
-| `config/providers.default.yaml` | Provider 默认条目，首次运行复制为 `config/providers.yaml` | 同步 `src/providers/` 与[Provider 配置](../reference/providers.md) |
+| `config/app.default.yaml` | 全局配置默认值，首次运行复制为 `config/app.yaml` | 同步 `src/config.py`、WebUI 应用配置表单与 [全局配置](../reference/app-config.md) |
+| `config/providers.default.yaml` | Provider 默认条目，首次运行复制为 `config/providers.yaml` | 同步 `src/providers/` 与 [Provider 配置](../reference/providers.md) |
 | `config/providers.example.yaml` | Provider 完整模板与字段说明 | 新增或删除 Provider 字段时同步模板与参考页 |
 | `config/prompts/zh/*.md` | 中文 LLM 提示词 | 按提示词内容维护，不套用配置文件的英文文件头 |
 
 运行时文件 `config/app.yaml` 与 `config/providers.yaml` 可能含本地路径或密钥，不进入版本库，也不在本页登记为模板。
 
-### 无注释、生成与第三方文件
+### 特殊文件处理
 
 JSON 不允许注释，生成文件不应手改，第三方许可证必须保持原文。这些文件只在表格中登记用途。
 
@@ -133,9 +133,9 @@ JSON 不允许注释，生成文件不应手改，第三方许可证必须保持
 
 例外只包括无法在不改变语义的前提下折行的内容：
 
-1. 长 URL，例如 `pyproject.toml` 的 Changelog 链接。
-2. JSON 字符串、npm script 与 JS 长字符串字面量。
-3. `.gitmessage` 的 72 列提交信息规则。
+1. 长 URL，例如 `pyproject.toml` 的 Changelog 链接；
+2. JSON 字符串、npm script 与 JS 长字符串字面量；
+3. `.gitmessage` 的 72 列提交信息规则；
 4. 第三方许可证原文。
 
 YAML 检查命令：
@@ -146,9 +146,9 @@ YAML 检查命令：
 
 `yamllint` 配置在 `.yamllint.yaml`，忽略 `.venv/`、`node_modules/`、`site/` 与运行时数据目录。不要用 pre-commit 的 `check-yaml` 替代它：`mkdocs.yml` 使用 `!!python/object/apply` 自定义标签，`check-yaml` 无法构造该节点，而 `yamllint` 可以正常解析。
 
-## 作者、日期与许可证
+## 文件元数据与许可证
 
-不在文件头罗列作者、日期、版本或许可证。原因与[Git 与发布](git-workflow.md#文件头)一致：
+不在文件头罗列作者、日期、版本或许可证。原因与 [Git 与发布](git-workflow.md#文件头) 一致：
 
 1. 作者与修改时间由 `git log`、`git blame` 与提交记录回答。
 2. 版本只在 `pyproject.toml` 维护，文件头副本会过期。
@@ -156,12 +156,12 @@ YAML 检查命令：
 4. 第一方文件逐文件加 SPDX 会产生大量重复；只有第三方或 vendored 资源保留自己的许可证文件，例如 `web/icons/LICENSE.txt`。
 5. 生成文件可以在文件头写“由某脚本生成，请勿手改”，但同样不写版本号。
 
-如果未来更换许可证，再按[Git 与发布](git-workflow.md#文件头)的例外规则统一处理，不在本次规范中预留逐文件头。
+如果未来更换许可证，再按 [Git 与发布](git-workflow.md#文件头) 的例外规则统一处理，不在本次规范中预留逐文件头。
 
 ## 维护流程
 
 1. 新增配置文件时，先写文件头，再在“文件分组”表格中登记作用与维护方式。
-2. 新增或改名页面时，同步 `mkdocs.yml` 的 `nav` 与[文档工作流](docs-workflow.md)的目录表。
+2. 新增或改名页面时，同步 `mkdocs.yml` 的 `nav` 与 [文档工作流](docs-workflow.md) 的目录表。
 3. 修改 `config/*.yaml` 字段时，同步 `src/config.py` 或 `src/providers/`、WebUI 表单与对应参考页。
 4. 修改工具版本时，同步 `requirements-dev.txt`、`.pre-commit-config.yaml` 的 `rev` 与 CI 安装步骤。
 5. 删除配置文件时，删除本页表格行与所有引用，再跑 `mkdocs build --strict` 检查断链。
@@ -169,7 +169,7 @@ YAML 检查命令：
 
 ## 示例
 
-### 正确：依赖文件头
+### 依赖文件头示例
 
 ```text
 # Development, test, lint and documentation dependencies.
@@ -186,7 +186,7 @@ YAML 检查命令：
 # - docs/development/repository-files.md
 ```
 
-### 正确：YAML 配置头
+### YAML 配置头示例
 
 ```yaml
 # GitHub Pages deployment for the MkDocs site.
@@ -204,7 +204,7 @@ YAML 检查命令：
 # - docs/development/repository-files.md
 ```
 
-### 正确：运行时配置头
+### 运行时配置头示例
 
 ```yaml
 # Default global configuration.
@@ -222,15 +222,15 @@ YAML 检查命令：
 # - docs/development/repository-files.md
 ```
 
-### 例外：JSON 配置
+### JSON 配置例外
 
 `.prettierrc.json` 不能写注释。它的职责与维护方式登记在本页表格中，修改后运行 `npm run format:check`。不要为了加文件头把 JSON 改成 YAML 或 JS。
 
-### 例外：用户可见值
+### 用户可见值例外
 
 `config/providers.example.yaml` 的注释是英文，但 `name: 硅基流动`、`name: 智谱` 与 `name: 本地 llama.cpp` 是用户可见显示名，保留中文。`docs/` 与 `README.md` 的正文也保持中文。
 
-### 反例：堆叠作者、日期与许可证
+### 堆叠文件头信息的反例
 
 ```text
 # Author: ...
@@ -243,12 +243,12 @@ YAML 检查命令：
 
 ## 相关页面
 
-- [编码规范](coding-conventions.md)：通用原则、语言边界与验证命令。
-- [Markdown 文档规范](markdown-style.md)：段落、标题、链接与中文排版。
-- [Git 与发布](git-workflow.md#文件头)：提交信息、版本、许可证与文件头政策。
-- [文档工作流](docs-workflow.md)：新增页面、导航与严格构建。
-- [前端规范](frontend-style.md)：JavaScript、HTML、CSS 与前端工具链。
-- [Python 规范](python-style.md)：Python 风格与 docstring。
-- [全局配置](../reference/app-config.md)：`config/app.yaml` 字段中文说明。
-- [Provider 配置](../reference/providers.md)：`config/providers.yaml` 字段中文说明。
+- [编码规范](coding-conventions.md)：通用原则、语言边界与验证命令；
+- [Markdown 文档规范](markdown-style.md)：段落、标题、链接与中文排版；
+- [Git 与发布](git-workflow.md#文件头)：提交信息、版本、许可证与文件头政策；
+- [文档工作流](docs-workflow.md)：新增页面、导航与严格构建；
+- [前端规范](frontend-style.md)：JavaScript、HTML、CSS 与前端工具链；
+- [Python 规范](python-style.md)：Python 风格与 docstring；
+- [全局配置](../reference/app-config.md)：`config/app.yaml` 字段中文说明；
+- [Provider 配置](../reference/providers.md)：`config/providers.yaml` 字段中文说明；
 - [测试](testing.md)：测试命令、布局与手动走查。

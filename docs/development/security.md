@@ -53,7 +53,7 @@ WebUI 与 HTTP 接口最终会作为网站服务运行，服务器本机的绝�
 
 ## 相关页面
 
-- [编码规范](coding-conventions.md)：通用原则与验证命令。
-- [前端规范](frontend-style.md)：JavaScript、HTML 与 CSS 规则。
-- [API 参考](api-reference.md)：接口字段与错误约定。
+- [编码规范](coding-conventions.md)：通用原则与验证命令；
+- [前端规范](frontend-style.md)：JavaScript、HTML 与 CSS 规则；
+- [API 参考](api-reference.md)：接口字段与错误约定；
 - [部署与并发](../usage/deployment.md)：监听地址、反向代理与单 worker 约束。

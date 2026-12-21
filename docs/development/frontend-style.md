@@ -12,7 +12,7 @@
 | `tests/web/*.test.js` | Vitest + jsdom 单元测试 |
 | `package.json`、`eslint.config.js` 等 | 前端检查工具配置 |
 
-仓库工具链配置文件的文件头、注释语言与 80 列规则见[仓库文件与配置](repository-files.md)。
+仓库工具链配置文件的文件头、注释语言与 80 列规则见 [仓库文件与配置](repository-files.md)。
 
 前端不引入 bundler、TypeScript 或框架。`web/` 源码就是部署内容，静态路径继续由 `src/web/assets.py` 生成构建号。
 
@@ -93,11 +93,11 @@ export async function refreshDataView(options = {}) {
 - 静态资源路径使用 `__STATIC_PREFIX__/...`，不硬编码 `/static/` 或构建号。
 - 同一页面内 ID 唯一；JS 钩子优先用 `data-*`，样式钩子用 class。
 
-### 豁免：旧内核启动脚本
+### 旧内核启动脚本豁免
 
 `web/boot-errors.js` 与两个 HTML 中的预加载主题脚本必须在模块加载失败时仍能运行，因此保留 ES5 写法，并允许使用 `var`。这是 ESLint 的唯一 ES5 豁免；其他 `.js` 文件不得退回 ES5。
 
-### 豁免：SPA 隐藏面板
+### SPA 隐藏面板豁免
 
 `.htmlvalidate.json` 关闭了 `unique-landmark` 与 `hidden-focusable`。页面里有多个由 JS 切换的隐藏视图和对话框，静态检查看不到当前可见状态；可见面板仍按语义元素、唯一主内容和焦点管理编写。`doctype-style` 与 `void-style` 调整为 Prettier 的输出风格，避免格式化与校验互相冲突。
 
@@ -108,7 +108,7 @@ export async function refreshDataView(options = {}) {
 - 类名使用 kebab-case；不使用 ID 选择器做样式。
 - 状态类沿用现有词汇，例如 `hidden`、`active`、`dragover`；不要为同一状态另造新名字。
 - `!important` 只允许 `.hidden` 工具类使用。
-- 响应式断点沿用 `960px`、`720px` 与 `prefers-reduced-motion`，新增断点前先更新[架构与数据流](architecture.md)。
+- 响应式断点沿用 `960px`、`720px` 与 `prefers-reduced-motion`，新增断点前先更新 [架构与数据流](architecture.md)。
 - 样式文件按“设计令牌、基础、布局、组件、状态、响应式”分段，段标题用英文。
 
 ## 注释与用户文本
@@ -125,7 +125,7 @@ export async function refreshDataView(options = {}) {
 - 用户输入网址只允许 `http:` 与 `https:`。
 - 不在 `localStorage` 保存令牌、密码、API Key 或卡片内容。
 - 不把绝对路径、配置路径或日志路径写进页面。
-- 详细规则见[安全与路径脱敏](security.md)。
+- 详细规则见 [安全与路径脱敏](security.md)。
 
 ## 测试
 
@@ -134,7 +134,7 @@ export async function refreshDataView(options = {}) {
 - 测试描述用英文，例如 `it("escapes HTML special characters")`。
 - 优先测试纯函数与可观察的 DOM 输出，不做整页快照。
 - 不连接真实后端；需要网络时模拟 `fetch`，需要计时器时使用 fake timers。
-- 新增 `web/*-model.js` 中的纯逻辑必须补测试；只改样式或文案时，按[测试](testing.md)的手动清单走查。
+- 新增 `web/*-model.js` 中的纯逻辑必须补测试；只改样式或文案时，按 [测试](testing.md) 的手动清单走查。
 - 测试不得读写真实 `data/`、`input/`、`output/` 或 `config/*.yaml`。
 
 ## 命令
@@ -159,8 +159,8 @@ npm run test
 
 ## 相关页面
 
-- [编码规范](coding-conventions.md)：语言边界、通用原则与全量验证。
-- [架构与数据流](architecture.md)：前端模块职责与 WebUI 布局。
-- [测试](testing.md)：测试命令、手动走查与夹具。
-- [安全与路径脱敏](security.md)：XSS、CSRF、密钥与路径规则。
+- [编码规范](coding-conventions.md)：语言边界、通用原则与全量验证；
+- [架构与数据流](architecture.md)：前端模块职责与 WebUI 布局；
+- [测试](testing.md)：测试命令、手动走查与夹具；
+- [安全与路径脱敏](security.md)：XSS、CSRF、密钥与路径规则；
 - [名片归档](../usage/webui-archive.md)、[数据视图](../usage/webui-data-view.md)、[模型配置](../usage/webui-models.md)、[用户管理](../usage/webui-users.md)、[应用配置](../usage/webui-settings.md)：交互说明。

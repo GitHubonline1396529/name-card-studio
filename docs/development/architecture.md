@@ -43,13 +43,13 @@
 
 1. Web 上传图片，调用 `CardStore.create_card()`。
 2. 图片按 SHA256 命名，首图摘要作为卡片目录名。
-3. 首张图使状态变为 `collecting`，第二张图使状态变为 `ocr_pending`；两者在界面都显示「未识别」。
+3. 首张图使状态变为 `collecting`，第二张图使状态变为 `ocr_pending`；两者在界面都显示“未识别”。
 4. 上传只保存图片，不排队 OCR，也不调用 LLM。
-5. 用户点「批量识别」或详情页识别按钮后，`JobManager` 才排队识别，调用 `CardService.run_ocr_for_card()` 与字段抽取。
+5. 用户点“批量识别”或详情页识别按钮后，`JobManager` 才排队识别，调用 `CardService.run_ocr_for_card()` 与字段抽取。
 6. `pipeline.preprocess` 摆正并拉平图片；如果检测到的四边形拉平后长宽比明显不像名片，说明只框到卡片内部色块，会放弃裁切并回退原图。`pipeline.ocr` 串行识别，`pipeline.qr` 本地解码。
 7. 每图 OCR 结果写入 `ocr/<sha>.json`，合并文本写入 `ocr/combined.txt`。
 8. 状态变为 `ocr_done`，等待字段抽取。
-9. 用户可在详情里编辑「已知字段」，或标记「已复核」；复核状态写在 `meta.json` 顶层，已复核卡不参与后续批量。
+9. 用户可在详情里编辑“已知字段”，或标记“已复核”；复核状态写在 `meta.json` 顶层，已复核卡不参与后续批量。
 
 ## 批量识别与导出
 
@@ -64,20 +64,20 @@
 
 1. 前端进入数据视图，调用 `GET /api/cards` 获取全部卡片与轻量 `entries`。
 2. 列表使用姓名、公司、主营业务、手机、微信、`has_qr`、`my_wechat_contact`、`nature`、`cooperator`、上传者与重复徽标渲染，未识别卡片显示空状态。公司、主营业务与姓名使用省略号截断，列表列设置 `min-width: 0`，避免长文本把窄屏页面撑宽。
-3. 搜索与筛选面板都在浏览器内完成；筛选按分组多选，组内取「或」，组间取「且」。
+3. 搜索与筛选面板都在浏览器内完成；筛选按分组多选，组内取“或”，组间取“且”。
 4. 点击列表项，调用 `GET /api/cards/{id}` 获取完整字段、二维码链接与复核原因。
 5. 详情页的微信标记调用 `PATCH /api/cards/{id}/wechat-mark`，只写当前用户的 `wechat_marks`；性质调用 `PATCH /api/cards/{id}/nature`，仍是卡片级字段。重跑识别不会覆盖这些手工标记。
 6. 合作业务员通过 `PATCH /api/cards/{id}/cooperator` 写入卡片级 `cooperator`。前端从 `GET /api/users/assignable?card_id=...` 取该卡候选用户；只有上传者或 `admin`/`su` 能修改，上传者可指派任意启用用户或清除。服务端在卡片锁内复核权限与目标账号，避免并发覆盖。
 7. 服务端用 `core.duplicates` 实时计算重复卡，用 `core.ownership` 计算 `can_delete`；合作业务员与上传者一样可以通过删除判断。前端只按返回值显示徽标与按钮。
 8. 二维码块按 `qr_wx` 的每一行调用 `GET /api/cards/{id}/qr/{entry_pos}/{qr_pos}`。
 9. 路由调用 `core.qr_image.render_qr_png()` 生成 PNG，浏览器只负责展示，不跳转微信链接。
-10. 详情页的「在名片归档中查看」切回 `#archive`，复用原有卡片详情抽屉。
-11. 顶部「导出 Excel」调用 `POST /api/batch/export`，生成完成后浏览器下载 `/api/export/download`。
+10. 详情页的“在名片归档中查看”切回 `#archive`，复用原有卡片详情抽屉。
+11. 顶部“导出 Excel”调用 `POST /api/batch/export`，生成完成后浏览器下载 `/api/export/download`。
 
 ## 模型配置数据流
 
 1. 前端进入 `#models`，调用 `GET /api/providers` 读取 `config/providers.yaml`，只返回密钥状态，不返回原文，也不返回配置文件路径。
-2. 新建或编辑 Provider 时，`src/providers/store.py` 先检查名称唯一性，再按「接口 + 模型 + API Key 指纹」或「监听地址 + 模型文件」判重，然后用 `ruamel.yaml` 保留注释并原子写入。模型路径按 `models/` 相对路径保存，展示前经 `src/core/fs.py` 的 `display_path` 脱敏。
+2. 新建或编辑 Provider 时，`src/providers/store.py` 先检查名称唯一性，再按“接口 + 模型 + API Key 指纹”或“监听地址 + 模型文件”判重，然后用 `ruamel.yaml` 保留注释并原子写入。模型路径按 `models/` 相对路径保存，展示前经 `src/core/fs.py` 的 `display_path` 脱敏。
 3. 设置或修改 API Key 时，前端打开小对话框，`POST /api/providers/{id}/key` 调用 `src/providers/secrets.py` 用 Fernet 加密后立即落盘；主密钥优先来自系统钥匙串，其次来自用户配置目录。本地服务日志回传前用 `redact_text` 去掉绝对路径。
 4. 自动选择按数组顺序遍历启用的 Provider，云端请求 `/models`，本地检查 `/health` 与文件。
 5. 本地 llama.cpp 由 `LocalServerManager` 独立管理，WebUI 可以随时启动、停止、重启和查看日志。
@@ -109,14 +109,14 @@
 3. `#sidebar-panel` 在窄屏下是固定定位的左侧抽屉，从顶部栏下方滑入；`html.sidebar-open` 同时控制抽屉、遮罩与背景滚动锁，打开时工作区与任务栏设为 `inert`，键盘焦点留在抽屉内。
 4. 抽屉与遮罩位于 `.sidebar` 的层叠上下文中，层级高于任务栏、低于弹窗；`.topbar` 的 sticky 偏移等于顶部栏高度，滚动时不会被盖住。
 5. 桌面端收起状态写入 `localStorage`，移动端抽屉状态只存在于当前页面，不持久化。
-6. 数据视图在 `≤960px` 时只显示一个面板：默认整页列表，选中卡片后切换为整页详情，顶部显示「返回列表」；桌面端保持左右分栏。切换模块时通过 `resetDataView()` 回到列表。
+6. 数据视图在 `≤960px` 时只显示一个面板：默认整页列表，选中卡片后切换为整页详情，顶部显示“返回列表”；桌面端保持左右分栏。切换模块时通过 `resetDataView()` 回到列表。
 7. 两个页面都在 `<head>` 里先加载普通脚本 `boot-errors.js`，监听资源加载失败、`error` 与 `unhandledrejection`，在页面顶部显示错误横幅；`app.js` 的启动异常也会写入同一横幅，避免手机端静默空白。
 8. 页面引用带构建号的静态路径 `/static/<build>/...`。构建号由 `src/web/assets.py` 按前端文件的相对路径、大小与修改时间生成，前端一改 URL 就变，手机不会把新旧模块拼在一起；版本化路径返回一年期 `immutable` 缓存，旧 `/static` 路径保留给测试与过渡并带 `no-cache`。
 
 ## 认证与权限数据流
 
 1. `POST /api/auth/login` 校验登录名与密码，密码用 scrypt 校验；成功后写入 `data/auth.db` 的 session 表，浏览器只保存随机会话 token，数据库保存它的 SHA-256。失败尝试写入同库的 `login_failures`，按地址 + 登录名、账号、来源地址三层计数，取最大剩余锁定时间。
-2. 中间件顺序是「局域网闸门 → 认证 → 路由」：广播关闭时，非回环请求在读取 session、返回登录页或静态文件之前就会被拒绝。
+2. 中间件顺序是“局域网闸门 → 认证 → 路由”：广播关闭时，非回环请求在读取 session、返回登录页或静态文件之前就会被拒绝。
 3. 认证中间件统一处理所有请求：页面未登录跳转 `/login`，API 未登录返回 401 JSON；写请求校验 `X-CSRF-Token`。
 4. 路由使用 `require_user`、`require_admin`、`require_su` 依赖做授权。界面隐藏按钮只是体验，服务端始终复核角色。
 5. 微信标记、复核员与卡片上传者都从 session 取登录名，不接受请求体传入的归属。合作业务员由请求体指定目标账号，但服务端校验目标是否存在、是否启用，以及调用者是否有权改派。
@@ -136,7 +136,7 @@
 ## 关键约束
 
 - OCR 引擎不是线程安全的，所有 OCR 调用都经过全局锁串行。
-- 后台任务表、批量占用与 Provider 健康缓存都在进程内存中，必须单 worker；登录限流状态在 `auth.db`，同样不适合多实例共享，见[部署与并发](../usage/deployment.md)。
+- 后台任务表、批量占用与 Provider 健康缓存都在进程内存中，必须单 worker；登录限流状态在 `auth.db`，同样不适合多实例共享，见 [部署与并发](../usage/deployment.md)。
 - 云端只发送 OCR 文本，图片与二维码解码始终在本机。
 - `meta.json` 字段与 Excel 列顺序是兼容性约定，改动前先补测试。
 - Prompt 缓存键包含 prompt 内容摘要，改文案不需要手动升版本。

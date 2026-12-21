@@ -66,17 +66,18 @@ nav:
   - 开发:
       - 关于开发文档: development/about-docs.md
       - 架构与数据流: development/architecture.md
-      - 编码规范: development/coding-conventions.md
-      - Python 规范: development/python-style.md
-      - 前端规范: development/frontend-style.md
-      - Markdown 规范: development/markdown-style.md
-      - 仓库文件与配置: development/repository-files.md
-      - 安全与路径脱敏: development/security.md
-      - Git 与发布: development/git-workflow.md
-      - 并行开发与 worktree (可选): development/worktrees.md
-      - Docstring 示例: development/docstring-guide.md
+      - 编码规范:
+          - 总览: development/coding-conventions.md
+          - Python 规范: development/python-style.md
+          - 前端规范: development/frontend-style.md
+          - Markdown 规范: development/markdown-style.md
+          - 仓库文件与配置: development/repository-files.md
+          - 安全与路径脱敏: development/security.md
+          - Git 与发布: development/git-workflow.md
+          - Docstring 示例: development/docstring-guide.md
+          - 测试: development/testing.md
+      - 并行开发与 worktree: development/worktrees.md
       - 文档工作流: development/docs-workflow.md
-      - 测试: development/testing.md
       - 待办: development/todo.md
   - 更新日志: changelog.md
 

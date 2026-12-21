@@ -4,7 +4,7 @@
 
 提交前确认仓库内的 `user.name` 与 `user.email` 已配置好，同一仓库不要混用多个身份。
 
-可选的并行开发参考见[并行开发与 worktree](worktrees.md)；业务验收在验收实例上做，与生产 checkout 分开，规则见[验收实例](#验收实例)。
+可选的并行开发参考见 [并行开发与 worktree](worktrees.md)；业务验收在验收实例上做，与生产 checkout 分开，规则见 [验收实例](#验收实例)。
 
 ## 提交信息规范
 
@@ -87,16 +87,16 @@ page can be read top to bottom during a PR review.
 3. 提交前 `ruff format --check`、`ruff check`、`pytest`、`mkdocs build --strict` 全部通过；改 `web/` 时再加 `npm run check`。
 4. 改动范围一目了然，不需要中途暂停或反复试错。
 
-任何一条不满足就开分支。「不确定算不算」按开分支处理。
+任何一条不满足就开分支。“不确定算不算”按开分支处理。
 
 约定：
 
 - `main` 始终可运行，任何时候检出它都能启动 WebUI 并跑通测试。
 - 只在 `main` 上打标签，标签只标记已经通过检查的提交。
-- 使用短分支，用完即删；`integration` 是本地与远程同名的临时镜像，只做组合验证与验收，规则见[集成分支](#集成分支)与[验收实例](#验收实例)；不设 `develop`、`release` 之类的长期集成分支。
+- 使用短分支，用完即删；`integration` 是本地与远程同名的临时镜像，只做组合验证与验收，规则见 [集成分支](#集成分支) 与 [验收实例](#验收实例)；不设 `develop`、`release` 之类的长期集成分支。
 - 短分支通过 PR 以 squash 合入 `main`，不产生 merge commit，保持线性历史。
 - 用户可见的改动在合并前要有验收结论；验收只在验收实例上做，不在 `main` 上试。
-- `main` 受分支保护，细则见[托管规则](#托管规则)。
+- `main` 受分支保护，细则见 [托管规则](#托管规则)。
 
 ### 可以直接提交到 `main`
 
@@ -136,7 +136,7 @@ page can be read top to bottom during a PR review.
 - 在 `main` 上留 WIP 提交，或提交明知检查不过的改动。
 - 改写已经推送过的 `main` 历史，或对它执行 `push --force`。
 - 在非 `main` 分支上打发布标签。
-- 在 `integration` 上直接写业务代码、打标签、作为 PR 目标，或让它长期领先 `main`；唯一允许的额外用途是部署到验收实例，规则见[验收实例](#验收实例)。
+- 在 `integration` 上直接写业务代码、打标签、作为 PR 目标，或让它长期领先 `main`；唯一允许的额外用途是部署到验收实例，规则见 [验收实例](#验收实例)。
 
 ### 操作方式
 
@@ -166,20 +166,30 @@ git switch feat/upload-retry
 
 ### 集成分支
 
-单独一条短分支验证通过，不代表多条改动组合起来也没问题，也不代表这些改动在真实名片上顺手。`integration` 是本地与 `origin/integration` 同名的临时镜像，同时承载代码级组合验证与生产机上的业务验收；它不是长期分叉，也不替代正常的 PR 落地。
+考虑到单独一条短分支验证通过，不代表多条改动组合起来也没问题，也不代表这些改动在真实名片上顺手。`integration` 是本地与 `origin/integration` 同名的临时镜像，同时承载代码级组合验证与生产机上的业务验收，功能上类似于 `develop`，但它不是长期分叉，也不替代正常的 PR 落地。
+
+!!! tip "通俗地来讲"
+    每当一个批次的 Pull Requests 被提交，全部通过了 CI，在合并到 `main` 之前，开发者会先将这些 Pull Requests 集成到 `integration`，在生产环境下做扫名片测试，从而确认这些特性同时实装时：
+
+    - 相互之间不冲突，且对实际的工作效率或系统功能有提升；
+    - 适合实际的业务场景使用，操作人员没有怨言；
+    - 数据能够被顺利迁移，没有断层性的更新；
+    - 其他需要在集成阶段确认的事项。
+
+    确认无误之后，PRs 才会被真正合并到 `main` 分支。如果存在任何问题，会在 PR 的下方评论反馈问题。
 
 | 项目 | 规则 |
 |---|---|
 | 用途 | 组合验证与业务验收，不在上面直接写业务代码 |
 | 起点 | 每轮从 `origin/main` 复位，允许改写上一轮的验证提交 |
 | 合并方式 | 短分支以 `--squash` 合入，不产生 merge commit |
-| 检查 | 每合入一条跑本地检查，全部合完按[组合验收清单](testing.md#组合验收清单)走查 |
+| 检查 | 每合入一条跑本地检查，全部合完按 [组合验收清单](testing.md#组合验收清单) 走查 |
 | 远程 CI | `ci.yml` 的 `push.branches` 包含 `integration`；文档站仍只跟随 `main` |
 | 收口 | 验收通过后逐条走 PR；不合并回 `main` |
 | 复位 | 验收通过且全部 PR 落地后 `git reset --hard origin/main`，用 `--force-with-lease` 同步远程 |
 | 禁止 | 打标签、作为 PR 目标、开启分支保护、长期存放未验证的 WIP |
 
-「一轮」从复位开始，到验收结论出来为止；本地检查跑完不等于一轮结束。
+“一轮”从复位开始，到验收结论出来为止；本地检查跑完不等于一轮结束。
 
 `main` 已开启分支保护且要求 PR 与线性历史，因此不能把 `integration` 直接 ff 进 `main` 再推送。落地只有两种方式：
 
@@ -190,7 +200,7 @@ git switch feat/upload-retry
 
 ### 验收实例
 
-组合验证只回答「代码能不能一起跑」，回答不了「这些改动在真实名片上顺不顺手」。用户可见的改动在合并前还要过一轮验收：把本轮 `integration` 部署到验收实例，用生产 `data/` 的一次性副本按[组合验收清单](testing.md#组合验收清单)走查，结论写进对应 PR。
+组合验证只回答“代码能不能一起跑”，回答不了“这些改动在真实名片上顺不顺手”。用户可见的改动在合并前还要过一轮验收：把本轮 `integration` 部署到验收实例，用生产 `data/` 的一次性副本按 [组合验收清单](testing.md#组合验收清单) 走查，结论写进对应 PR。
 
 | 项目 | 规则 |
 |---|---|
@@ -198,7 +208,7 @@ git switch feat/upload-retry
 | 代码 | `git switch --detach origin/integration`，只读，不在验收目录提交 |
 | 数据 | 生产 `data/` 与 `config/app.yaml`、`config/providers.yaml` 的快照副本，单向 |
 | 端口 | 8789，只绑 `127.0.0.1`，用 `http://localhost:8789` 打开 |
-| 结论 | 写进 PR 的「验收」小节：通过、待改或不合并 |
+| 结论 | 写进 PR 的“验收”小节：通过、待改或不合并 |
 | 清理 | 一轮结束删除副本的 `data/`，不打包外传 |
 | 禁止 | 开启局域网广播、指向生产 `data/`、把副本写回生产 |
 
@@ -211,7 +221,7 @@ git switch feat/upload-retry
 
 验收不通过时，问题回写到源分支，该分支不合并；其余分支若独立通过验收可以先落地，然后复位并重开一轮只包含未落地分支。验收发现的问题和组合冲突一样属于源分支的修改，不改 `integration` 上的验证提交。
 
-准备验收目录、复制数据与启动命令见[部署与并发](../usage/deployment.md#验收实例与数据副本)。同机同用户自动共享 `%APPDATA%` 下的主密钥，只复制 `providers.yaml` 即可，不要复制或重建 `master.key`。
+准备验收目录、复制数据与启动命令见 [部署与并发](../usage/deployment.md#验收实例与数据副本)。同机同用户自动共享 `%APPDATA%` 下的主密钥，只复制 `providers.yaml` 即可，不要复制或重建 `master.key`。
 
 ### 组合验证与验收的命令
 
@@ -241,9 +251,9 @@ git push --force-with-lease origin integration
 
 如果合入的分支改了依赖，先在 `ncs-verify` 执行 `& $PY -m pip install -r requirements-dev.txt` 与 `npm ci`，再跑检查。建槽位前还没有 `ncs-verify` 时，把 `Set-Location` 换成主目录，其余命令不变。
 
-推送后在生产机的验收实例上走查，命令见[验收实例](#验收实例)。短分支以 `--squash` 合入后，Git 不认为原分支已合并，删除要用 `-D`。验收通过且全部 PR 落地后复位，本地 `integration` 回到 `origin/main`，验证提交不进 `main`。
+推送后在生产机的验收实例上走查，命令见 [验收实例](#验收实例)。短分支以 `--squash` 合入后，Git 不认为原分支已合并，删除要用 `-D`。验收通过且全部 PR 落地后复位，本地 `integration` 回到 `origin/main`，验证提交不进 `main`。
 
-验证命令、依赖安装与槽位布局另见[并行开发与 worktree](worktrees.md#维护者组合验证)。
+验证命令、依赖安装与槽位布局另见 [并行开发与 worktree](worktrees.md#维护者组合验证)。
 
 ### 冲突回写纪律
 
@@ -334,8 +344,8 @@ git push --force-with-lease origin integration
 
 - `docs/changelog.md` 只放 snippet 引入根目录文件：`--8<-- "CHANGELOG.md"`。
 - `mkdocs.yml` 启用 `pymdownx.snippets`，`base_path` 指向仓库根。
-- 导航里登记「更新日志」。
-- 根文件保留 H1，聚合页作为文档页不重复写 H1；这个例外记在[文档工作流](docs-workflow.md)。
+- 导航里登记“更新日志”。
+- 根文件保留 H1，聚合页作为文档页不重复写 H1；这个例外记在 [文档工作流](docs-workflow.md)。
 
 ### GitHub Release
 
@@ -355,7 +365,7 @@ Release 说明直接取自对应版本段落，不另写一份。alpha 与 beta 
 1. 采用 Apache-2.0 时，可以加一行 `# SPDX-License-Identifier: Apache-2.0`，但不写版本号。
 2. 生成文件可以写“由某脚本生成，请勿手改”，同样不写版本号。
 
-同一原则适用于仓库配置文件：不写作者、日期、版本或许可证头，只写职责、维护方式与 See also。许可证由根目录 `LICENSE` 与 `pyproject.toml` 统一声明；只有第三方或 vendored 资源保留自己的许可证文件，例如 `web/icons/LICENSE.txt`。详见[仓库文件与配置](repository-files.md#file-header)。
+同一原则适用于仓库配置文件：不写作者、日期、版本或许可证头，只写职责、维护方式与 See also。许可证由根目录 `LICENSE` 与 `pyproject.toml` 统一声明；只有第三方或 vendored 资源保留自己的许可证文件，例如 `web/icons/LICENSE.txt`。详见 [仓库文件与配置](repository-files.md#file-header)。
 
 数据格式的版本不是文件头，而是 `meta.json` 里的 `schema_version`。
 
@@ -363,7 +373,7 @@ Release 说明直接取自对应版本段落，不另写一份。alpha 与 beta 
 
 ### 忽略规则
 
-`.gitignore` 以 GitHub 官方模板为基础（Python、Node、Windows/macOS/Linux、VS Code 与 JetBrains），再叠加项目条目；项目条目放最后，确保 `!` 例外仍然生效。模板来源统一为 <https://github.com/github/gitignore> 的 `main` 分支。
+`.gitignore` 以 GitHub 官方模板为基础 (Python、Node、Windows/macOS/Linux、VS Code 与 JetBrains)，再叠加项目条目；项目条目放最后，确保 `!` 例外仍然生效。模板来源统一为 <https://github.com/github/gitignore> 的 `main` 分支。
 
 保留的本项目条目：
 
@@ -411,9 +421,9 @@ Windows 上建议设置 `git config --global core.autocrlf false`。`.editorconf
 
 以下路径不得进入版本库：
 
-- `data/`、`input/*`、`samples/`、`output/`、`models/`。
-- `config/*.yaml`，但保留 `config/*.default.yaml` 与 `config/*.example.yaml`。
-- `.env`、`.env.*`，但保留 `.env.example`。
+- `data/`、`input/*`、`samples/`、`output/`、`models/`；
+- `config/*.yaml`，但保留 `config/*.default.yaml` 与 `config/*.example.yaml`；
+- `.env`、`.env.*`，但保留 `.env.example`；
 - 真实名片照片、含个人信息的 Excel、Provider 密钥与主密钥。
 
 `input/` 可能含真实名片照片。即使 `.gitignore` 生效，也不要使用 `git add -f` 强行加入。提交前逐项检查 `git status` 与 `git ls-files`；CI 会检查敏感路径，发现被跟踪就直接失败。
@@ -457,9 +467,9 @@ git config commit.template .gitmessage
 
 ## 相关页面
 
-- [编码规范](coding-conventions.md)：通用原则、语言边界与规范分页索引。
-- [关于开发文档](about-docs.md)：代码改动与文档的对应关系。
-- [文档工作流](docs-workflow.md)：新增页面、导航与构建检查。
-- [并行开发与 worktree](worktrees.md)：槽位、独立依赖、端口与组合验证命令。
-- [测试](testing.md)：pytest、前端测试、手动走查与组合验收清单。
+- [编码规范](coding-conventions.md)：通用原则、语言边界与规范分页索引；
+- [关于开发文档](about-docs.md)：代码改动与文档的对应关系；
+- [文档工作流](docs-workflow.md)：新增页面、导航与构建检查；
+- [并行开发与 worktree](worktrees.md)：槽位、独立依赖、端口与组合验证命令；
+- [测试](testing.md)：pytest、前端测试、手动走查与组合验收清单；
 - [待办](todo.md)：当前未完成事项与维护约定。

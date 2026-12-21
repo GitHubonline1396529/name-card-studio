@@ -1,6 +1,6 @@
 # 文档工作流
 
-本页说明文档站的工具链、目录约定、写作流程与常见渲染问题。写作规范本身见[Markdown 文档规范](markdown-style.md)，本页只讲“怎么落地”。
+本页说明文档站的工具链、目录约定、写作流程与常见渲染问题。写作规范本身见 [Markdown 文档规范](markdown-style.md)，本页只讲“怎么落地”。
 
 ## 工具链
 
@@ -11,7 +11,7 @@
 | mkdocstrings | 从 Google 风格 docstring 生成 API 参考 |
 | pymdownx | 代码高亮、提示块、Unicode 锚点、任务列表 |
 
-依赖已包含在 `requirements-dev.txt`，安装方式如下。本页命令假定已激活虚拟环境，`python` 指 `.venv` 内的解释器，写法见[快速开始](../usage/quickstart.md#命令写法)：
+依赖已包含在 `requirements-dev.txt`，安装方式如下。本页命令假定已激活虚拟环境，`python` 指 `.venv` 内的解释器，写法见 [快速开始](../usage/quickstart.md#命令写法)：
 
 ```powershell
 python -m pip install -r requirements-dev.txt
@@ -66,7 +66,7 @@ python -m mkdocs build --strict
 
 1. 先确定页面职责，避免与现有页面重复。
 2. 正文先写结论与操作步骤，再补充背景与原理。
-3. 对照[Markdown 文档规范](markdown-style.md)检查段落、标点与括号。
+3. 对照 [Markdown 文档规范](markdown-style.md) 检查段落、标点与括号。
 4. 本地预览确认渲染效果，尤其是表格、提示块与代码块。
 5. 提交前执行严格构建。
 

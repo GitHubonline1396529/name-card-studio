@@ -47,6 +47,8 @@ npm run check
 | `tests/webclient.py` | 已登录的 `TestClient` 辅助，自动初始化 `su` 并带上 CSRF 头 |
 | `tests/card_factory.py` | 合成名片、透视拍照模拟、生成图片与标注 |
 | `tests/test_card_factory.py` | 二维码生成与解码、卡片渲染、拍照确定性、数据集写出 |
+| `scripts/generate_sample_cards.py` | 30 张虚构正反面示例名片：多版式、混合语种、奇怪案例 |
+| `tests/test_sample_cards.py` | 示例名片目录、正反面内容拆分、虚构占位信息、渲染与写出 |
 | `tests/test_qr.py` | 二维码分类、二值化回退、裁切放大重试、扫描汇总、写回字段 |
 | `tests/test_rectify_fallback.py` | 透视矫正可疑时的原图 OCR 回退与保留条件 |
 | `tests/test_preprocess.py` | 缩放、旋转、无矫正预处理、增强 |
@@ -151,6 +153,14 @@ python tests/card_factory.py --out samples --count 4
 ```
 
 命令写出带透视、阴影和噪点的名片照片，并在同目录生成 `labels.json`。字体按 Windows、macOS、Linux 的候选路径查找，可用环境变量 `NAME_CARD_TEST_FONT` 指定字体文件，找不到时退回 Pillow 内置字体。生成的 `samples/` 已被 `.gitignore` 排除，可随时删除重建。
+
+需要多版式、混合语种和正反面齐全的示例素材时，使用 `scripts/generate_sample_cards.py`：
+
+```powershell
+python scripts/generate_sample_cards.py --out samples
+```
+
+脚本生成 30 张完全虚构的名片，每张都有正面与背面，文件名按 `card_<编号>_<英文标识>_front.jpg`、`card_<编号>_<英文标识>_back.jpg` 成对命名。样式包含 8 套版式、中文/英文/日文/韩文/西班牙文等混合语种，以及「周一」「夏天」、复姓、生僻字、重音姓名、中英混排姓名、无公司自由职业者、竖版和超长公司名等约 10 个奇怪案例；信息按卡片有意识地分布在正面、背面或两侧互补。`labels.json` 为顶层列表，每项包含 `front`、`back`、`files` 与合并后的 `expected` 字段，可直接用于人工导入或后续多图评估。所有邮箱、网址、电话与二维码均为 `example.com` 等占位内容。
 
 二维码相关测试依赖 `qrcode`，它已随 `requirements.txt` 安装，运行时用同一份依赖生成数据视图二维码，测试用 `zxing-cpp` 解码校验。`tests/test_qr.py` 用打桩结果锁定二值化回退与裁切重试：默认自适应二值化失败时依次改用全局直方图与固定阈值，成功时只跑一遍；已定位但解码失败的符号会按检测框裁切放大后再试。
 

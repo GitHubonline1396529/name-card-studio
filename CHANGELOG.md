@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 新增 `scripts/generate_sample_cards.py`：生成 30 张完全虚构的正反面示例名片到 `samples/`，覆盖多种版式、混合语种、「周一」等奇怪案例，并附带含正反面文件名的 `labels.json`。
+
 ## [0.2.0b4] - 2026-12-21
 
 ### Added

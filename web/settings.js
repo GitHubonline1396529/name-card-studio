@@ -75,7 +75,7 @@ function applyNetworkPermissions() {
     note.classList.add("hidden");
   } else {
     note.textContent =
-      "只有超级管理员 su 可以修改访问方式、端口与局域网广播，当前为只读。";
+      "只有系统管理员 su 可以修改访问方式、端口与局域网广播，当前为只读。";
     note.className = "notice";
     note.classList.remove("hidden");
   }

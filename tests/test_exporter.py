@@ -5,6 +5,7 @@ from __future__ import annotations
 from openpyxl import load_workbook
 
 from src import config, exporter
+from src.auth.store import AuthStore
 from src.storage.card_store import CardStore
 
 
@@ -126,6 +127,62 @@ def test_export_joins_multiple_users_in_sorted_order(
         sheet.cell(row=2, column=headers.index("已加销售员") + 1).value
         == "alice、carol"
     )
+
+
+def test_export_uses_display_names_for_all_user_columns(
+    card_store: CardStore,
+    image_bytes: bytes,
+    tmp_path,
+) -> None:
+    """Ownership, collaborator and mark columns show account labels."""
+    auth = AuthStore()
+    auth.create_user("su", "password123", role="su", must_change_password=False)
+    auth.create_user(
+        "alice",
+        "password123",
+        display_name="Alice Chen",
+        must_change_password=False,
+    )
+    auth.create_user(
+        "bob",
+        "password123",
+        display_name="鲍勃",
+        must_change_password=False,
+    )
+    auth.create_user(
+        "carol",
+        "password123",
+        display_name="Carol Wang",
+        must_change_password=False,
+    )
+    meta, _ = card_store.create_card(
+        [(image_bytes, "front.png")], created_by="su"
+    )
+    _add_entry(card_store, meta, name="张三")
+    card_store.set_cooperator(meta["id"], "carol")
+    card_store.set_wechat_mark(meta["id"], "alice", "已加")
+    card_store.set_wechat_mark(meta["id"], "bob", "待通过")
+    card_store.set_wechat_mark(meta["id"], "ghost", "已拒绝")
+    card_store.set_wechat_mark(meta["id"], "su", "未加")
+    card_store.set_reviewed(meta["id"], True, reviewer="bob")
+
+    path = exporter.export_cards(card_store, tmp_path / "out.xlsx")
+    sheet = load_workbook(path)[config.DATA_SHEET]
+    headers = [cell.value for cell in sheet[1]]
+    expected = {
+        "合作业务员": "Carol Wang",
+        "已加销售员": "Alice Chen",
+        "待通过销售员": "鲍勃",
+        "已拒绝销售员": "ghost",
+        "未加销售员": "系统管理员",
+        "复核员": "鲍勃",
+        "上传者": "系统管理员",
+    }
+
+    for header, label in expected.items():
+        assert (
+            sheet.cell(row=2, column=headers.index(header) + 1).value == label
+        )
 
 
 def test_export_marks_duplicates_across_cards(

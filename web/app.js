@@ -38,11 +38,13 @@ import {
 import { initTheme } from "./theme.js";
 import { initUsersView, refreshUsersView } from "./users.js";
 import { initSettingsView, refreshSettingsView } from "./settings.js";
+import { buildUserLabels, labelFor } from "./user-directory-model.js";
 
 const state = {
   cards: [],
   stats: {},
   labels: {},
+  userLabels: {},
   filter: "all",
   query: "",
   detailId: null,
@@ -607,14 +609,22 @@ function renderDetail(card) {
   const llmLine = llm.model
     ? `${esc(llm.model)} · ${esc(llm.backend || "")} · ${esc(llm.prompt_version || "")}`
     : "尚未调用 LLM";
-  const reviewerLine = card.reviewed ? card.reviewer || "未记录" : "未复核";
-  const cooperatorLine = card.cooperator_label || card.cooperator || "未指派";
+  const reviewerLine = card.reviewed
+    ? card.reviewer
+      ? labelFor(state.userLabels, card.reviewer)
+      : "未记录"
+    : "未复核";
+  const cooperatorLine =
+    card.cooperator_label ||
+    labelFor(state.userLabels, card.cooperator) ||
+    "未指派";
+  const uploaderLine = labelFor(state.userLabels, card.created_by) || "未知";
 
   $("#detail-body").innerHTML = `
     ${notices.join("")}
     <div class="section">
       <h3>归属</h3>
-      <p class="muted">合作业务员 ${esc(cooperatorLine)} · 上传者 ${esc(card.created_by || "未知")} · 复核员 ${esc(reviewerLine)}</p>
+      <p class="muted">合作业务员 ${esc(cooperatorLine)} · 上传者 ${esc(uploaderLine)} · 复核员 ${esc(reviewerLine)}</p>
     </div>
     <div class="section">
       <h3>图片（${images.length}/2）</h3>
@@ -1204,7 +1214,7 @@ function bindSidebar() {
 }
 
 /* ---------------------------------------------------------------- Account */
-const ROLE_LABELS = { su: "超级管理员", admin: "管理员", user: "普通用户" };
+const ROLE_LABELS = { su: "系统管理员", admin: "管理员", user: "普通用户" };
 
 function renderAccount(user) {
   $("#user-name").textContent = user.label || user.username;
@@ -1365,19 +1375,20 @@ async function boot() {
     });
     initSettingsView();
   }
-  let stats = {};
-  try {
-    stats = await api("/api/stats");
-    state.labels = stats.labels || {};
-  } catch (_) {
-    /* ignore */
-  }
+  const [statsResult, directoryResult] = await Promise.all([
+    api("/api/stats").catch(() => ({})),
+    api("/api/users/directory").catch(() => ({ users: [] })),
+  ]);
+  const stats = statsResult || {};
+  state.labels = stats.labels || {};
+  state.userLabels = buildUserLabels(directoryResult?.users);
   initDataView({
     relationshipOptions: stats.relationship_options,
     wechatMarkOptions: stats.wechat_mark_options,
     natureOptions: stats.nature_options,
     currentUsername: me.user.username,
     currentRole: me.user.role,
+    userLabels: state.userLabels,
     onOpenArchive: (id) => {
       showView("archive");
       openArchiveDetail(id);

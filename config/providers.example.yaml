@@ -33,6 +33,7 @@
 #   threads       CPU thread count.
 #   ngl           GPU layers; 0 means CPU only.
 #   autostart     Allow batch jobs to start the local server automatically.
+#   start_on_boot Start the local server when the WebUI starts.
 #   stop_on_exit  Stop the process started by this app when the app exits.
 #   start_timeout Seconds to wait for model loading.
 #   extra_args    Extra command-line arguments.
@@ -126,6 +127,7 @@ providers:
     threads: 8
     ngl: 99
     autostart: true
+    start_on_boot: false
     stop_on_exit: true
     start_timeout: 180
     extra_args: []

@@ -23,7 +23,7 @@ pillow>=13.0.0
 requests>=2.31
 
 # YAML read/write that preserves comments.
-ruamel.yaml>=0.18
+ruamel.yaml>=0.19.1
 
 # Provider API key encryption: Fernet plus the system keyring.
 cryptography>=51.0.1

@@ -1,8 +1,12 @@
-# 并行开发与 worktree (可选)
+# 并行开发与 worktree
 
-> 本页是可选的并行开发参考，不是参与前提。单个 checkout 同样可以提交 PR；无论采用哪种方式，只需遵守下面的“必须遵守的边界”。
+本页旨在提供一个可选的方案。在对本项目进行并行开发时，可能会用到 Git Worktree 来提高开发效率。为方便协作开发者提高工作效率，项目维护者基于当前项目的架构设计了一个拆分不通模块的 Worktree 方案，以确保多个 agents 在不同工作目录下协作开发不同模块的功能时，对代码的修改在合并时的冲突可以最小化。本页记录维护者当前使用的多 worktree 布局、依赖安装、`integration` 组合验证与验收、常见故障。它适合需要同时推进多条短分支的场景。协助开发者可以直接照搬，不必再自己重新设计。
 
-本页记录维护者当前使用的多 worktree 布局、依赖安装、`integration` 组合验证与验收、常见故障。它适合需要同时推进多条短分支的场景；只做一个改动时，按 `CONTRIBUTING.md` 的普通流程即可。
+!!! note "关于本页"
+    本页是可选的并行开发参考，不是参与前提。单个 checkout 同样可以提交 PR；无论采用哪种方式，只需遵守下面的“必须遵守的边界”。
+
+!!! tip "普通流程可用"
+    不必遵守本项目给出的全部方案和建议。只做一个改动时，按 `CONTRIBUTING.md` 的普通流程即可。
 
 ## 必须遵守的边界
 
@@ -24,7 +28,7 @@
 5. 多条分支需要组合验证时，在 `ncs-verify` 里把它们 squash 到 `integration`，跑一遍本地检查，再推送。
 6. 推送后在生产机的验收实例上按清单走查；验收通过并全部落地后，才把 `integration` 复位到 `origin/main`。
 
-## 参考布局：槽位与端口
+## 槽位与端口
 
 如果采用这套布局，工作树放在同一个根目录下，与主仓库同级。下面的槽位、路径与端口都是维护者当前的示例，不是项目要求；命令用 `E:\dev\worktrees` 作示例，按本机实际路径替换 `$WTROOT`。
 
@@ -70,9 +74,9 @@
 | `CHANGELOG.md` | 所有 checkout 都会追加 |
 | `.github/workflows/*`、`pyproject.toml`、`requirements*.txt`、`package*.json` | 构建与 CI 配置 |
 
-## 参考布局：依赖与运行环境
+## 依赖与运行环境
 
-采用这套布局时，每个 worktree 在自己的根目录有独立的 `.venv` 与 `node_modules`，不使用 junction，也不跨目录调用主目录的解释器。某个槽位升级依赖不会影响其他槽位，某条分支改了依赖也不会污染 `main`。只用一个 checkout 时，按 `CONTRIBUTING.md` 或[快速开始](../usage/quickstart.md)安装一份即可。
+采用这套布局时，每个 worktree 在自己的根目录有独立的 `.venv` 与 `node_modules`，不使用 junction，也不跨目录调用主目录的解释器。某个槽位升级依赖不会影响其他槽位，某条分支改了依赖也不会污染 `main`。只用一个 checkout 时，按 `CONTRIBUTING.md` 或 [快速开始](../usage/quickstart.md) 安装一份即可。
 
 采用这套布局时，首次创建槽位后为 8 个槽位分别安装依赖；主目录的依赖单独安装一次：
 
@@ -123,7 +127,7 @@ foreach ($slot in $SLOTS) {
 2. 新页面、导航、跨页面重写、README 与 AGENTS 由 `ncs-docs` 负责。
 3. 文档冲突优先在 PR 里解决，不留给集成阶段堆积。
 
-## 参考布局：分支生命周期
+## 分支生命周期
 
 1. 如果采用这套布局，主目录常驻 `main`，只做 `git pull --ff-only`、落地 PR、发版。
 2. 其他槽位空闲时 `git switch --detach origin/main`，保持干净。
@@ -134,7 +138,7 @@ foreach ($slot in $SLOTS) {
 
 分支名用 `<type>/<短横线短语>`，`type` 与提交类型一致：`feat/cards-upload-retry`、`fix/pipeline-ocr-lock`、`docs/worktree-page`。
 
-## 参考布局：创建与初始化
+## 创建与初始化
 
 先确认仓库只有主工作树：
 
@@ -183,7 +187,7 @@ $PY = '.\.venv\Scripts\python.exe'
 npm run check
 ```
 
-测试约定见[测试](testing.md)。`npm run check` 依赖当前 checkout 根目录下自己的 `node_modules`，不需要也不能借用其他 checkout。
+测试约定见 [测试](testing.md)。`npm run check` 依赖当前 checkout 根目录下自己的 `node_modules`，不需要也不能借用其他 checkout。
 
 ## 维护者组合验证
 
@@ -214,7 +218,7 @@ npm run check
 git push --force-with-lease origin integration
 ```
 
-如果这一轮合入的分支改了依赖，先在 `ncs-verify` 执行 `& $PY -m pip install -r requirements-dev.txt` 与 `npm ci`，再跑检查。`ncs-verify` 上的手动冒烟只做快速确认，业务验收按[部署与并发](../usage/deployment.md#验收实例与数据副本)在验收实例上完成，清单见[测试](testing.md#组合验收清单)。
+如果这一轮合入的分支改了依赖，先在 `ncs-verify` 执行 `& $PY -m pip install -r requirements-dev.txt` 与 `npm ci`，再跑检查。`ncs-verify` 上的手动冒烟只做快速确认，业务验收按 [部署与并发](../usage/deployment.md#验收实例与数据副本) 在验收实例上完成，清单见 [测试](testing.md#组合验收清单)。
 
 验收通过并全部 PR 落地后复位：
 
@@ -226,7 +230,7 @@ git push --force-with-lease origin integration
 
 `integration` 不合并回 `main`。落地按 `git-workflow.md` 的逐条 PR 流程，冲突解法回写到后落地的源分支；验收发现的问题同样回写源分支。
 
-## 参考布局：删除槽位
+## 删除槽位
 
 删除前先停止该槽位的 WebUI 与后台任务，避免 Windows 文件占用导致失败。槽位自己的 `.venv`、`node_modules` 与 `site/` 会随工作树一起删除；需要保留依赖时先把它们移到槽位外：
 
@@ -265,7 +269,7 @@ worktree 已经隔离了工作区，脚本拦的不是“同时编辑”，而�
 
 ## 相关页面
 
-- [Git 与发布](git-workflow.md)：分支、提交、版本、发布与集成分支规则。
-- [测试](testing.md)：pytest 与前端测试的约定。
-- [部署与并发](../usage/deployment.md)：生产 checkout、端口与数据隔离。
+- [Git 与发布](git-workflow.md)：分支、提交、版本、发布与集成分支规则；
+- [测试](testing.md)：pytest 与前端测试的约定；
+- [部署与并发](../usage/deployment.md)：生产 checkout、端口与数据隔离；
 - [关于开发文档](about-docs.md)：代码改动与文档的对应关系。

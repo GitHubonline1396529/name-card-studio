@@ -1,6 +1,6 @@
 # Python 规范
 
-本页约束 `src/`、`tests/`、`scripts/` 下的 Python 代码。通用原则、语言边界与全量验证命令见[编码规范](coding-conventions.md)，docstring 的完整样例见[Docstring 示例](docstring-guide.md)。
+本页约束 `src/`、`tests/`、`scripts/` 下的 Python 代码。通用原则、语言边界与全量验证命令见 [编码规范](coding-conventions.md)，docstring 的完整样例见 [Docstring 示例](docstring-guide.md)。
 
 ## Python 风格
 
@@ -25,15 +25,15 @@ Docstring 不仅应当具有帮助性，同时应当具有指导性，告诉开�
 
 必须写 docstring 的对象：
 
-- 每个模块，即文件顶部第一段字符串。
-- 每个公开类，即不以 `_` 开头的类。
-- 每个公开方法，包括 `__init__`、property、`classmethod`、`staticmethod`。
+- 每个模块，即文件顶部第一段字符串；
+- 每个公开类，即不以 `_` 开头的类；
+- 每个公开方法，包括 `__init__`、property、`classmethod`、`staticmethod`；
 - 每个公开的模块级函数。
 
 可以豁免的对象：
 
-- 以下划线开头的私有类、方法、函数。
-- 定义在函数内部的闭包与回调，例如路由处理函数、线程池任务函数、进度回调。
+- 以下划线开头的私有类、方法、函数；
+- 定义在函数内部的闭包与回调，例如路由处理函数、线程池任务函数、进度回调；
 - `__repr__` 等实现显而易见且只有一行的 dunder 方法。
 
 !!! caution "豁免只针对 docstring 要求"
@@ -117,7 +117,7 @@ griffe 会把 `Returns:` 段落中的每一行文本解析成独立的 return en
 
 ## 相关页面
 
-- [编码规范](coding-conventions.md)：语言边界、通用原则与验证命令。
-- [前端规范](frontend-style.md)：JavaScript、HTML 与 CSS 规则。
-- [Docstring 示例](docstring-guide.md)：五类对象的正例与错误对照。
+- [编码规范](coding-conventions.md)：语言边界、通用原则与验证命令；
+- [前端规范](frontend-style.md)：JavaScript、HTML 与 CSS 规则；
+- [Docstring 示例](docstring-guide.md)：五类对象的正例与错误对照；
 - [测试](testing.md)：测试命名、夹具与前端测试。

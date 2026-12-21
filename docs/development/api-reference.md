@@ -6,10 +6,13 @@
 
 启动 `python main.py` 后，交互式文档在：
 
-- Swagger UI：<http://127.0.0.1:8765/api/docs>
-- OpenAPI JSON：<http://127.0.0.1:8765/api/openapi.json>
+- Swagger UI：<http://127.0.0.1:8765/api/docs>；
+- OpenAPI JSON：<http://127.0.0.1:8765/api/openapi.json>。
 
 文档路径也需要登录；未登录访问会先跳转到 `/login`。
+
+!!! note "运行时端口号可配置"
+    这里的端口号以 `8765` 为例，这是本项目默认的端口号，这是一个可配置项。具体的端口号以运行时配置为准。
 
 ### 认证
 
@@ -47,7 +50,7 @@
 | `PATCH` | `/api/cards/{card_id}/nature` | 更新卡片级性质 |
 | `PATCH` | `/api/cards/{card_id}/cooperator` | 指派或清除合作业务员 |
 | `PATCH` | `/api/cards/{card_id}/relationship` | 兼容旧客户端，微信状态写入当前用户，性质写卡片 |
-| `PATCH` | `/api/cards/{card_id}/fields` | 保存卡片的「已知字段」 |
+| `PATCH` | `/api/cards/{card_id}/fields` | 保存卡片的“已知字段” |
 | `PATCH` | `/api/cards/{card_id}/review` | 切换已复核 / 未复核，并记录复核员 |
 | `GET` | `/api/cards/{card_id}/qr/{entry_pos}/{qr_pos}` | 按 `qr_wx` 第 `qr_pos` 行链接实时生成二维码 PNG |
 | `DELETE` | `/api/cards/{card_id}` | 删除卡片，移入 `data/trash/` |
@@ -62,7 +65,7 @@
 
 `PATCH /api/cards/{card_id}/wechat-mark` 接受 `{"status": "已加"}`，合法取值为 `已加`、`待通过`、`已拒绝`、`未加` 与 `未标记`。标记按登录名写在 `meta.json` 的 `wechat_marks` 中；选择 `未标记` 会删除该用户的记录。`PATCH /api/cards/{card_id}/nature` 接受 `{"nature": "潜在客户"}`，性质仍是卡片级单值。`PATCH /api/cards/{card_id}/relationship` 保留为兼容入口，把 `wechat_contact` 映射到当前用户的标记。`GET /api/stats` 额外返回 `wechat_mark_options`、`nature_options` 与旧的 `relationship_options`。
 
-`PATCH /api/cards/{card_id}/cooperator` 接受 `{"username": "alice"}` 或 `{"username": ""}`。空字符串表示清除指派；非空值必须是启用中的账号，服务端会保存该账号的规范登录名。只有上传者或 `admin`/`su` 可以修改：普通用户只能改自己上传的卡片，可指派任意启用用户（包括自己）或清除；`admin` 与 `su` 可以修改任意卡片。写入在卡片锁内完成，避免并发覆盖。列表中额外返回 `cooperator_label`，用于在没有用户管理权限时也能显示合作业务员的显示名。
+`PATCH /api/cards/{card_id}/cooperator` 接受 `{"username": "alice"}` 或 `{"username": ""}`。空字符串表示清除指派；非空值必须是启用中的账号，服务端会保存该账号的规范登录名。只有上传者或 `admin`/`su` 可以修改：普通用户只能改自己上传的卡片，可指派任意启用用户 (包括自己) 或清除；`admin` 与 `su` 可以修改任意卡片。写入在卡片锁内完成，避免并发覆盖。列表中额外返回 `cooperator_label`，用于在没有用户管理权限时也能显示合作业务员的显示名。
 
 `can_delete` 由服务端按上传者、合作业务员、`admin`、`su` 与非 canonical 重复卡计算。重复卡由 `src.core.duplicates` 实时计算，不写入 `meta.json`；`duplicate_of` 指向该组最早创建的卡片。删除整卡与删除图片使用同一套判断，失败返回 403。
 
@@ -86,7 +89,7 @@
 | `GET` | `/api/stats` | 各状态卡片数量与 Excel 是否存在 |
 | `GET` | `/api/stats/summary` | 任务栏用的 `pending`、`duplicates`、`needs_review` 与 `total` |
 
-`/api/batch/extract` 的 `export` 默认 `true`，保持旧调用方的行为；WebUI 的「批量识别」传 `false`，只把字段写回 `meta.json`。已复核卡在普通批量与 `force=true` 下都会跳过，汇总里的 `skipped_reviewed` 记录跳过数量。`single_image` 记录本次目标里只有一张图的卡片数。
+`/api/batch/extract` 的 `export` 默认 `true`，保持旧调用方的行为；WebUI 的“批量识别”传 `false`，只把字段写回 `meta.json`。已复核卡在普通批量与 `force=true` 下都会跳过，汇总里的 `skipped_reviewed` 记录跳过数量。`single_image` 记录本次目标里只有一张图的卡片数。
 
 批量与导出共用同一个占用槽位，已有任务运行时新请求返回 400。任务记录的 `owner` 是发起人的登录名；`GET /api/jobs/{job_id}` 只允许发起人或 `admin` / `su` 读取，其余账号得到 404，避免泄露任务是否存在。单卡片的 OCR 与字段抽取任务也记录发起人。
 
@@ -121,7 +124,7 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 只有 `GET /api/providers`、`GET /api/providers/local/catalog` 与 `GET /api/providers/{provider_id}/local/status` 对普通用户开放；其余 Provider 接口都需要 `admin` 或 `su`，普通用户调用返回 403。
 
-路径字段统一脱敏：`model_path` 与 `exe` 保留可编辑原值，列表展示用 `model_path_display` 和 `exe_display`；接口不返回 `config_path`、`log_path` 或 `exe` 的解析结果，本地日志回传前也会去掉项目根目录。规则见[部署信息与路径脱敏](security.md#部署信息与路径脱敏)。
+路径字段统一脱敏：`model_path` 与 `exe` 保留可编辑原值，列表展示用 `model_path_display` 和 `exe_display`；接口不返回 `config_path`、`log_path` 或 `exe` 的解析结果，本地日志回传前也会去掉项目根目录。规则见 [部署信息与路径脱敏](security.md#部署信息与路径脱敏)。
 
 ### 应用配置
 
@@ -233,7 +236,7 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ### 状态常量
 
-`src.core.status` 定义卡片生命周期状态，`READY_STATUSES` 表示仍需要 LLM 处理的状态集合，`UNRECOGNIZED_STATUSES` 是界面统一显示「未识别」的状态集合。
+`src.core.status` 定义卡片生命周期状态，`READY_STATUSES` 表示仍需要 LLM 处理的状态集合，`UNRECOGNIZED_STATUSES` 是界面统一显示“未识别”的状态集合。
 
 | 常量 | 值 | 含义 |
 |---|---|---|

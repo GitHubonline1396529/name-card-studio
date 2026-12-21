@@ -7,13 +7,17 @@
 
 自托管的本地名片归档工具：WebUI 上传、本地 OCR、按需 LLM 字段抽取、人工复核与 Excel 导出。原图与二维码留在本机，数据以 `meta.json` 为准，不依赖厂商后台。
 
+**本项目不是什么大学生的课程作业，而是一个作者自己真实在使用的工具，目前已经通过了部分实际使用场景的认证。**
+
 ## 项目状态
 
-当前为 beta 阶段，面向几人到十几人的小团队、单机部署。登录、三级角色、用户管理、应用配置、按用户的销售标记与团队筛选均已就位，规则见[账号与权限](docs/usage/auth.md)。
+当前为 beta 阶段，面向几人到十几人的小团队、单机部署。登录、三级角色、用户管理、应用配置、按用户的销售标记与团队筛选均已就位，规则见 [账号与权限](docs/usage/auth.md)。
 
 本项目按“可信团队、单机运行”设计，不是通用企业名片系统，暂不提供审计日志与细粒度数据权限。接口、数据格式与配置在 0.x 阶段仍可能变化。
 
 ## 为什么做这个
+
+开发本项目的开端是老板扔给了我四千多张名片，让我把这些名片整理在一张表单上，并标注每个客户归属于哪个销售员。由于公司业务的急迫性我必须在一个星期之内完成这些工作。于是我自己开发了这个项目。
 
 传统企业参加一次展会，常常能扫回来上千张名片。名片带回来以后大多堆在工位上、塞进抽屉里，真正需要时找不到，想整理又不知道从哪开始。
 
@@ -21,7 +25,7 @@
 
 如果老板要求所有人把名片信息逐条录入 Excel，再从中挑出有价值的客户，工作量会成倍增加，登记质量还取决于每个人当天的耐心。
 
-在网上搜索「名片管理系统」，结果大致是四类：
+在网上搜索“名片管理系统”，结果大致是四类：
 
 - 价格高昂的企业解决方案，常与客户沉淀系统、超重量级的上下游管理集成捆绑，中小团队既用不起也用不上。
 - 大学课程作业，数量尤其多，但多数无法直接运行。
@@ -34,7 +38,7 @@ Name Card Studio 面向的正是这些场景：一次展会回来的一千张名
 
 - **完整闭环**：上传、批量识别、人工复核、筛选与 Excel 导出都在同一个 WebUI 里完成。
 - **本地优先**：OCR 在本地运行；图片与二维码不出本机，只有 OCR 文本会在启用云端 Provider 时发给模型。
-- **按需调用模型**：平时不调用 LLM；点「批量识别」或单卡「识别」时才抽取语义字段，没有 Provider 时降级为规则结果，`batch --no-llm` 可全程不出网。
+- **按需调用模型**：平时不调用 LLM；点“批量识别”或单卡“识别”时才抽取语义字段，没有 Provider 时降级为规则结果，`batch --no-llm` 可全程不出网。
 - **规则优先**：手机、座机、传真、邮箱、网址、微信由正则确定性提取，LLM 不覆盖。
 - **可校验的字段**：姓名、公司、部门、职位、地址必须在 OCR 原文中找到依据，找不到就丢弃并标记复核。
 - **数据开放**：一个目录一张名片，`meta.json` 是唯一数据源；Excel 只是视图，可随时重新生成。
@@ -43,9 +47,9 @@ Name Card Studio 面向的正是这些场景：一次展会回来的一千张名
 
 ## 工作流程
 
-1. 拖入 1~2 张名片照片。系统按首图 SHA256 建卡片目录并保存图片，此时卡片显示「未识别」，不会立即调用模型。
-2. 点「批量识别」。本地 OCR 合并多图文本并落盘，再按需调用 LLM 抽取语义字段；单张卡也可以在详情里点「识别」或「重新识别」。
-3. 在「数据视图」复核、筛选并按公司、姓名或主营业务浏览，指派合作业务员，最后导出 Excel。
+1. 拖入 1~2 张名片照片。系统按首图 SHA256 建卡片目录并保存图片，此时卡片显示“未识别”，不会立即调用模型。
+2. 点“批量识别”。本地 OCR 合并多图文本并落盘，再按需调用 LLM 抽取语义字段；单张卡也可以在详情里点“识别”或“重新识别”。
+3. 在“数据视图”复核、筛选并按公司、姓名或主营业务浏览，指派合作业务员，最后导出 Excel。
 
 上传与识别互不阻塞。OCR 失败的卡片会保留文本与错误状态，下次批量识别自动重试。
 
@@ -59,7 +63,7 @@ Name Card Studio 面向的正是这些场景：一次展会回来的一千张名
 
 ## 快速开始
 
-需要 Python 3.11 及以上；CPU、内存与磁盘要求见[主机性能需求](docs/usage/deployment.md#主机性能需求)。
+需要 Python 3.11 及以上；CPU、内存与磁盘要求见 [主机性能需求](docs/usage/deployment.md#主机性能需求)。
 
 ```powershell
 python -m venv .venv
@@ -69,9 +73,9 @@ python main.py user init-su   # 首次启动前设置管理员 su 的密码
 python main.py
 ```
 
-首次启动会生成 `config/app.yaml` 与 `config/providers.yaml`。在「模型配置」里添加 Provider，或直接编辑 `config/providers.yaml`。模板注释为英文；字段中文说明见[全局配置](docs/reference/app-config.md)与[Provider 配置](docs/reference/providers.md)。旧版本升级先运行一次 `python scripts/migrate_env_to_yaml.py`。
+首次启动会生成 `config/app.yaml` 与 `config/providers.yaml`。在“模型配置”里添加 Provider，或直接编辑 `config/providers.yaml`。模板注释为英文；字段中文说明见 [全局配置](docs/reference/app-config.md) 与 [Provider 配置](docs/reference/providers.md)。旧版本升级先运行一次 `python scripts/migrate_env_to_yaml.py`。
 
-`python` 是简写，指 `.venv` 内的解释器；未激活虚拟环境时换成 `.\.venv\Scripts\python.exe`，细节见[快速开始](docs/usage/quickstart.md)。
+`python` 是简写，指 `.venv` 内的解释器；未激活虚拟环境时换成 `.\.venv\Scripts\python.exe`，细节见 [快速开始](docs/usage/quickstart.md)。
 
 默认打开 <http://127.0.0.1:8765/>，未登录时先进入登录页；登录后的交互式 API 文档在 <http://127.0.0.1:8765/api/docs>。
 
@@ -104,8 +108,8 @@ python main.py user reset-password bob # 重置密码并强制下次改密
 
 ## 当前限制
 
-- 「本机使用」模式会监听所有网卡，但局域网广播默认关闭；需要手机或同事访问时，在运行服务的电脑上以 `su` 登录，到「应用配置」里开启。跨机或公网访问需自行配置 HTTPS 反向代理，登录凭据不应走明文网络。
-- 必须单 worker 运行；任务表、批量占用与登录限流都在进程内存里，部署约束见[部署与并发](docs/usage/deployment.md)。
+- “本机使用”模式会监听所有网卡，但局域网广播默认关闭；需要手机或同事访问时，在运行服务的电脑上以 `su` 登录，到“应用配置”里开启。跨机或公网访问需自行配置 HTTPS 反向代理，登录凭据不应走明文网络。
+- 必须单 worker 运行；任务表、批量占用与登录限流都在进程内存里，部署约束见 [部署与并发](docs/usage/deployment.md)。
 - `data/` 与 `data/auth.db` 需要自行备份；Excel 不能反向恢复原图。
 - OCR 与字段抽取质量取决于图片质量、Provider 与提示词。
 - Windows 是主要开发与验证环境；Linux 与 macOS 未充分验证。
@@ -113,7 +117,7 @@ python main.py user reset-password bob # 重置密码并强制下次改密
 
 ## 部署与更新
 
-生产环境建议直接从发布标签检出，并只执行 `git pull --ff-only`；开发在独立 worktree 的短分支上进行，通过 PR 合并回 `main`。完整步骤、依赖升级、数据迁移与回滚见[部署与并发](docs/usage/deployment.md)。
+生产环境建议直接从发布标签检出，并只执行 `git pull --ff-only`；开发在独立 worktree 的短分支上进行，通过 PR 合并回 `main`。完整步骤、依赖升级、数据迁移与回滚见 [部署与并发](docs/usage/deployment.md)。
 
 ## 文档
 
@@ -184,9 +188,9 @@ python -m mkdocs serve
 
 ## 贡献与安全
 
-欢迎提 issue 与 PR。开始前请读[贡献指南](CONTRIBUTING.md)与[编码规范](docs/development/coding-conventions.md)；修改 WebUI 时再读[前端规范](docs/development/frontend-style.md)。较大的改动请先开 issue 讨论方向。
+欢迎提 issue 与 PR。开始前请读 [贡献指南](CONTRIBUTING.md) 与 [编码规范](docs/development/coding-conventions.md)；修改 WebUI 时再读 [前端规范](docs/development/frontend-style.md)。较大的改动请先开 issue 讨论方向。
 
-安全问题不要公开提 issue，请按[安全策略](SECURITY.md)通过 GitHub Security Advisories 私下报告。
+安全问题不要公开提 issue，请按 [安全策略](SECURITY.md) 通过 GitHub Security Advisories 私下报告。
 
 ## 许可证
 

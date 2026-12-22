@@ -301,7 +301,7 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ### 卡片存储
 
-`src.storage.card_store` 管理卡片目录、`meta.json`、索引、缩略图与回收站。所有写入使用临时文件加原子替换。
+`src.storage.card_store` 管理卡片目录、`meta.json`、内存快照、索引、缩略图与回收站。所有写入使用临时文件加原子替换，写入成功后同步快照并失效受影响的派生缓存。
 
 ::: src.storage.card_store.CardStore
 

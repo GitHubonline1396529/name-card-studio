@@ -10,11 +10,11 @@ from fastapi.responses import FileResponse
 
 from ... import config, messages
 from ...auth import AuthForbidden, AuthNotFound, User
-from ...core import duplicates, ownership
+from ...core import ownership
 from ...core.errors import CardError, CardNotFound, TooManyImages
 from ...core.ids import SHA_RE
 from ...core.qr_image import render_qr_png
-from ...core.status import STATUS_OCR_RUNNING, UNRECOGNIZED_STATUSES
+from ...core.status import STATUS_OCR_RUNNING
 from ...core.text import clean_qr_wx
 from ..deps import (
     AppContext,
@@ -76,7 +76,7 @@ def _card_payload(
     """Build a card payload with duplicate state, labels and `can_delete`."""
     payload = card_detail(ctx, card_id, detail=detail, viewer=actor.username)
     meta = ctx.store.get(card_id)
-    index = duplicates.duplicate_index(ctx.store.iter_cards())
+    index = ctx.store.duplicate_index()
     return _with_cooperator_label(
         attach_access(meta, payload, actor, index), _user_labels(ctx)
     )
@@ -84,9 +84,7 @@ def _card_payload(
 
 def _ensure_can_delete(ctx: AppContext, meta: dict, actor: User) -> None:
     """Reject deletion when the caller owns neither the card nor a duplicate."""
-    info = duplicates.duplicate_index(ctx.store.iter_cards()).get(
-        meta["id"], {}
-    )
+    info = ctx.store.duplicate_index().get(meta["id"], {})
     if not ownership.can_delete(
         meta,
         actor.username,
@@ -104,7 +102,7 @@ def build_router(ctx: AppContext) -> APIRouter:
     def list_cards(request: Request, q: str = "", status: str = ""):
         actor = current_user(request)
         metas = ctx.store.iter_cards()
-        index = duplicates.duplicate_index(metas)
+        index = ctx.store.duplicate_index()
         labels = _user_labels(ctx)
         cards = [
             _with_cooperator_label(
@@ -120,7 +118,7 @@ def build_router(ctx: AppContext) -> APIRouter:
         ]
         return {
             "cards": cards,
-            "stats": ctx.store.stats(metas=metas),
+            "stats": ctx.store.stats(),
             "total": len(cards),
         }
 
@@ -142,20 +140,7 @@ def build_router(ctx: AppContext) -> APIRouter:
 
     @router.get("/api/stats/summary")
     def stats_summary():
-        metas = ctx.store.iter_cards()
-        counts = ctx.store.stats(metas=metas)
-        return {
-            "pending": sum(
-                counts.get(status, 0) for status in UNRECOGNIZED_STATUSES
-            ),
-            "duplicates": len(duplicates.duplicate_index(metas)),
-            "needs_review": sum(
-                1
-                for meta in metas
-                if meta.get("status") == "done" and meta.get("needs_review")
-            ),
-            "total": len(metas),
-        }
+        return ctx.store.stats_summary()
 
     @router.get("/api/cards/{card_id}")
     def get_card(card_id: str, request: Request):

@@ -11,6 +11,7 @@ cannot leave a half-written `meta.json` behind.
 
 from __future__ import annotations
 
+import copy
 import io
 import json
 import logging
@@ -39,11 +40,37 @@ from ..core.status import (
     STATUS_OCR_FAILED,
     STATUS_OCR_PENDING,
     STATUS_STALE,
+    UNRECOGNIZED_STATUSES,
 )
 from ..core.text import clean_qr_wx
 from ..core.time import now_iso
 
 log = logging.getLogger(__name__)
+
+# Process-wide generation numbers let multiple CardStore instances for the
+# same directory notice writes made through one another. External processes
+# stay outside this registry and require an explicit `reload()`.
+_CACHE_REGISTRY_LOCK = threading.Lock()
+_CACHE_GENERATIONS: dict[str, int] = {}
+
+
+def _cache_key(path: Path) -> str:
+    try:
+        return str(path.resolve())
+    except OSError:
+        return str(path)
+
+
+def _get_cache_generation(key: str) -> int:
+    with _CACHE_REGISTRY_LOCK:
+        return _CACHE_GENERATIONS.get(key, 0)
+
+
+def _bump_cache_generation(key: str) -> int:
+    with _CACHE_REGISTRY_LOCK:
+        generation = _CACHE_GENERATIONS.get(key, 0) + 1
+        _CACHE_GENERATIONS[key] = generation
+        return generation
 
 
 def _clean_name(name: str) -> str:
@@ -53,6 +80,12 @@ def _clean_name(name: str) -> str:
 
 class CardStore:
     """Own the card directories, metadata, image index and thumbnails.
+
+    The store keeps a deep-copied in-memory snapshot of valid metadata plus
+    lazily derived duplicate and statistics caches. Reads return copies, and
+    writes through this store update the snapshot after the atomic disk write
+    succeeds. Call `reload()` after an external process edits `meta.json`
+    directly.
 
     Attributes:
         cards_dir: Directory holding one subdirectory per card.
@@ -77,9 +110,130 @@ class CardStore:
         self.tmp_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._card_locks: dict[str, threading.RLock] = {}
+        self._cache_key = _cache_key(self.cards_dir)
+        self._cache_generation = 0
+        self._cards: dict[str, dict] = {}
+        self._stamps: dict[str, tuple[int, int]] = {}
+        self._stats_cache: dict[str, int] | None = None
+        self._duplicate_cache: dict[str, dict] | None = None
+        self._summary_cache: dict[str, int] | None = None
+        self._load_cards_locked()
         self._index: dict[str, str] = self._load_index()
         if not self._index:
             self.rebuild_index()
+
+    # ------------------------------------------------------------ 内存快照
+    @staticmethod
+    def _read_meta(path: Path) -> dict:
+        """Decode one `meta.json` file and require a JSON object."""
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(meta, dict):
+            raise ValueError(messages.META_NOT_OBJECT)
+        return meta
+
+    @staticmethod
+    def _stamp(path: Path) -> tuple[int, int]:
+        """Return the modification stamp of one metadata file."""
+        info = path.stat()
+        return (info.st_mtime_ns, info.st_size)
+
+    def _load_cards_locked(self) -> None:
+        """Replace the snapshot from disk and drop every derived cache."""
+        cards: dict[str, dict] = {}
+        stamps: dict[str, tuple[int, int]] = {}
+        if self.cards_dir.exists():
+            for directory in self.cards_dir.iterdir():
+                if not directory.is_dir() or not CARD_ID_RE.match(
+                    directory.name
+                ):
+                    continue
+                path = directory / "meta.json"
+                try:
+                    meta = self._read_meta(path)
+                    if meta.get("id") != directory.name:
+                        continue
+                    stamp = self._stamp(path)
+                except Exception:
+                    continue
+                cards[directory.name] = meta
+                stamps[directory.name] = stamp
+        self._cards = cards
+        self._stamps = stamps
+        self._stats_cache = None
+        self._duplicate_cache = None
+        self._summary_cache = None
+        self._cache_generation = _get_cache_generation(self._cache_key)
+
+    def _sync_cache_locked(self) -> None:
+        """Reload the snapshot when another instance wrote to the same dir."""
+        if _get_cache_generation(self._cache_key) != self._cache_generation:
+            self._load_cards_locked()
+
+    def _cache_card_locked(self, meta: dict) -> None:
+        """Store a copy of one card and invalidate affected derived caches."""
+        card_id = meta["id"]
+        old = self._cards.get(card_id)
+        self._cards[card_id] = copy.deepcopy(meta)
+        if old is None or old.get("status", "") != meta.get("status", ""):
+            self._stats_cache = None
+        if (
+            old is None
+            or old.get("entries") != meta.get("entries")
+            or old.get("created_at", "") != meta.get("created_at", "")
+        ):
+            self._duplicate_cache = None
+        self._summary_cache = None
+
+    def _drop_cached_card_locked(self, card_id: str) -> None:
+        """Remove one card from the snapshot and invalidate derived caches."""
+        old = self._cards.pop(card_id, None)
+        self._stamps.pop(card_id, None)
+        if old is None:
+            return
+        self._stats_cache = None
+        self._duplicate_cache = None
+        self._summary_cache = None
+        self._cache_generation = _bump_cache_generation(self._cache_key)
+
+    def _record_saved_card(self, meta: dict) -> None:
+        """Publish a successfully saved card to the in-memory snapshot."""
+        card_id = meta["id"]
+        path = self._meta_path(card_id)
+        with self._lock:
+            self._sync_cache_locked()
+            self._cache_card_locked(meta)
+            self._stamps[card_id] = self._stamp(path)
+            self._cache_generation = _bump_cache_generation(self._cache_key)
+
+    def _stats_counts_locked(self) -> dict[str, int]:
+        """Return the cached status counts for the current snapshot."""
+        if self._stats_cache is None:
+            counts: dict[str, int] = {}
+            for meta in self._cards.values():
+                status = meta.get("status", "")
+                counts[status] = counts.get(status, 0) + 1
+            self._stats_cache = counts
+        return self._stats_cache
+
+    def _duplicate_index_locked(self) -> dict[str, dict]:
+        """Return the cached duplicate index for the current snapshot."""
+        if self._duplicate_cache is None:
+            from ..core import duplicates
+
+            self._duplicate_cache = duplicates.duplicate_index(
+                list(self._cards.values())
+            )
+        return self._duplicate_cache
+
+    def reload(self) -> None:
+        """Reload the card snapshot from disk and drop all derived caches.
+
+        Call this after an external script or migration writes `meta.json`
+        files directly. Writes through any `CardStore` for the same directory
+        update the snapshot automatically.
+        """
+        with self._lock:
+            self._load_cards_locked()
 
     # ------------------------------------------------------------ 索引
     def _load_index(self) -> dict[str, str]:
@@ -176,11 +330,14 @@ class CardStore:
     def get(self, card_id: str) -> dict:
         """Read and parse the metadata of one card.
 
+        Cached entries are revalidated against the metadata file stamp so
+        direct edits to `meta.json` remain visible.
+
         Args:
             card_id: Card to read.
 
         Returns:
-            The decoded `meta.json` object.
+            A fresh copy of the decoded `meta.json` object.
 
         Raises:
             CardNotFound: If the ID is invalid or the card does not exist.
@@ -189,20 +346,42 @@ class CardStore:
         if not CARD_ID_RE.match(card_id or ""):
             raise CardNotFound(messages.CARD_ID_INVALID)
         path = self._meta_path(card_id)
-        if not path.exists():
-            raise CardNotFound(messages.CARD_NOT_FOUND)
-        try:
-            meta = json.loads(path.read_text(encoding="utf-8"))
-            if not isinstance(meta, dict):
-                raise ValueError(messages.META_NOT_OBJECT)
-            return meta
-        except Exception as exc:
-            raise CardError(
-                messages.META_JSON_CORRUPT.format(error=exc)
-            ) from exc
+        with self._lock:
+            self._sync_cache_locked()
+            cached = self._cards.get(card_id)
+            if cached is not None:
+                try:
+                    stamp = self._stamp(path)
+                except OSError:
+                    stamp = None
+                if stamp is not None and self._stamps.get(card_id) == stamp:
+                    return copy.deepcopy(cached)
+            if not path.exists():
+                self._drop_cached_card_locked(card_id)
+                raise CardNotFound(messages.CARD_NOT_FOUND)
+            try:
+                meta = self._read_meta(path)
+            except Exception as exc:
+                self._drop_cached_card_locked(card_id)
+                raise CardError(
+                    messages.META_JSON_CORRUPT.format(error=exc)
+                ) from exc
+            if meta.get("id") == card_id:
+                self._cache_card_locked(meta)
+                try:
+                    self._stamps[card_id] = self._stamp(path)
+                except OSError:
+                    self._stamps.pop(card_id, None)
+                self._cache_generation = _bump_cache_generation(self._cache_key)
+            else:
+                self._drop_cached_card_locked(card_id)
+            return copy.deepcopy(meta)
 
     def save(self, meta: dict) -> dict:
         """Write metadata atomically and refresh its update timestamp.
+
+        Updates the in-memory snapshot only after the atomic disk write
+        succeeds.
 
         Args:
             meta: Metadata to persist; it must carry an `id`.
@@ -214,6 +393,7 @@ class CardStore:
         meta["updated_at"] = now_iso()
         with self.lock(cid):
             atomic_json(self._meta_path(cid), meta)
+            self._record_saved_card(meta)
         return meta
 
     def update_relationship(
@@ -441,25 +621,20 @@ class CardStore:
         """Return every valid card, newest first.
 
         Cards with unreadable or mismatched metadata are skipped rather than
-        aborting the whole listing.
+        aborting the whole listing. The returned dictionaries are fresh copies
+        of the in-memory snapshot.
 
         Returns:
             Metadata dicts sorted by creation time, descending.
         """
-        cards: list[dict] = []
-        if not self.cards_dir.exists():
-            return cards
-        for d in self.cards_dir.iterdir():
-            if not d.is_dir() or not CARD_ID_RE.match(d.name):
-                continue
-            try:
-                meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
-                if isinstance(meta, dict) and meta.get("id") == d.name:
-                    cards.append(meta)
-            except Exception:
-                continue
-        cards.sort(key=lambda m: m.get("created_at", ""), reverse=True)
-        return cards
+        with self._lock:
+            self._sync_cache_locked()
+            cards = sorted(
+                self._cards.values(),
+                key=lambda meta: meta.get("created_at", ""),
+                reverse=True,
+            )
+        return copy.deepcopy(cards)
 
     def list_cards(
         self,
@@ -473,9 +648,9 @@ class CardStore:
             query: Case-insensitive text matched against ID, label and the
                 name, company, mobile and email of each entry.
             status: Exact status to keep; empty keeps every status.
-            metas: Preloaded metadata to filter. The directory is scanned
-                when omitted, letting callers reuse one scan for list and
-                statistics.
+            metas: Preloaded metadata to filter. The cached snapshot is used
+                when omitted, letting callers reuse one list for filtering
+                and statistics.
 
         Returns:
             Matching metadata dicts, newest first.
@@ -507,18 +682,68 @@ class CardStore:
         """Count cards per status.
 
         Args:
-            metas: Preloaded metadata to count. The directory is scanned
+            metas: Preloaded metadata to count. The cached snapshot is used
                 when omitted.
 
         Returns:
             Mapping from status value to number of cards.
         """
-        counts: dict[str, int] = {}
-        for meta in self.iter_cards() if metas is None else metas:
-            counts[meta.get("status", "")] = (
-                counts.get(meta.get("status", ""), 0) + 1
-            )
-        return counts
+        if metas is not None:
+            counts: dict[str, int] = {}
+            for meta in metas:
+                status = meta.get("status", "")
+                counts[status] = counts.get(status, 0) + 1
+            return counts
+        with self._lock:
+            self._sync_cache_locked()
+            counts = self._stats_counts_locked()
+        return dict(counts)
+
+    def duplicate_index(self) -> dict[str, dict]:
+        """Return the cached duplicate index for the current snapshot.
+
+        The cache is invalidated only when cards are added or removed or when
+        a card's entries or creation time change.
+
+        Returns:
+            Mapping from duplicate card ID to `{"is_duplicate",
+            "duplicate_of"}`.
+        """
+        with self._lock:
+            self._sync_cache_locked()
+            index = self._duplicate_index_locked()
+        return copy.deepcopy(index)
+
+    def stats_summary(self) -> dict:
+        """Return the cached taskbar summary for the current snapshot.
+
+        Returns:
+            Mapping with `pending`, `duplicates`, `needs_review` and `total`.
+            `pending` sums the unrecognized statuses, `duplicates` counts
+            cards in the duplicate index, and `needs_review` counts `done`
+            cards carrying a truthy top-level `needs_review` flag.
+        """
+        with self._lock:
+            self._sync_cache_locked()
+            if self._summary_cache is None:
+                counts = self._stats_counts_locked()
+                index = self._duplicate_index_locked()
+                self._summary_cache = {
+                    "pending": sum(
+                        counts.get(status, 0)
+                        for status in UNRECOGNIZED_STATUSES
+                    ),
+                    "duplicates": len(index),
+                    "needs_review": sum(
+                        1
+                        for meta in self._cards.values()
+                        if meta.get("status") == STATUS_DONE
+                        and meta.get("needs_review")
+                    ),
+                    "total": len(self._cards),
+                }
+            summary = self._summary_cache
+        return dict(summary)
 
     # ------------------------------------------------------------ 图片检查
     def inspect_upload(self, data: bytes, original_name: str) -> dict:
@@ -865,10 +1090,11 @@ class CardStore:
             target = self.trash_dir / f"{card_id}_{stamp}"
             if base.exists():
                 shutil.move(str(base), str(target))
+            with self._lock:
+                self._drop_cached_card_locked(card_id)
+                self._card_locks.pop(card_id, None)
             for image in meta.get("images", []):
                 self._unregister(image["sha256"])
-            with self._lock:
-                self._card_locks.pop(card_id, None)
 
     # ------------------------------------------------------------ 读取辅助
     def image_path(self, meta: dict, image: dict) -> Path:

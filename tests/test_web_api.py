@@ -788,3 +788,62 @@ def test_duplicate_cache_reused_and_invalidated(
     assert edited.status_code == 200
     assert client.get("/api/stats/summary").json()["duplicates"] == 0
     assert calls == 2
+
+
+def test_list_cards_supports_compact_views(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """Return only the fields each frontend list needs while keeping default."""
+    card_id, _ = _seed_card(card_store, image_bytes)
+    client = _make_client()
+
+    archive = client.get("/api/cards", params={"view": "archive"}).json()
+    archive_card = archive["cards"][0]
+    assert archive_card["id"] == card_id
+    assert archive_card["entries"] == [
+        {"name": "张三", "company": "上海示例国际物流有限公司"}
+    ]
+    assert list(archive_card["images"][0]) == ["thumb_url"]
+    assert "wechat_contact" not in archive_card
+    assert "main_business" not in archive_card["entries"][0]
+    assert isinstance(archive["revision"], int)
+
+    data = client.get("/api/cards", params={"view": "data"}).json()
+    data_card = data["cards"][0]
+    assert data_card["entries"][0]["main_business"] == "国际物流与货运代理"
+    assert data_card["entries"][0]["has_qr"] is True
+    assert data_card["can_delete"] is True
+    assert "images" not in data_card
+    assert "review_reasons" not in data_card
+
+    full = client.get("/api/cards").json()["cards"][0]
+    assert "wechat_contact" in full
+    assert full["images"][0]["image_url"].endswith(
+        f"/image/{full['images'][0]['sha256']}"
+    )
+
+
+def test_revision_advances_with_list_writes(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """Expose a shared revision so polling can skip unchanged full lists."""
+    client = _make_client()
+    initial = client.get("/api/cards").json()["revision"]
+    assert client.get("/api/stats/summary").json()["revision"] == initial
+
+    created = client.post(
+        "/api/cards",
+        files=[("files", ("front.png", image_bytes, "image/png"))],
+    )
+    assert created.status_code == 200, created.text
+    revision = created.json()["revision"]
+    assert revision > initial
+    assert client.get("/api/cards").json()["revision"] == revision
+    assert client.get("/api/stats/summary").json()["revision"] == revision
+
+    card_id = created.json()["card"]["id"]
+    marked = client.patch(
+        f"/api/cards/{card_id}/wechat-mark", json={"status": "已加"}
+    )
+    assert marked.status_code == 200
+    assert client.get("/api/stats/summary").json()["revision"] > revision

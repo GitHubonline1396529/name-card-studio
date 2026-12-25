@@ -20,6 +20,11 @@ import {
   toggleFilterValue,
 } from "./data-view-model.js";
 import { watchJob } from "./jobs.js";
+import {
+  LIST_PAGE_SIZE,
+  nextWindowLimit,
+  windowItems,
+} from "./list-window-model.js";
 import { labelFor, userSearchText } from "./user-directory-model.js";
 
 const MOBILE_DATA = window.matchMedia("(max-width: 960px)");
@@ -98,6 +103,7 @@ const FILTER_GROUPS = [
 const state = {
   cards: [],
   query: "",
+  listLimit: LIST_PAGE_SIZE,
   selectedId: null,
   detailSeq: 0,
   detailCard: null,
@@ -192,6 +198,13 @@ export function initDataView(options = {}) {
     applyFilters();
   });
   $("#data-list").addEventListener("click", (event) => {
+    const more = event.target.closest("[data-load-more]");
+    if (more) {
+      state.listLimit = nextWindowLimit(state.listLimit);
+      renderList();
+      $("#data-list [data-load-more]")?.focus({ preventScroll: true });
+      return;
+    }
     const item = event.target.closest("[data-card-id]");
     if (item) {
       openEntry(item.dataset.cardId);
@@ -357,6 +370,7 @@ async function exportExcel() {
  * @returns {void}
  */
 export function resetDataView() {
+  state.listLimit = LIST_PAGE_SIZE;
   setDetailOpen(false, { restoreList: false, focus: false });
 }
 
@@ -365,13 +379,15 @@ export function resetDataView() {
  *
  * @param {object} [options] - Refresh options.
  * @param {boolean} [options.refreshDetail] - Reload the selected detail card.
- * @returns {Promise<void>} Resolves after the list is rendered.
+ * @returns {Promise<number | null>} Card snapshot revision, or `null` after
+ *     an error.
  */
 export async function refreshDataView(options = {}) {
   const { refreshDetail = false } = options;
   try {
-    const data = await api("/api/cards");
+    const data = await api("/api/cards?view=data");
     state.cards = data.cards || [];
+    state.listLimit = LIST_PAGE_SIZE;
     if (
       state.selectedId &&
       !state.cards.some((c) => c.id === state.selectedId)
@@ -381,13 +397,16 @@ export async function refreshDataView(options = {}) {
     }
     renderList();
     await ensureSelection({ refreshDetail });
+    return data.revision ?? null;
   } catch (err) {
     $("#data-list").innerHTML =
       `<div class="notice err">加载失败：${esc(err.message)}</div>`;
+    return null;
   }
 }
 
 function applyFilters() {
+  state.listLimit = LIST_PAGE_SIZE;
   renderList();
   ensureSelection();
 }
@@ -477,7 +496,19 @@ function renderList() {
       : '<p class="data-empty">卡片库还是空的，先去「名片归档」拖入名片。</p>';
     return;
   }
-  list.innerHTML = cards.map(itemHtml).join("");
+  const { visible, remaining } = windowItems(cards, state.listLimit);
+  list.innerHTML = visible.map(itemHtml).join("") + moreDataHtml(remaining);
+}
+
+function moreDataHtml(remaining) {
+  if (remaining <= 0) {
+    return "";
+  }
+  return `
+    <div class="data-more">
+      <button type="button" class="btn ghost" data-load-more>加载更多（剩余 ${remaining} 张）</button>
+    </div>
+  `;
 }
 
 function itemHtml(card) {

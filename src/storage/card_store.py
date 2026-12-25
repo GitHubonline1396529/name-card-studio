@@ -176,11 +176,12 @@ class CardStore:
         self._cards[card_id] = copy.deepcopy(meta)
         if old is None or old.get("status", "") != meta.get("status", ""):
             self._stats_cache = None
-        if (
-            old is None
-            or old.get("entries") != meta.get("entries")
-            or old.get("created_at", "") != meta.get("created_at", "")
-        ):
+        if old is None:
+            if meta.get("entries"):
+                self._duplicate_cache = None
+        elif old.get("entries") != meta.get("entries") or old.get(
+            "created_at", ""
+        ) != meta.get("created_at", ""):
             self._duplicate_cache = None
         self._summary_cache = None
 
@@ -191,7 +192,8 @@ class CardStore:
         if old is None:
             return
         self._stats_cache = None
-        self._duplicate_cache = None
+        if old.get("entries"):
+            self._duplicate_cache = None
         self._summary_cache = None
         self._cache_generation = _bump_cache_generation(self._cache_key)
 
@@ -234,6 +236,7 @@ class CardStore:
         """
         with self._lock:
             self._load_cards_locked()
+            self._cache_generation = _bump_cache_generation(self._cache_key)
 
     # ------------------------------------------------------------ 索引
     def _load_index(self) -> dict[str, str]:
@@ -699,11 +702,24 @@ class CardStore:
             counts = self._stats_counts_locked()
         return dict(counts)
 
+    def revision(self) -> int:
+        """Return a change counter for the current card snapshot.
+
+        The counter increases after every create, save, delete or reload so
+        lightweight polling clients can refresh only when cards changed.
+
+        Returns:
+            Monotonic in-process revision number for this card directory.
+        """
+        with self._lock:
+            self._sync_cache_locked()
+            return self._cache_generation
+
     def duplicate_index(self) -> dict[str, dict]:
         """Return the cached duplicate index for the current snapshot.
 
-        The cache is invalidated only when cards are added or removed or when
-        a card's entries or creation time change.
+        The cache is invalidated only when cards with entries are added or
+        removed, or when a card's entries or creation time change.
 
         Returns:
             Mapping from duplicate card ID to `{"is_duplicate",
@@ -718,10 +734,11 @@ class CardStore:
         """Return the cached taskbar summary for the current snapshot.
 
         Returns:
-            Mapping with `pending`, `duplicates`, `needs_review` and `total`.
-            `pending` sums the unrecognized statuses, `duplicates` counts
-            cards in the duplicate index, and `needs_review` counts `done`
-            cards carrying a truthy top-level `needs_review` flag.
+            Mapping with `pending`, `duplicates`, `needs_review`, `total` and
+            `revision`. `pending` sums the unrecognized statuses, `duplicates`
+            counts cards in the duplicate index, `needs_review` counts `done`
+            cards carrying a truthy top-level `needs_review` flag, and
+            `revision` is the snapshot change counter.
         """
         with self._lock:
             self._sync_cache_locked()
@@ -741,6 +758,7 @@ class CardStore:
                         and meta.get("needs_review")
                     ),
                     "total": len(self._cards),
+                    "revision": self._cache_generation,
                 }
             summary = self._summary_cache
         return dict(summary)

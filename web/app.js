@@ -29,6 +29,11 @@ import {
 import { compressImage, initCapture } from "./capture.js";
 import { initDataView, refreshDataView, resetDataView } from "./data-view.js";
 import { isWatching, startJobPolling, watchJob } from "./jobs.js";
+import {
+  LIST_PAGE_SIZE,
+  nextWindowLimit,
+  windowItems,
+} from "./list-window-model.js";
 import { initTaskbar, refreshSummary } from "./taskbar.js";
 import {
   initModelsView,
@@ -47,6 +52,8 @@ const state = {
   userLabels: {},
   filter: "all",
   query: "",
+  visibleLimit: LIST_PAGE_SIZE,
+  revision: null,
   detailId: null,
   uploadCardId: null,
 };
@@ -233,9 +240,12 @@ async function refresh() {
     grid.innerHTML = '<p class="muted">正在加载…</p>';
   }
   try {
-    const data = await api("/api/cards");
+    const data = await api("/api/cards?view=archive");
     state.cards = data.cards || [];
     state.stats = data.stats || {};
+    if (Number.isFinite(data.revision)) {
+      state.revision = data.revision;
+    }
     render();
     refreshSummary();
   } catch (err) {
@@ -244,20 +254,28 @@ async function refresh() {
   }
 }
 
-let refreshTimer = null;
-
-/* Coalesce refresh requests during rapid uploads. */
-function scheduleRefresh(delay = 400) {
-  clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(() => {
-    refreshTimer = null;
-    refresh();
-  }, delay);
+async function refreshData(options = {}) {
+  const revision = await refreshDataView(options);
+  if (Number.isFinite(revision)) {
+    state.revision = revision;
+  }
 }
 
 function mergeCard(card, created) {
   state.cards = mergeCardList(state.cards, card, { created });
   render();
+}
+
+function applyCardChange(data) {
+  if (!data?.card) {
+    refresh();
+    return;
+  }
+  if (Number.isFinite(data.revision)) {
+    state.revision = data.revision;
+  }
+  mergeCard(data.card, Boolean(data.created));
+  refreshSummary();
 }
 
 function visibleCards() {
@@ -323,11 +341,17 @@ function badgeFor(card) {
 
 function renderCards() {
   const cards = visibleCards();
+  const { visible, remaining } = windowItems(cards, state.visibleLimit);
   const grid = $("#grid");
   const note = $("#grid-note");
 
-  grid.innerHTML = newCardHtml() + cards.map(cardHtml).join("");
+  grid.innerHTML =
+    newCardHtml() + visible.map(cardHtml).join("") + moreCardsHtml(remaining);
   bindNewCard();
+  grid.querySelector("[data-load-more]")?.addEventListener("click", () => {
+    state.visibleLimit = nextWindowLimit(state.visibleLimit);
+    renderCards();
+  });
 
   const filtered = state.cards.length > 0 && cards.length === 0;
   note.classList.toggle("hidden", !filtered);
@@ -336,6 +360,17 @@ function renderCards() {
     : "";
 
   grid.querySelectorAll(".card[data-id]").forEach(bindCard);
+}
+
+function moreCardsHtml(remaining) {
+  if (remaining <= 0) {
+    return "";
+  }
+  return `
+    <div class="grid-more">
+      <button type="button" class="btn ghost" data-load-more>加载更多（剩余 ${remaining} 张）</button>
+    </div>
+  `;
 }
 
 function newCardHtml() {
@@ -913,8 +948,12 @@ async function uploadNew(files) {
     .forEach((f) => fd.append("files", f, f.name || `paste-${Date.now()}.png`));
   try {
     const res = await api("/api/cards", { method: "POST", body: fd });
+    if (Number.isFinite(res.revision)) {
+      state.revision = res.revision;
+    }
     const count = res.card?.image_count || 0;
     mergeCard(res.card, res.created);
+    refreshSummary();
     const msg = res.created
       ? `已上传（${count} 图），状态：未识别`
       : "这张图已在库中，已合并";
@@ -924,7 +963,6 @@ async function uploadNew(files) {
         : `${msg}，稍后点「批量识别」`,
       "ok"
     );
-    scheduleRefresh();
   } catch (err) {
     toast(`上传失败：${err.message}`, "err");
   }
@@ -943,12 +981,15 @@ async function uploadToCard(cardId, files) {
       method: "POST",
       body: fd,
     });
+    if (Number.isFinite(res.revision)) {
+      state.revision = res.revision;
+    }
     mergeCard(res.card, false);
+    refreshSummary();
     toast(
       wasReviewed ? "已补图，已取消复核，状态：未识别" : "已补图，状态：未识别",
       "ok"
     );
-    scheduleRefresh();
     if (state.detailId === cardId) {
       await openArchiveDetail(cardId);
     }
@@ -965,7 +1006,7 @@ async function finishJob(jobId) {
     await openArchiveDetail(state.detailId);
   }
   if (activeView === "data") {
-    await refreshDataView();
+    await refreshData();
   }
   return result;
 }
@@ -1039,6 +1080,7 @@ document.addEventListener("click", (event) => {
   const chip = event.target.closest("[data-filter]");
   if (chip) {
     state.filter = chip.dataset.filter;
+    state.visibleLimit = LIST_PAGE_SIZE;
     renderStats();
     renderCards();
   }
@@ -1046,6 +1088,7 @@ document.addEventListener("click", (event) => {
 
 $("#search").addEventListener("input", (event) => {
   state.query = event.target.value;
+  state.visibleLimit = LIST_PAGE_SIZE;
   renderCards();
 });
 
@@ -1185,7 +1228,7 @@ function showView(name, { updateHash = true } = {}) {
   if (view === "data") {
     closeDetail();
     resetDataView();
-    refreshDataView({ refreshDetail: true });
+    refreshData({ refreshDetail: true });
   }
   if (view === "models") {
     closeDetail();
@@ -1359,7 +1402,7 @@ async function boot() {
   renderAccount(me.user);
   startJobPolling();
   initTaskbar();
-  initCapture({ onChanged: refresh });
+  initCapture({ onChanged: applyCardChange });
   if (me.user.must_change_password) {
     openPasswordDialog({ forced: true });
     return;
@@ -1401,29 +1444,49 @@ async function boot() {
   showView(VIEWS.includes(initial) ? initial : "archive", {
     updateHash: false,
   });
+  let intervalBusy = false;
   setInterval(async () => {
-    if (isWatching()) {
+    if (isWatching() || intervalBusy) {
       return;
     }
-    if (activeView === "models") {
-      await refreshModelsView();
-      return;
-    }
-    if (activeView === "users") {
-      await refreshUsersView();
-      return;
-    }
-    if (activeView === "data") {
-      await refreshDataView();
-      return;
-    }
-    const before = JSON.stringify(state.cards.map((c) => c.status));
-    await refresh();
-    if (
-      JSON.stringify(state.cards.map((c) => c.status)) !== before &&
-      state.detailId
-    ) {
-      openArchiveDetail(state.detailId);
+    intervalBusy = true;
+    try {
+      if (activeView === "models") {
+        await refreshModelsView();
+        return;
+      }
+      if (activeView === "users") {
+        await refreshUsersView();
+        return;
+      }
+      if (activeView !== "archive" && activeView !== "data") {
+        return;
+      }
+      const summary = await refreshSummary();
+      if (!summary || !Number.isFinite(summary.revision)) {
+        return;
+      }
+      if (!Number.isFinite(state.revision)) {
+        state.revision = summary.revision;
+        return;
+      }
+      if (summary.revision === state.revision) {
+        return;
+      }
+      if (activeView === "data") {
+        await refreshData();
+        return;
+      }
+      const before = JSON.stringify(state.cards.map((c) => c.status));
+      await refresh();
+      if (
+        JSON.stringify(state.cards.map((c) => c.status)) !== before &&
+        state.detailId
+      ) {
+        openArchiveDetail(state.detailId);
+      }
+    } finally {
+      intervalBusy = false;
     }
   }, 6000);
 }

@@ -130,19 +130,21 @@ async function uploadFront(file) {
     .classList.remove("done");
   markSlot("front");
   setStatus("正面已上传，可以补拍背面，或直接点「完成」。", "ok");
+  return data;
 }
 
 async function uploadBack(file) {
   const image = await compressImage(file, currentQuality());
   const form = new FormData();
   form.append("files", image);
-  await api(`/api/cards/${state.cardId}/images`, {
+  const data = await api(`/api/cards/${state.cardId}/images`, {
     method: "POST",
     body: form,
   });
   state.back = true;
   markSlot("back");
   setStatus("背面已上传。点「完成」返回，稍后统一批量识别。", "ok");
+  return data;
 }
 
 async function handleFile(input, uploader) {
@@ -154,8 +156,9 @@ async function handleFile(input, uploader) {
   state.busy = true;
   updateButtons();
   setStatus("正在压缩并上传…");
+  let result = null;
   try {
-    await uploader(file);
+    result = await uploader(file);
   } catch (err) {
     setStatus(`上传失败：${err.message}`, "err");
     toast(`上传失败：${err.message}`, "err");
@@ -163,8 +166,8 @@ async function handleFile(input, uploader) {
     state.busy = false;
     updateButtons();
     refreshSummary();
-    if (state.onChanged) {
-      state.onChanged();
+    if (result && state.onChanged) {
+      state.onChanged(result);
     }
   }
 }
@@ -205,7 +208,8 @@ function close() {
  * Bind the capture dialog once and restore the saved quality preset.
  *
  * @param {object} [options] - Capture options.
- * @param {Function} [options.onChanged] - Called after a capture adds cards.
+ * @param {Function} [options.onChanged] - Called with the upload response
+ *     after a capture adds or updates a card.
  * @returns {void}
  */
 export function initCapture(options = {}) {

@@ -46,13 +46,16 @@ function renderSummary(summary) {
 /**
  * Refresh the three counters shown on the left side of the taskbar.
  *
- * @returns {Promise<void>} Resolves after the counters are rendered.
+ * @returns {Promise<object | null>} Summary payload, or `null` on failure.
  */
 export async function refreshSummary() {
   try {
-    renderSummary(await api("/api/stats/summary"));
+    const summary = await api("/api/stats/summary");
+    renderSummary(summary);
+    return summary;
   } catch (_) {
     /* the next refresh retries */
+    return null;
   }
 }
 

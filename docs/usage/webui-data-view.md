@@ -4,7 +4,7 @@
 
 ## 列表
 
-列表按创建时间倒序展示全部卡片，包括尚未识别的卡片。每一项显示姓名、公司、主营业务与状态徽标；没有识别结果的卡片会把字段位置显示为“还没有识别结果”，方便回到“名片归档”处理。识别出微信二维码的卡片会额外显示“微信二维码”标签，已设置性质、合作业务员或本人微信联系状态时也会显示对应标签，重复卡会显示“重复卡”标签。
+列表按创建时间倒序展示全部卡片，包括尚未识别的卡片。为了在大卡片库下保持流畅，列表默认只渲染前 60 条，底部的“加载更多”会继续展开下一批；搜索与筛选仍作用于完整卡片数据。每一项显示姓名、公司、主营业务与状态徽标；没有识别结果的卡片会把字段位置显示为“还没有识别结果”，方便回到“名片归档”处理。识别出微信二维码的卡片会额外显示“微信二维码”标签，已设置性质、合作业务员或本人微信联系状态时也会显示对应标签，重复卡会显示“重复卡”标签。
 
 ## 筛选
 
@@ -83,7 +83,7 @@
 
 数据视图通过以下 JSON 接口读取和写入数据，完整定义见 `/api/docs`：
 
-- `GET /api/cards`：列出卡片与统计，轻量 `entries` 含姓名、公司、主营业务、手机、微信与是否有二维码，顶层含 `my_wechat_contact`、`wechat_mark_summary`、`nature`、`cooperator`、`cooperator_label`、`created_by`、`reviewer`、`is_duplicate` 与 `can_delete`。
+- `GET /api/cards?view=data`：列出数据视图所需的卡片字段与统计，轻量 `entries` 含姓名、公司、主营业务、手机、微信与是否有二维码，顶层含 `my_wechat_contact`、`wechat_mark_summary`、`nature`、`cooperator`、`cooperator_label`、`created_by`、`reviewer`、`is_duplicate` 与 `can_delete`；响应携带快照 `revision`，默认不传 `view` 时保持完整列表字段。
 - `GET /api/cards/{id}`：卡片详情，含完整字段、OCR 原文与二维码链接。
 - `PATCH /api/cards/{id}/wechat-mark`：设置当前账号的微信联系状态，body 为 `{"status": "已加"}`。
 - `PATCH /api/cards/{id}/nature`：更新卡片级性质，body 为 `{"nature": "潜在客户"}`。

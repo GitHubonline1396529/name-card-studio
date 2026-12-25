@@ -594,6 +594,12 @@ a {
   grid-column: 1 / -1;
   margin: 0;
 }
+.grid-more {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
 
 .card {
   background: var(--panel);
@@ -1140,6 +1146,11 @@ a {
   color: var(--muted);
   font-size: 13px;
   padding: 30px 4px;
+}
+.data-more {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
 }
 .data-detail-pane {
   min-width: 0;

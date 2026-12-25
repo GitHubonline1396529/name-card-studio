@@ -15,6 +15,7 @@ from urllib.parse import quote
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 
 from .. import config, messages
 from ..auth import (
@@ -132,6 +133,8 @@ def _build_app() -> FastAPI:
         redoc_url=None,
         lifespan=lifespan,
     )
+    # Compress large JSON card lists for LAN and reverse-proxy clients.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
     # ------------------------------------------------------------ 登录保护
     @app.middleware("http")

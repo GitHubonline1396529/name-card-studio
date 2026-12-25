@@ -28,6 +28,7 @@
 |---|---|
 | `web/app.js` | 启动流程、归档视图、详情抽屉、上传与批量入口 |
 | `web/archive-model.js` | 归档状态筛选、搜索、标题与卡片合并的纯函数 |
+| `web/list-window-model.js` | 归档与数据视图的列表窗口切片与翻页步长 |
 | `web/shared.js` | `$`、`esc`、`api`、`toast` 等共享工具 |
 | `web/data-view.js` | 数据视图列表、详情、筛选与二维码 |
 | `web/models.js` | Provider 列表、编辑面板、模型选择与本地服务控制 |
@@ -54,9 +55,10 @@
 ## 卡片库内存快照
 
 1. `CardStore` 启动时把有效 `meta.json` 读取为内存快照；`get()` 与 `iter_cards()` 返回深拷贝，调用方修改返回对象不会污染缓存。
-2. `save()`、建卡、补图、删图与删卡在磁盘原子写入成功后同步快照；卡片集合或状态变化时失效统计缓存，卡片集合、`created_at` 或 `entries` 变化时失效重复索引缓存，任何写入都会失效任务栏汇总缓存。
-3. `GET /api/cards`、`GET /api/stats`、`GET /api/stats/summary`、单卡详情与删除权限判断都复用快照和派生缓存，不再逐请求重读全部 `meta.json` 或重算重复关系；接口返回结构保持不变。
+2. `save()`、建卡、补图、删图与删卡在磁盘原子写入成功后同步快照；卡片集合或状态变化时失效统计缓存，带 `entries` 的卡片增删或 `created_at`、`entries` 变化时失效重复索引缓存，任何写入都会失效任务栏汇总缓存并递增 `revision`。
+3. `GET /api/cards`、`GET /api/stats`、`GET /api/stats/summary`、单卡详情与删除权限判断都复用快照和派生缓存，不再逐请求重读全部 `meta.json` 或重算重复关系；`GET /api/cards` 支持 `view=archive` 与 `view=data` 返回前端列表所需字段的精简载荷，默认无 `view` 时保持完整响应兼容。
 4. `get()` 会检查单卡文件时间戳，直接改 `meta.json` 仍能读到新内容；同进程内多个 `CardStore` 实例通过目录级版本号同步。进程外脚本修改卡片库后应重启服务，或调用 `CardStore.reload()` 重新加载快照与派生缓存。
+5. 归档与数据视图只在内存中筛选全部卡片，默认渲染前 60 张并通过“加载更多”继续展开；6 秒自动刷新只轮询带 `revision` 的 `/api/stats/summary`，版本变化时才重新拉取列表，大响应由 `GZipMiddleware` 压缩。
 
 ## 批量识别与导出
 
@@ -69,9 +71,9 @@
 
 ## 数据视图数据流
 
-1. 前端进入数据视图，调用 `GET /api/cards` 获取全部卡片与轻量 `entries`。
+1. 前端进入数据视图，调用 `GET /api/cards?view=data` 获取卡片数据视图列表字段与轻量 `entries`。
 2. 列表使用姓名、公司、主营业务、手机、微信、`has_qr`、`my_wechat_contact`、`nature`、`cooperator`、上传者与重复徽标渲染，未识别卡片显示空状态。公司、主营业务与姓名使用省略号截断，列表列设置 `min-width: 0`，避免长文本把窄屏页面撑宽。
-3. 搜索与筛选面板都在浏览器内完成；筛选按分组多选，组内取“或”，组间取“且”。
+3. 搜索与筛选面板都在浏览器内对完整数据完成，默认只渲染前 60 条并由“加载更多”继续追加；筛选按分组多选，组内取“或”，组间取“且”。
 4. 点击列表项，调用 `GET /api/cards/{id}` 获取完整字段、二维码链接与复核原因。
 5. 详情页的微信标记调用 `PATCH /api/cards/{id}/wechat-mark`，只写当前用户的 `wechat_marks`；性质调用 `PATCH /api/cards/{id}/nature`，仍是卡片级字段。重跑识别不会覆盖这些手工标记。
 6. 合作业务员通过 `PATCH /api/cards/{id}/cooperator` 写入卡片级 `cooperator`。前端从 `GET /api/users/assignable?card_id=...` 取该卡候选用户；只有上传者或 `admin`/`su` 能修改，上传者可指派任意启用用户或清除。服务端在卡片锁内复核权限与目标账号，避免并发覆盖。
@@ -106,8 +108,8 @@
 
 1. 页面启动时 `web/jobs.js` 请求 `GET /api/jobs?active=1`，恢复当前用户未完成的任务；`web/taskbar.js` 订阅任务表并渲染右侧当前任务。
 2. 有活动任务时约 1 秒轮询一次，空闲时降到 5 秒，页面隐藏时暂停。任务完成后按 `job.id` 唤醒 `watchJob()` 的调用方。
-3. 左侧计数来自 `GET /api/stats/summary`：`pending` 为 `ocr_pending` 与 `ocr_done` 之和，`duplicates` 来自 `core.duplicates.duplicate_index()`，`needs_review` 统计已完成的需复核卡。
-4. 统计在页面初始化、切换模块、上传、识别、复核、删除、批量与导出后立即刷新，空闲时每 25 秒轮询一次。
+3. 左侧计数来自 `GET /api/stats/summary`：`pending` 为未识别状态之和，`duplicates` 来自 `core.duplicates.duplicate_index()`，`needs_review` 统计已完成的需复核卡；同一响应携带卡片快照 `revision`。
+4. 统计在页面初始化、切换模块、上传、识别、复核、删除、批量与导出后立即刷新，空闲时每 25 秒轮询一次；归档页与数据视图每 6 秒只检查 `revision`，卡片没有变化时不会重新拉取或重绘列表。
 5. 底部任务栏使用 `position: fixed` 覆盖在应用外壳上，工作区底部预留等高内边距；移动端为 `env(safe-area-inset-bottom)` 留出安全区。
 
 ## WebUI 外壳布局

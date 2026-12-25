@@ -605,6 +605,7 @@ def test_cached_duplicates_and_summary_follow_card_changes(
     card_store: CardStore,
     image_bytes: bytes,
     second_image_bytes: bytes,
+    third_image_bytes: bytes,
     monkeypatch,
 ) -> None:
     """Invalidate derived caches only when their inputs change."""
@@ -634,7 +635,9 @@ def test_cached_duplicates_and_summary_follow_card_changes(
 
     summary = card_store.stats_summary()
     assert calls == 1
-    assert summary == {
+    assert {
+        key: value for key, value in summary.items() if key != "revision"
+    } == {
         "pending": 0,
         "duplicates": 1,
         "needs_review": 2,
@@ -649,6 +652,9 @@ def test_cached_duplicates_and_summary_follow_card_changes(
     assert calls == 1
     assert card_store.stats_summary()["duplicates"] == 1
 
+    card_store.create_card([(third_image_bytes, "third.png")])
+    assert calls == 1
+
     changed = card_store.get(second["id"])
     changed["entries"] = [{"entry_index": 1, "mobile": "13900139000"}]
     card_store.save(changed)
@@ -661,7 +667,7 @@ def test_cached_duplicates_and_summary_follow_card_changes(
     card_store.save(pending)
 
     assert card_store.stats()[STATUS_OCR_PENDING] == 1
-    assert card_store.stats_summary()["pending"] == 1
+    assert card_store.stats_summary()["pending"] == 2
 
 
 def test_get_and_reload_see_external_meta_edits(

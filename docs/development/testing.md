@@ -54,7 +54,7 @@ npm run check
 | `tests/test_pipeline_smoke.py` | 合成名片经 OCR 与规则抽取的端到端冒烟 |
 | `tests/test_fields.py` | 电话、邮箱、网址、地址、版式提示 |
 | `tests/test_merge.py` | grounding、地址选择、职位拆分、去重键 |
-| `tests/test_card_store.py` | 建卡、补图、删图、索引重建、回收站、轻量列表字段、微信标记、性质、字段编辑与复核状态 |
+| `tests/test_card_store.py` | 建卡、补图、删图、索引重建、回收站、轻量列表字段、微信标记、性质、字段编辑、复核状态、内存快照写穿与派生缓存失效 |
 | `tests/test_batch.py` | 批量目标选择，含已复核卡在 `force` 下仍跳过 |
 | `tests/test_card_errors.py` | 卡片错误提示去重、最近顺序、数量上限与重复失败落盘 |
 | `tests/test_exporter.py` | 工作表、列顺序、跟进状态列、合作业务员列、复核列、重复标记、占用回退与用户列显示名映射 |
@@ -64,7 +64,7 @@ npm run check
 | `tests/test_migrate_multiuser.py` | 卡片 `schema_version: 2` 迁移、dry-run、幂等与备份 |
 | `tests/test_migrate_cooperator.py` | 合作业务员字段补齐、已有指派保留、异常值归一、dry-run、幂等与备份 |
 | `tests/test_qr_image.py` | 微信链接生成二维码 PNG 并可解码 |
-| `tests/test_web_api.py` | 数据视图列表字段、微信标记与性质 PATCH、复核员、上传者、重复与删除权限、统计选项、二维码接口与 404 分支、静态资源缓存头与版本化路径 |
+| `tests/test_web_api.py` | 数据视图列表字段、微信标记与性质 PATCH、复核员、上传者、重复与删除权限、统计选项、内存缓存复用、精简列表视图与 revision、二维码接口与 404 分支、静态资源缓存头与版本化路径 |
 | `tests/test_cooperators.py` | 合作业务员默认值、上传者指派与清除、非上传者边界、管理员改派、停用账号拒绝、列表与详情字段、合作业务员删除权与按卡片受控的可指派用户接口 |
 | `tests/test_marks.py` | 微信标记独立、未标记删除记录、汇总排序与坏数据容错 |
 | `tests/test_duplicates.py` | canonical 选择、同时间按 ID、canonical 保护、删除后重算、删除权限矩阵与合作业务员指派矩阵 |
@@ -79,6 +79,7 @@ npm run check
 | `tests/web/shared.test.js` | HTML 转义、短 ID、时间格式、错误提示去重与前端共享工具 |
 | `tests/web/archive-model.test.js` | 归档筛选、搜索、标题与卡片合并逻辑 |
 | `tests/web/data-view-model.test.js` | 合作业务员搜索过滤、显示名回退与角色操作状态 |
+| `tests/web/list-window-model.test.js` | 列表窗口切片、剩余数量与翻页步长 |
 | `tests/web/user-directory-model.test.js` | 用户目录显示名映射、登录名回退与搜索文本 |
 
 ## 手动走查
@@ -94,6 +95,7 @@ npm run check
 7. 在窄屏下打开首页，确认没有红色启动错误横幅；在开发者工具里把某个 `/static/*.js` 请求改为失败后刷新，确认横幅显示文件名与 UA。
 8. 刷新首页，确认 `<script>` 与 `<link>` 的地址带 `/static/<10 位构建号>/`；改动任一前端文件后刷新，构建号变化，旧地址返回 404。
 9. 在 390×844 下打开一张卡片的详情，确认标题与右上角关闭按钮在顶部品牌栏下方完整可见、可以点击；正文滚动正常，关闭按钮、遮罩与 Esc 都能关闭详情。
+10. 卡片超过 60 张时确认归档网格与数据视图默认只渲染前 60 条，点“加载更多”递增；上传或补图后不出现整页卡死，任务栏计数与 `revision` 轮询保持正常。
 
 ## 组合验收清单
 

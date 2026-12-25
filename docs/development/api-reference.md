@@ -44,7 +44,7 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| `GET` | `/api/cards` | 列出卡片，支持 `q` 关键字与 `status` 过滤 |
+| `GET` | `/api/cards` | 列出卡片，支持 `q`、`status` 过滤与 `view=archive|data` 精简视图，返回快照 `revision` |
 | `POST` | `/api/cards` | 上传 1~2 张图片建卡，只保存图片，不触发识别 |
 | `GET` | `/api/cards/{card_id}` | 卡片详情，含每图 OCR 原文与二维码 |
 | `PATCH` | `/api/cards/{card_id}/wechat-mark` | 设置当前用户的微信联系状态 |
@@ -62,7 +62,7 @@
 | `GET` | `/api/cards/{card_id}/thumb/{sha}` | 缩略图，JPEG 且可缓存 |
 | `GET` | `/api/cards/{card_id}/image/{sha}` | 原图 |
 
-`GET /api/cards` 的轻量 `entries` 为数据视图准备，包含 `entry_index`、`name`、`company`、`main_business`、`mobile`、`wechat` 与 `has_qr`；卡片顶层同时返回 `created_by`、`my_wechat_contact`、`wechat_mark_summary`、`nature`、`cooperator`、`cooperator_label`、`reviewer`、`is_duplicate`、`duplicate_of` 与 `can_delete`。为了兼容旧前端，`wechat_contact` 仍存在，但它的值等于当前用户自己的标记。完整字段仍由 `GET /api/cards/{card_id}` 返回。
+`GET /api/cards` 默认返回完整列表字段，并兼容旧前端保留 `wechat_contact` (值等于当前用户自己的标记)；轻量 `entries` 为数据视图准备，包含 `entry_index`、`name`、`company`、`main_business`、`mobile`、`wechat` 与 `has_qr`；卡片顶层同时返回 `created_by`、`my_wechat_contact`、`wechat_mark_summary`、`nature`、`cooperator`、`cooperator_label`、`reviewer`、`is_duplicate`、`duplicate_of` 与 `can_delete`。前端用 `view=archive` 只取归档网格需要的字段，用 `view=data` 取数据视图列表字段并省略图片与复核原因等详情字段；未知 `view` 按默认完整载荷返回。响应里的 `revision` 是卡片快照版本号，`POST /api/cards` 与补图接口也会返回更新后的 `revision`。完整字段仍由 `GET /api/cards/{card_id}` 返回。
 
 `PATCH /api/cards/{card_id}/wechat-mark` 接受 `{"status": "已加"}`，合法取值为 `已加`、`待通过`、`已拒绝`、`未加` 与 `未标记`。标记按登录名写在 `meta.json` 的 `wechat_marks` 中；选择 `未标记` 会删除该用户的记录。`PATCH /api/cards/{card_id}/nature` 接受 `{"nature": "潜在客户"}`，性质仍是卡片级单值。`PATCH /api/cards/{card_id}/relationship` 保留为兼容入口，把 `wechat_contact` 映射到当前用户的标记。`GET /api/stats` 额外返回 `wechat_mark_options`、`nature_options` 与旧的 `relationship_options`。
 
@@ -88,13 +88,13 @@
 | `GET` | `/api/jobs/{job_id}` | 轮询后台任务状态与进度 |
 | `GET` | `/api/export/download` | 下载最近一次导出的 Excel |
 | `GET` | `/api/stats` | 各状态卡片数量与 Excel 是否存在 |
-| `GET` | `/api/stats/summary` | 任务栏用的 `pending`、`duplicates`、`needs_review` 与 `total` |
+| `GET` | `/api/stats/summary` | 任务栏用的 `pending`、`duplicates`、`needs_review`、`total` 与快照 `revision` |
 
 `/api/batch/extract` 的 `export` 默认 `true`，保持旧调用方的行为；WebUI 的“批量识别”传 `false`，只把字段写回 `meta.json`。已复核卡在普通批量与 `force=true` 下都会跳过，汇总里的 `skipped_reviewed` 记录跳过数量。`single_image` 记录本次目标里只有一张图的卡片数。
 
 批量与导出共用同一个占用槽位，已有任务运行时新请求返回 400。任务记录的 `owner` 是发起人的登录名；`GET /api/jobs/{job_id}` 只允许发起人或 `admin` / `su` 读取，其余账号得到 404，避免泄露任务是否存在。单卡片的 OCR 与字段抽取任务也记录发起人。
 
-`GET /api/jobs?active=1` 只返回当前登录用户排队与运行中的任务，运行中排在排队前，页面刷新后任务栏据此恢复。`GET /api/stats/summary` 返回三个关键计数：`pending` 是 `collecting`、`ocr_pending`、`ocr_done` 与 `stale` 之和，`duplicates` 是实时重复判定的卡片数，`needs_review` 是状态为 `done` 且 `needs_review` 为真的卡片数。
+`GET /api/jobs?active=1` 只返回当前登录用户排队与运行中的任务，运行中排在排队前，页面刷新后任务栏据此恢复。`GET /api/stats/summary` 返回关键计数与快照 `revision`：`pending` 是 `collecting`、`ocr_pending`、`ocr_done` 与 `stale` 之和，`duplicates` 是实时重复判定的卡片数，`needs_review` 是状态为 `done` 且 `needs_review` 为真的卡片数。前端 6 秒轮询只比较 `revision`，卡片未变化时不重新请求完整列表。
 
 `POST /api/cards` 与 `POST /api/cards/{id}/images` 只保存图片，不排队 OCR，也不调用 LLM。识别入口只有两个：`POST /api/batch/extract` 批量处理，以及详情页按钮调用 `/api/cards/{id}/ocr` 或 `/api/cards/{id}/reprocess`。
 
@@ -301,7 +301,7 @@ Provider 响应只返回 `key_mode` 与 `key_hint`，不返回 `api_key` 或 `ap
 
 ### 卡片存储
 
-`src.storage.card_store` 管理卡片目录、`meta.json`、索引、缩略图与回收站。所有写入使用临时文件加原子替换。
+`src.storage.card_store` 管理卡片目录、`meta.json`、内存快照、索引、缩略图与回收站。所有写入使用临时文件加原子替换，写入成功后同步快照并失效受影响的派生缓存。
 
 ::: src.storage.card_store.CardStore
 

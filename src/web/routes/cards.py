@@ -10,11 +10,11 @@ from fastapi.responses import FileResponse
 
 from ... import config, messages
 from ...auth import AuthForbidden, AuthNotFound, User
-from ...core import duplicates, ownership
+from ...core import ownership
 from ...core.errors import CardError, CardNotFound, TooManyImages
 from ...core.ids import SHA_RE
 from ...core.qr_image import render_qr_png
-from ...core.status import STATUS_OCR_RUNNING, UNRECOGNIZED_STATUSES
+from ...core.status import STATUS_OCR_RUNNING
 from ...core.text import clean_qr_wx
 from ..deps import (
     AppContext,
@@ -70,13 +70,71 @@ def _with_cooperator_label(payload: dict, labels: dict[str, str]) -> dict:
     return payload
 
 
+def _compact_list_payload(payload: dict, view: str) -> dict:
+    """Trim one list card payload to the fields used by a frontend view.
+
+    Args:
+        payload: Full light payload built by `CardStore.public`.
+        view: `archive`, `data`, or another value to keep the full payload.
+
+    Returns:
+        The trimmed payload, or the original dictionary for unknown views.
+    """
+    if view == "archive":
+        return {
+            "id": payload["id"],
+            "status": payload.get("status", ""),
+            "status_label": payload.get("status_label", ""),
+            "created_at": payload.get("created_at", ""),
+            "label": payload.get("label", ""),
+            "images": [
+                {"thumb_url": image.get("thumb_url", "")}
+                for image in payload.get("images", [])
+            ],
+            "entries": [
+                {
+                    "name": entry.get("name", ""),
+                    "company": entry.get("company", ""),
+                }
+                for entry in payload.get("entries", [])
+            ],
+            "needs_review": bool(payload.get("needs_review")),
+            "is_duplicate": bool(payload.get("is_duplicate")),
+        }
+    if view == "data":
+        keys = (
+            "id",
+            "status",
+            "status_label",
+            "created_at",
+            "created_by",
+            "label",
+            "wechat_contact",
+            "my_wechat_contact",
+            "wechat_mark_summary",
+            "nature",
+            "cooperator",
+            "cooperator_label",
+            "reviewed",
+            "reviewer",
+            "reviewed_at",
+            "needs_review",
+            "is_duplicate",
+            "duplicate_of",
+            "can_delete",
+            "entries",
+        )
+        return {key: payload[key] for key in keys if key in payload}
+    return payload
+
+
 def _card_payload(
     ctx: AppContext, card_id: str, actor: User, detail: bool = False
 ) -> dict:
     """Build a card payload with duplicate state, labels and `can_delete`."""
     payload = card_detail(ctx, card_id, detail=detail, viewer=actor.username)
     meta = ctx.store.get(card_id)
-    index = duplicates.duplicate_index(ctx.store.iter_cards())
+    index = ctx.store.duplicate_index()
     return _with_cooperator_label(
         attach_access(meta, payload, actor, index), _user_labels(ctx)
     )
@@ -84,9 +142,7 @@ def _card_payload(
 
 def _ensure_can_delete(ctx: AppContext, meta: dict, actor: User) -> None:
     """Reject deletion when the caller owns neither the card nor a duplicate."""
-    info = duplicates.duplicate_index(ctx.store.iter_cards()).get(
-        meta["id"], {}
-    )
+    info = ctx.store.duplicate_index().get(meta["id"], {})
     if not ownership.can_delete(
         meta,
         actor.username,
@@ -101,27 +157,34 @@ def build_router(ctx: AppContext) -> APIRouter:
     router = APIRouter()
 
     @router.get("/api/cards")
-    def list_cards(request: Request, q: str = "", status: str = ""):
+    def list_cards(
+        request: Request, q: str = "", status: str = "", view: str = ""
+    ):
         actor = current_user(request)
+        revision = ctx.store.revision()
         metas = ctx.store.iter_cards()
-        index = duplicates.duplicate_index(metas)
+        index = ctx.store.duplicate_index()
         labels = _user_labels(ctx)
         cards = [
-            _with_cooperator_label(
-                attach_access(
-                    meta,
-                    ctx.store.public(meta, viewer=actor.username),
-                    actor,
-                    index,
+            _compact_list_payload(
+                _with_cooperator_label(
+                    attach_access(
+                        meta,
+                        ctx.store.public(meta, viewer=actor.username),
+                        actor,
+                        index,
+                    ),
+                    labels,
                 ),
-                labels,
+                view,
             )
             for meta in ctx.store.list_cards(q, status, metas=metas)
         ]
         return {
             "cards": cards,
-            "stats": ctx.store.stats(metas=metas),
+            "stats": ctx.store.stats(),
             "total": len(cards),
+            "revision": revision,
         }
 
     @router.get("/api/stats")
@@ -142,20 +205,7 @@ def build_router(ctx: AppContext) -> APIRouter:
 
     @router.get("/api/stats/summary")
     def stats_summary():
-        metas = ctx.store.iter_cards()
-        counts = ctx.store.stats(metas=metas)
-        return {
-            "pending": sum(
-                counts.get(status, 0) for status in UNRECOGNIZED_STATUSES
-            ),
-            "duplicates": len(duplicates.duplicate_index(metas)),
-            "needs_review": sum(
-                1
-                for meta in metas
-                if meta.get("status") == "done" and meta.get("needs_review")
-            ),
-            "total": len(metas),
-        }
+        return ctx.store.stats_summary()
 
     @router.get("/api/cards/{card_id}")
     def get_card(card_id: str, request: Request):
@@ -272,7 +322,11 @@ def build_router(ctx: AppContext) -> APIRouter:
         card = _with_cooperator_label(
             ctx.store.public(meta, viewer=actor.username), _user_labels(ctx)
         )
-        return {"card": card, "created": created}
+        return {
+            "card": card,
+            "created": created,
+            "revision": ctx.store.revision(),
+        }
 
     @router.post("/api/cards/{card_id}/images")
     def add_images(
@@ -306,7 +360,7 @@ def build_router(ctx: AppContext) -> APIRouter:
         card = _with_cooperator_label(
             ctx.store.public(meta, viewer=actor.username), _user_labels(ctx)
         )
-        return {"card": card}
+        return {"card": card, "revision": ctx.store.revision()}
 
     @router.delete("/api/cards/{card_id}/images/{sha}")
     def remove_image(card_id: str, sha: str, request: Request):

@@ -701,3 +701,149 @@ def test_summary_counts_unrecognized_cards(
     summary = _make_client().get("/api/stats/summary").json()
 
     assert summary["pending"] == 1
+
+
+def test_card_endpoints_reuse_warmed_cache(
+    card_store: CardStore, image_bytes: bytes, monkeypatch
+) -> None:
+    """Serve list, detail, stats and writes without rereading metadata."""
+    card_id, _ = _seed_card(card_store, image_bytes)
+    client = _make_client()
+    assert client.get("/api/cards").status_code == 200
+    assert client.get(f"/api/cards/{card_id}").status_code == 200
+    assert client.get("/api/stats").status_code == 200
+    assert client.get("/api/stats/summary").status_code == 200
+
+    def fail(*_args, **_kwargs):
+        raise AssertionError("metadata was read from disk")
+
+    monkeypatch.setattr(CardStore, "_read_meta", fail)
+
+    assert client.get("/api/cards").status_code == 200
+    assert client.get(f"/api/cards/{card_id}").status_code == 200
+    assert client.get("/api/stats").status_code == 200
+    assert client.get("/api/stats/summary").status_code == 200
+    updated = client.patch(
+        f"/api/cards/{card_id}/nature", json={"nature": "潜在客户"}
+    )
+    assert updated.status_code == 200
+    assert updated.json()["card"]["nature"] == "潜在客户"
+    listed = client.get("/api/cards").json()["cards"][0]
+    assert listed["nature"] == "潜在客户"
+    assert client.delete(f"/api/cards/{card_id}").status_code == 200
+    assert client.get("/api/cards").json()["total"] == 0
+
+
+def test_duplicate_cache_reused_and_invalidated(
+    card_store: CardStore,
+    image_bytes: bytes,
+    second_image_bytes: bytes,
+    monkeypatch,
+) -> None:
+    """Reuse the duplicate map until entries change, not on every request."""
+    from src.core import duplicates
+
+    first, _ = card_store.create_card([(image_bytes, "front.png")])
+    second, _ = card_store.create_card([(second_image_bytes, "back.png")])
+    for created_at, meta in (
+        ("2026-01-01T10:00:00+08:00", first),
+        ("2026-01-02T10:00:00+08:00", second),
+    ):
+        stored = card_store.get(meta["id"])
+        stored["status"] = "done"
+        stored["created_at"] = created_at
+        stored["entries"] = [{"entry_index": 1, "mobile": "13800138000"}]
+        card_store.save(stored)
+
+    client = _make_client()
+    calls = 0
+    original = duplicates.duplicate_index
+
+    def counted(cards):
+        nonlocal calls
+        calls += 1
+        return original(cards)
+
+    monkeypatch.setattr(duplicates, "duplicate_index", counted)
+
+    assert client.get("/api/stats/summary").json()["duplicates"] == 1
+    assert calls == 1
+    assert client.get("/api/cards").status_code == 200
+    detail = client.get(f"/api/cards/{second['id']}").json()
+    assert detail["is_duplicate"] is True
+    assert detail["duplicate_of"] == first["id"]
+    assert calls == 1
+
+    marked = client.patch(
+        f"/api/cards/{first['id']}/wechat-mark", json={"status": "已加"}
+    )
+    assert marked.status_code == 200
+    assert client.get("/api/stats/summary").json()["duplicates"] == 1
+    assert calls == 1
+
+    edited = client.patch(
+        f"/api/cards/{second['id']}/fields",
+        json={"entries": [{"mobile": "13900139000"}]},
+    )
+    assert edited.status_code == 200
+    assert client.get("/api/stats/summary").json()["duplicates"] == 0
+    assert calls == 2
+
+
+def test_list_cards_supports_compact_views(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """Return only the fields each frontend list needs while keeping default."""
+    card_id, _ = _seed_card(card_store, image_bytes)
+    client = _make_client()
+
+    archive = client.get("/api/cards", params={"view": "archive"}).json()
+    archive_card = archive["cards"][0]
+    assert archive_card["id"] == card_id
+    assert archive_card["entries"] == [
+        {"name": "张三", "company": "上海示例国际物流有限公司"}
+    ]
+    assert list(archive_card["images"][0]) == ["thumb_url"]
+    assert "wechat_contact" not in archive_card
+    assert "main_business" not in archive_card["entries"][0]
+    assert isinstance(archive["revision"], int)
+
+    data = client.get("/api/cards", params={"view": "data"}).json()
+    data_card = data["cards"][0]
+    assert data_card["entries"][0]["main_business"] == "国际物流与货运代理"
+    assert data_card["entries"][0]["has_qr"] is True
+    assert data_card["can_delete"] is True
+    assert "images" not in data_card
+    assert "review_reasons" not in data_card
+
+    full = client.get("/api/cards").json()["cards"][0]
+    assert "wechat_contact" in full
+    assert full["images"][0]["image_url"].endswith(
+        f"/image/{full['images'][0]['sha256']}"
+    )
+
+
+def test_revision_advances_with_list_writes(
+    card_store: CardStore, image_bytes: bytes
+) -> None:
+    """Expose a shared revision so polling can skip unchanged full lists."""
+    client = _make_client()
+    initial = client.get("/api/cards").json()["revision"]
+    assert client.get("/api/stats/summary").json()["revision"] == initial
+
+    created = client.post(
+        "/api/cards",
+        files=[("files", ("front.png", image_bytes, "image/png"))],
+    )
+    assert created.status_code == 200, created.text
+    revision = created.json()["revision"]
+    assert revision > initial
+    assert client.get("/api/cards").json()["revision"] == revision
+    assert client.get("/api/stats/summary").json()["revision"] == revision
+
+    card_id = created.json()["card"]["id"]
+    marked = client.patch(
+        f"/api/cards/{card_id}/wechat-mark", json={"status": "已加"}
+    )
+    assert marked.status_code == 200
+    assert client.get("/api/stats/summary").json()["revision"] > revision

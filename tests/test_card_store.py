@@ -513,3 +513,183 @@ def test_meta_json_is_readable_utf8(
     data = json.loads(path.read_text(encoding="utf-8"))
 
     assert data["id"] == meta["id"]
+
+
+def test_snapshot_returns_copies_and_tracks_mutations(
+    card_store: CardStore,
+    image_bytes: bytes,
+    second_image_bytes: bytes,
+) -> None:
+    """Keep cached metadata isolated while writes update the snapshot."""
+    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+    card_id = meta["id"]
+
+    meta["status"] = "done"
+    listed = card_store.iter_cards()
+    listed[0]["label"] = "外部修改"
+    assert card_store.get(card_id)["status"] == STATUS_COLLECTING
+    assert card_store.get(card_id)["label"] == ""
+
+    updated = card_store.get(card_id)
+    updated["status"] = "done"
+    card_store.save(updated)
+    assert card_store.iter_cards()[0]["status"] == "done"
+
+    card_store.add_upload(card_id, second_image_bytes, "back.png")
+    assert len(card_store.iter_cards()[0]["images"]) == 2
+    card_store.remove_image(
+        card_id, card_store.get(card_id)["images"][0]["sha256"]
+    )
+    assert len(card_store.get(card_id)["images"]) == 1
+
+    card_store.delete_card(card_id)
+    assert card_store.iter_cards() == []
+    with pytest.raises(CardNotFound):
+        card_store.get(card_id)
+
+
+def test_snapshot_instances_see_each_others_writes(
+    isolated_config,
+    card_store: CardStore,
+    image_bytes: bytes,
+) -> None:
+    """Synchronize separate stores that point at the same card directory."""
+    other = CardStore()
+    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+
+    assert other.get(meta["id"])["id"] == meta["id"]
+    assert other.iter_cards()[0]["id"] == meta["id"]
+
+    card_store.set_nature(meta["id"], "潜在客户")
+
+    assert other.get(meta["id"])["nature"] == "潜在客户"
+    assert other.iter_cards()[0]["nature"] == "潜在客户"
+
+
+def test_cached_reads_do_not_reopen_metadata_files(
+    card_store: CardStore,
+    image_bytes: bytes,
+    monkeypatch,
+) -> None:
+    """Serve cached reads and write-through updates without disk reads."""
+    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+    card_id = meta["id"]
+    stored = card_store.get(card_id)
+    stored["status"] = "done"
+    stored["entries"] = [{"entry_index": 1, "mobile": "13800138000"}]
+    card_store.save(stored)
+
+    assert card_store.iter_cards()[0]["id"] == card_id
+    assert card_store.get(card_id)["status"] == "done"
+    assert card_store.stats()["done"] == 1
+    assert card_store.duplicate_index() == {}
+    assert card_store.stats_summary()["total"] == 1
+
+    def fail(_path):
+        raise AssertionError("metadata was read from disk")
+
+    monkeypatch.setattr(card_store, "_read_meta", fail)
+
+    assert card_store.iter_cards()[0]["id"] == card_id
+    assert card_store.get(card_id)["id"] == card_id
+    assert card_store.stats()["done"] == 1
+    assert card_store.duplicate_index() == {}
+    assert card_store.stats_summary()["total"] == 1
+    updated = card_store.get(card_id)
+    updated["label"] = "新标签"
+    card_store.save(updated)
+    assert card_store.get(card_id)["label"] == "新标签"
+
+
+def test_cached_duplicates_and_summary_follow_card_changes(
+    card_store: CardStore,
+    image_bytes: bytes,
+    second_image_bytes: bytes,
+    third_image_bytes: bytes,
+    monkeypatch,
+) -> None:
+    """Invalidate derived caches only when their inputs change."""
+    from src.core import duplicates
+
+    calls = 0
+    original = duplicates.duplicate_index
+
+    def counted(cards):
+        nonlocal calls
+        calls += 1
+        return original(cards)
+
+    monkeypatch.setattr(duplicates, "duplicate_index", counted)
+    first, _ = card_store.create_card([(image_bytes, "front.png")])
+    second, _ = card_store.create_card([(second_image_bytes, "back.png")])
+    for created_at, meta in (
+        ("2026-01-01T10:00:00+08:00", first),
+        ("2026-01-02T10:00:00+08:00", second),
+    ):
+        stored = card_store.get(meta["id"])
+        stored["created_at"] = created_at
+        stored["status"] = "done"
+        stored["needs_review"] = True
+        stored["entries"] = [{"entry_index": 1, "mobile": "13800138000"}]
+        card_store.save(stored)
+
+    summary = card_store.stats_summary()
+    assert calls == 1
+    assert {
+        key: value for key, value in summary.items() if key != "revision"
+    } == {
+        "pending": 0,
+        "duplicates": 1,
+        "needs_review": 2,
+        "total": 2,
+    }
+    index = card_store.duplicate_index()
+    assert index[second["id"]]["duplicate_of"] == first["id"]
+
+    card_store.set_nature(first["id"], "潜在客户")
+
+    assert card_store.duplicate_index() == index
+    assert calls == 1
+    assert card_store.stats_summary()["duplicates"] == 1
+
+    card_store.create_card([(third_image_bytes, "third.png")])
+    assert calls == 1
+
+    changed = card_store.get(second["id"])
+    changed["entries"] = [{"entry_index": 1, "mobile": "13900139000"}]
+    card_store.save(changed)
+
+    assert card_store.stats_summary()["duplicates"] == 0
+    assert calls == 2
+
+    pending = card_store.get(first["id"])
+    pending["status"] = STATUS_OCR_PENDING
+    card_store.save(pending)
+
+    assert card_store.stats()[STATUS_OCR_PENDING] == 1
+    assert card_store.stats_summary()["pending"] == 2
+
+
+def test_get_and_reload_see_external_meta_edits(
+    card_store: CardStore,
+    image_bytes: bytes,
+) -> None:
+    """Pick up direct `meta.json` edits on get and explicit reload."""
+    meta, _ = card_store.create_card([(image_bytes, "front.png")])
+    path = card_store.card_dir(meta["id"]) / "meta.json"
+
+    edited = json.loads(path.read_text(encoding="utf-8"))
+    edited["label"] = "外部修改"
+    path.write_text(
+        json.dumps(edited, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    assert card_store.get(meta["id"])["label"] == "外部修改"
+
+    edited["label"] = "重新加载"
+    path.write_text(
+        json.dumps(edited, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    card_store.reload()
+
+    assert card_store.iter_cards()[0]["label"] == "重新加载"
